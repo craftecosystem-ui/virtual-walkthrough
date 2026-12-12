@@ -13,10 +13,11 @@
  *     are compiled asynchronously (compileAsync with the cube target bound), then
  *  2. one low-res cube face per frame is rendered at each zone's spawn point (eye height), with
  *     exactly the zones visible from there (zone culling) — ~6 cheap frames per zone.
- *  3. The zone the visitor is in is prefiltered with PMREMGenerator into a CubeUV target of the
- *     SAME size as the light-former environment (so materials keep their program), and
- *  4. `scene.environment` points at a blend target that cross-fades (≈1.2 s) from the previous
- *     room's probe to the new one whenever the visitor changes zone.
+ *  3. The zone the visitor is in is prefiltered with PMREMGenerator into a PMREM cube target of
+ *     the SAME size and mip levels as the light-former environment (so materials keep their
+ *     program), and
+ *  4. `scene.environment` points at a blend target that cross-fades (≈1.2 s), every face of every
+ *     mip level, from the previous room's probe to the new one whenever the visitor changes zone.
  *  5. A zone is re-captured once after the visitor has been in it for a moment (its accent spots
  *     are then assigned from the SpotPool, and the capture sees the previous bounce → a second
  *     bounce), and every zone is re-captured after a time-of-day change.
@@ -26,7 +27,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { ZONES, zoneAt, type ZoneId } from '../config/layout'
 import { MUSEUM } from '../config/museum'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
@@ -54,20 +54,43 @@ const BLEND_S = 1.2
 const REFINE_AFTER_S = 1.8
 const EYE = MUSEUM.visitor.eyeHeight
 
+/**
+ * Mixes one mip level of two PMREM cube maps into a third. Drawn like PMREMGenerator's own passes:
+ * the inside of a box, rendered into every face of the target by a cube camera at the origin.
+ */
 const blendMaterial = () =>
   new THREE.ShaderMaterial({
-    uniforms: { a: { value: null }, b: { value: null }, t: { value: 0 } },
-    vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }`,
+    name: 'ZoneProbeBlend',
+    uniforms: { a: { value: null }, b: { value: null }, t: { value: 0 }, lod: { value: 0 } },
+    vertexShader: THREE.ShaderChunk.cube_vert,
     fragmentShader: /* glsl */ `
-      uniform sampler2D a; uniform sampler2D b; uniform float t; varying vec2 vUv;
-      void main() { gl_FragColor = mix( texture2D( a, vUv ), texture2D( b, vUv ), t ); }`,
+      uniform samplerCube a; uniform samplerCube b; uniform float t; uniform float lod; varying vec3 vWorldDirection;
+      void main() { gl_FragColor = mix( textureLod( a, vWorldDirection, lod ), textureLod( b, vWorldDirection, lod ), t ); }`,
+    side: THREE.BackSide,
     depthTest: false,
     depthWrite: false,
     blending: THREE.NoBlending,
     toneMapped: false,
   })
 
-const texHeight = (t: THREE.Texture | null) => (t?.image as { height?: number } | undefined)?.height ?? 0
+/** Face size of a PMREM's sharpest level (what materials compile against), or 0 for any other texture. */
+const pmremSize = (t: THREE.Texture | null) => (t?.isPMREMTexture ? (t.mipmaps[0]?.width ?? 0) : 0)
+
+/** An empty cube target shaped like the PMREM `like` (size, mip levels, PMREM flag). */
+function pmremTargetLike(like: THREE.WebGLCubeRenderTarget) {
+  const rt = new THREE.WebGLCubeRenderTarget(like.width, {
+    type: THREE.HalfFloatType,
+    colorSpace: THREE.LinearSRGBColorSpace,
+    depthBuffer: false,
+    generateMipmaps: false,
+    minFilter: THREE.LinearMipmapLinearFilter,
+    magFilter: THREE.LinearFilter,
+  })
+  rt.texture.mipmaps = like.texture.mipmaps.slice()
+  rt.texture.isPMREMTexture = true
+  rt.texture.name = 'PMREM'
+  return rt
+}
 
 interface Job {
   zone: ZoneId
@@ -90,7 +113,9 @@ export function ZoneProbes() {
       )
     }
     const cubeCam = new THREE.CubeCamera(0.05, 2500, cubes.values().next().value!)
-    return { cubes, cubeCam, quad: new FullScreenQuad(blendMaterial()) }
+    const blendBox = new THREE.Mesh(new THREE.BoxGeometry(5, 5, 5), blendMaterial())
+    const blendCam = new THREE.CubeCamera(1, 10, cubes.values().next().value!)
+    return { cubes, cubeCam, blendBox, blendCam }
   }, [probeSize])
 
   const st = useRef({
@@ -100,9 +125,9 @@ export function ZoneProbes() {
     captured: new Set<ZoneId>(),
     refined: new Set<ZoneId>(),
     pmrem: null as THREE.PMREMGenerator | null,
-    uvTo: null as THREE.WebGLRenderTarget | null,
-    prev: null as THREE.WebGLRenderTarget | null,
-    out: null as THREE.WebGLRenderTarget | null,
+    uvTo: null as THREE.WebGLCubeRenderTarget | null,
+    prev: null as THREE.WebGLCubeRenderTarget | null,
+    out: null as THREE.WebGLCubeRenderTarget | null,
     baseEnv: null as THREE.Texture | null,
     cubeSize: 256,
     zone: null as ZoneId | null,
@@ -123,7 +148,7 @@ export function ZoneProbes() {
 
   useEffect(() => {
     const s = st.current
-    const { cubes, quad } = res
+    const { cubes, blendBox } = res
     return () => {
       // Hand the light-former environment back and free the GPU targets.
       if (s.out && scene.environment === s.out.texture) scene.environment = s.baseEnv
@@ -139,8 +164,8 @@ export function ZoneProbes() {
       s.refined.clear()
       s.shown = null
       cubes.forEach((c) => c.dispose())
-      quad.material.dispose()
-      quad.dispose()
+      blendBox.material.dispose()
+      blendBox.geometry.dispose()
     }
   }, [res, scene])
 
@@ -154,10 +179,10 @@ export function ZoneProbes() {
         s.waitT += dt
         if (s.waitT < 1.2) return
         const env = scene.environment
-        const envH = texHeight(env)
-        if (!env || env.mapping !== THREE.CubeUVReflectionMapping || !envH) return
+        const envSize = pmremSize(env)
+        if (!env || !envSize) return
         s.baseEnv = env
-        s.cubeSize = Math.round(envH / 4)
+        s.cubeSize = envSize
         s.stage = 'compiling'
         compileVariants().then(
           () => {
@@ -274,7 +299,7 @@ export function ZoneProbes() {
     const s = st.current
     const cube = res.cubes.get(zone)
     if (!cube) return
-    // Make PMREM believe the cube is `cubeSize` wide so its CubeUV layout matches the base env
+    // Make PMREM believe the cube is `cubeSize` wide so its size and mip levels match the base env
     // (sampling the smaller cube is resolution-independent).
     const img = (cube.texture.image as { width: number; height: number }[])[0]
     const w = img.width
@@ -291,19 +316,11 @@ export function ZoneProbes() {
     }
     const uv = s.uvTo!
     if (!s.out || !s.prev) {
-      const opts = {
-        type: THREE.HalfFloatType,
-        format: THREE.RGBAFormat,
-        colorSpace: THREE.LinearSRGBColorSpace,
-        depthBuffer: false,
-        generateMipmaps: false,
-        minFilter: THREE.LinearFilter,
-        magFilter: THREE.LinearFilter,
-      } as const
-      s.prev = new THREE.WebGLRenderTarget(uv.width, uv.height, opts)
-      s.out = new THREE.WebGLRenderTarget(uv.width, uv.height, opts)
-      s.prev.texture.mapping = s.out.texture.mapping = THREE.CubeUVReflectionMapping
-      if (uv.height !== texHeight(s.baseEnv)) console.warn('[museum] probe env size differs from the base env (one-off recompile)')
+      s.prev = pmremTargetLike(uv)
+      s.out = pmremTargetLike(uv)
+      if (pmremSize(uv.texture) !== s.cubeSize || uv.texture.mipmaps.length !== s.baseEnv!.mipmaps.length) {
+        console.warn('[museum] probe env size differs from the base env (one-off recompile)')
+      }
       // Start from the light-former environment.
       blend(s.baseEnv!, s.baseEnv!, s.out, 0)
       scene.environment = s.out.texture
@@ -315,15 +332,26 @@ export function ZoneProbes() {
     s.shown = zone
   }
 
-  function blend(a: THREE.Texture, b: THREE.Texture, target: THREE.WebGLRenderTarget, t: number) {
-    const m = res.quad.material as THREE.ShaderMaterial
-    m.uniforms.a.value = a
-    m.uniforms.b.value = b
-    m.uniforms.t.value = t
-    const prev = gl.getRenderTarget()
-    gl.setRenderTarget(target)
-    res.quad.render(gl)
-    gl.setRenderTarget(prev)
+  /** Cross-fade from `a` to `b` by `t` into every face of every mip level of `target` (PMREMs of one shape). */
+  function blend(a: THREE.Texture, b: THREE.Texture, target: THREE.WebGLCubeRenderTarget, t: number) {
+    const { blendBox, blendCam } = res
+    const u = blendBox.material.uniforms
+    u.a.value = a
+    u.b.value = b
+    u.t.value = t
+    blendCam.renderTarget = target
+    const levels = Math.max(1, target.texture.mipmaps.length)
+    try {
+      for (let lod = 0; lod < levels; lod++) {
+        u.lod.value = lod
+        blendCam.activeMipmapLevel = lod
+        // WebGLRenderer uses the target's viewport as is, so it is sized to the level drawn.
+        target.viewport.set(0, 0, target.width >> lod, target.height >> lod)
+        blendCam.update(gl, blendBox)
+      }
+    } finally {
+      target.viewport.set(0, 0, target.width, target.height)
+    }
   }
 
   return null
