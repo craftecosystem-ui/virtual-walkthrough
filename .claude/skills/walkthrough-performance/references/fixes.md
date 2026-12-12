@@ -2,7 +2,7 @@
 
 Each fix: the symptom, how it was measured, the cause, the fix with the essential code, and the traps. Paths name
 the reference implementations: **HB** = `virtual-walkthrough` (hand-block printing museum), **Clay** =
-`virtual-walkthrough-clay` (clay pavilion). Both are Next.js 16, React 19, R3F, three r186.
+`virtual-walkthrough-clay` (clay pavilion). Both are Next.js 16, React 19, R3F, three r187.
 
 Contents
 
