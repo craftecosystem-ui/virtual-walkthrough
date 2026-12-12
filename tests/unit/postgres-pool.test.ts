@@ -1,7 +1,8 @@
 /**
  * PostgresDb's pool under Vercel Fluid compute. Drives the real @vercel/functions hook through the
  * request context it reads at runtime, so this fails if attachDatabasePool is dropped, attached off
- * Vercel, or left waiting on anything but the pool's 5 s idle timeout.
+ * Vercel, or left waiting on anything but the pool's 5 s idle timeout. The hook ties each release to
+ * the request that checked the client out, so the test checks one out first (from a stubbed connect).
  *
  * Also pins what a plain query (no transaction) does when the pool lends it a stale socket, against a
  * stubbed pool.query: a read is sent once more, a write never is, because pg cannot tell whether the
@@ -11,6 +12,7 @@
  */
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it, mock } from 'node:test'
+import pg from 'pg'
 import { PostgresDb } from '../../src/server/db/postgres'
 import type { Param } from '../../src/server/db/types'
 
@@ -43,16 +45,20 @@ describe('PostgresDb pool', () => {
     assert.equal(db.pool.options.idleTimeoutMillis, 5_000)
   })
 
-  it('on Vercel, holds the invocation open after each release until idle clients have closed', async () => {
+  it('on Vercel, holds the invocation open after each release until idle clients have closed', async (t) => {
     Object.assign(process.env, { VERCEL: '1', VERCEL_URL: 'museum.example.vercel.app', VERCEL_REGION: 'bom1' })
     const held: Array<Promise<unknown>> = []
     scope[REQUEST_CONTEXT] = { get: () => ({ waitUntil: (promise: Promise<unknown>) => held.push(promise) }) }
     mock.timers.enable({ apis: ['setTimeout'] })
+    // Stubbed before the pool exists: the hook wraps the pool's connect when it is attached.
+    const client = {} as pg.PoolClient
+    t.mock.method(pg.Pool.prototype, 'connect', async () => client)
 
     const db = new PostgresDb({ connectionString: DATABASE_URL })
     assert.equal(db.pool.listenerCount('release'), 1)
 
-    db.pool.emit('release', undefined, {})
+    const lent = await db.pool.connect()
+    db.pool.emit('release', undefined, lent)
     assert.equal(held.length, 1, 'the release extended the invocation')
 
     let done = false
