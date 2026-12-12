@@ -99,9 +99,9 @@ To have the project name its repository in the Vercel dashboard as well, connect
 
 1. `vercel.json` sets `"git": { "deploymentEnabled": false }`, so a connected repository never starts a second,
    unchecked build of its own on a push.
-2. **Settings → Git → Connect Git Repository → GitHub** → `cxacraftecosystem-ui/virtual-walkthrough` (the clay
-   pavilion: `cxacraftecosystem-ui/virtual-walkthrough-clay`). The Vercel GitHub app must be installed on the
-   `cxacraftecosystem-ui` organisation with access to the repository; an organisation owner approves that.
+2. **Settings → Git → Connect Git Repository → GitHub** → `craftecosystem-ui/virtual-walkthrough` (the clay
+   pavilion: `craftecosystem-ui/virtual-walkthrough-clay`). The Vercel GitHub app must be installed on the
+   `craftecosystem-ui` organisation with access to the repository; an organisation owner approves that.
 3. Deploys keep coming from Actions, exactly as before.
 
 ## After the first deploy
