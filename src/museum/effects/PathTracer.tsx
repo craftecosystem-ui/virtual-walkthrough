@@ -115,7 +115,14 @@ async function getEngine(gl: THREE.WebGLRenderer, tier: QualityTier, useWorker =
   if (enginePromise) return enginePromise
   enginePromise = (async () => {
     const lib = await import('three-gpu-pathtracer')
+    // The tracer's cube-to-equirect material (it converts the captured sky) still includes
+    // `cube_uv_reflection_fragment`, which three r187 removed with the CubeUV PMREM. It samples the
+    // cube with textureCube only, so an empty chunk lets it compile.
+    ;(THREE.ShaderChunk as Record<string, string>).cube_uv_reflection_fragment ??= ''
     const pt = new lib.WebGLPathTracer(gl)
+    // The tracer still asks for `maxLeafTris: 1`, which three-mesh-bvh 0.10 no longer reads (its
+    // default leaf holds 10 triangles); this keeps the one-triangle leaves the tracer was built for.
+    ;(pt as unknown as { _generator: { bvhOptions: { targetLeafSize?: number } } })._generator.bvhOptions = { targetLeafSize: 1 }
     let worker: Engine['worker'] = null
     if (useWorker) {
       try {
