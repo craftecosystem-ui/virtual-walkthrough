@@ -283,17 +283,25 @@ export const listMedia = route(async (c) => {
 
 const findMedia = (db: Db, id: string) => db.one<MediaRow>('SELECT * FROM media WHERE id = $1 AND site = $2', [id, siteId()])
 
-/** DELETE /api/admin/media/:id */
+/** DELETE /api/admin/media/:id[?force=1] — 409 with the usage lists while content still uses the file and `force` is absent */
 export const deleteMedia = route<{ id: string }>(async (c) => {
   const user = await c.requireCurator()
   const row = await findMedia(c.db, c.params.id)
   if (!row) return fail(404, 'Media not found')
-  if (row.folder === DEEPZOOM_FOLDER) await removeDeepZoomSet(c.storage, row.stored_name) // whole tile pyramid
-  else await c.storage.remove(`${row.folder}/${row.stored_name}`)
+  if (c.url.searchParams.get('force') !== '1') {
+    const used = await mediaUsage(c.db, row)
+    if (used.usage.length || used.artisans.length) throw new HttpError(409, 'This file is still used', { ...used })
+  }
   await c.db.tx(async (q) => {
     await q.run('DELETE FROM media WHERE id = $1 AND site = $2', [row.id, siteId()])
     await audit(q, user, { action: 'media.delete', targetKind: 'media', targetId: row.id, summary: `Deleted “${row.filename}” from the media library` })
   })
+  try {
+    if (row.folder === DEEPZOOM_FOLDER) await removeDeepZoomSet(c.storage, row.stored_name) // whole tile pyramid
+    else await c.storage.remove(`${row.folder}/${row.stored_name}`)
+  } catch (err) {
+    console.warn('[museum] media file removal failed after its row was deleted:', (err as Error).message)
+  }
   return { ok: true }
 })
 
