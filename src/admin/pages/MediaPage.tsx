@@ -212,7 +212,7 @@ export function MediaPage() {
       const failed: { m: MediaRecord; e: string }[] = []
       for (const m of list) {
         try {
-          await api.deleteMedia(m.id)
+          await api.deleteMedia(m.id, true)
           done.push(m.id)
         } catch (e) {
           failed.push({ m, e: errMsg(e) })
