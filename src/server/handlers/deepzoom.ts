@@ -172,24 +172,30 @@ export const completeDeepZoom = route(async (c) => {
     if (!(await c.storage.stat(`${DEEPZOOM_FOLDER}/${set}/${p}`))) return fail(400, 'Part of the image didn’t upload. Please try again.')
   }
   const xml = dziXml(info)
+  await c.storage.remove(deepZoomDziKey(set))
   await c.storage.save(deepZoomDziKey(set), Readable.from([Buffer.from(xml, 'utf8')]), DZI_MIME)
   const bytes = Number(b.bytes)
   const size = Number.isFinite(bytes) && bytes > 0 ? Math.round(bytes) : xml.length
   const filename = (typeof b.filename === 'string' && b.filename ? b.filename : `${set}.dzi`).slice(0, 255)
   const row = { id: randomUUID(), folder: DEEPZOOM_FOLDER, stored_name: storedName, filename, mime: DZI_MIME, size, created_at: nowIso() }
-  await c.db.tx(async (q) => {
-    await q.run('INSERT INTO media (id, folder, stored_name, filename, mime, size, created_at, site) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)', [
-      row.id,
-      row.folder,
-      row.stored_name,
-      row.filename,
-      row.mime,
-      row.size,
-      row.created_at,
-      siteId(),
-    ])
-    await audit(q, user, { action: 'media.upload', targetKind: 'media', targetId: row.id, summary: `Uploaded deep zoom image “${row.filename}”` })
-  })
+  try {
+    await c.db.tx(async (q) => {
+      await q.run('INSERT INTO media (id, folder, stored_name, filename, mime, size, created_at, site) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)', [
+        row.id,
+        row.folder,
+        row.stored_name,
+        row.filename,
+        row.mime,
+        row.size,
+        row.created_at,
+        siteId(),
+      ])
+      await audit(q, user, { action: 'media.upload', targetKind: 'media', targetId: row.id, summary: `Uploaded deep zoom image “${row.filename}”` })
+    })
+  } catch (err) {
+    await c.storage.remove(deepZoomDziKey(set)).catch(() => undefined)
+    throw err
+  }
   c.status = 201
   return { id: row.id, url: c.storage.urlFor(deepZoomDziKey(set)), filename: row.filename, folder: row.folder, mime: row.mime, size: row.size, createdAt: row.created_at }
 })

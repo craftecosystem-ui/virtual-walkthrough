@@ -167,7 +167,7 @@ app refuses to start (it does not create its default exhibition) while hand-bloc
 | POST | `/api/admin/media/complete` | `{ key, filename }` after the PUT succeeded → verifies the object (HEAD, size ≤ 500 MB) → **201** `MediaRecord` |
 | GET | `/api/admin/media` | this site's media records, newest first. Without `limit`: all of them, as an array (as before). With `?limit=` (1–200) and optionally `cursor`, `q` (file name contains, any case) and `kind` (`image` — incl. deep zoom — `model`, `video`, `audio`, `other`): `{ items: MediaRecord[], nextCursor: string \| null }`; pass `nextCursor` back as `cursor` for the next page (null = last page; an invalid cursor → 400). |
 | GET | `/api/admin/media/:id/usage` | `{ usage: [{ exhibitionId, exhibitionTitle, collection, id, title, field }], artisans: [{ id, name }] }` — every item field (nested too, e.g. `gallery[2].src`) of this site's exhibitions and every maker portrait whose value contains the file's key, so local `/media/…` and S3 / CDN addresses both match |
-| DELETE | `/api/admin/media/:id` | removes file + record |
+| DELETE | `/api/admin/media/:id` | removes file + record. While content or a maker still uses the file it answers **409** `{ error, usage, artisans }` (the lists of `/usage`) and removes nothing; `?force=1` deletes it anyway |
 | GET | `/media/<folder>/<file>` | local-disk files (`.data/media`) with Range/ETag support. In S3 mode it 308-redirects to the bucket/CDN URL. |
 
 Uploads and deletes are recorded in the activity log.
@@ -248,9 +248,9 @@ words are gone from the database once the comment is deleted.
 | POST | `/api/prints` | public (anonymous allowed); JSON `{ image: 'data:image/png;base64,…', sessionId, displayName?, motif?, meta?: { blocks[], dyes[], ground, stamps } }`. PNG only (signature + IHDR checked), ≤ **2 MB**, 64–2400 px a side; `sessionId` = the museum's random analytics session id (required). Stored via the storage driver as `prints/<uuid>.png`; signed-in visitors are linked by `userId`. → **201** `{ id, status: 'pending', createdAt }`. Rate-limited 3 / 10 min / session and 10 / 10 min / IP (429); 429 with ≥ 6 of the session's prints pending; 503 while ≥ 400 prints await review. |
 | GET | `/api/prints?status=approved&limit=24` | public; the latest approved prints (max 24) → `PublicPrint[]` (`{ id, url, displayName, motif, meta, width, height, createdAt }`). Any other `status` → 403. Cached 30 s. |
 | GET | `/api/admin/prints?status=pending|approved|rejected|all` | curator+; moderation queue (max 1000, newest first): `PublicPrint` + `{ status, size, sessionId, userId, reviewedAt, reviewedBy }` |
-| PATCH | `/api/admin/prints/:id` | curator+; `{ status: 'approved' | 'rejected' | 'pending' }` → the admin print |
+| PATCH | `/api/admin/prints/:id` | curator+; `{ status: 'approved' | 'rejected' | 'pending' }` → the admin print. Rejecting removes the stored image; **409** once a print is rejected and the new status is `approved` or `pending` |
 | DELETE | `/api/admin/prints/:id` | curator+; removes the stored image and the row |
-| POST | `/api/admin/prints/bulk` | curator+; `{ ids: string[] (1–200), action: 'approve' \| 'reject' \| 'pending' \| 'delete' }` → `{ updated }` (ids of the other site are ignored; delete also removes the images) |
+| POST | `/api/admin/prints/bulk` | curator+; `{ ids: string[] (1–200), action: 'approve' \| 'reject' \| 'pending' \| 'delete' }` → `{ updated }` (ids of the other site are ignored; reject and delete also remove the images; approve and pending skip prints that are already rejected) |
 
 Every moderation change (single or bulk) is recorded in the activity log.
 

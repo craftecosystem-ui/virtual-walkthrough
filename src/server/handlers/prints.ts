@@ -217,17 +217,18 @@ export const adminPatchPrint = route<{ id: string }>(async (c) => {
   const row = await c.db.tx(async (q) => {
     const before = await q.one<Row>('SELECT * FROM visitor_prints WHERE id = $1 AND site = $2', [c.params.id, siteId()])
     if (!before) return fail(404, 'Print not found')
-    if (before.status === 'rejected' && status !== 'rejected') return fail(409, 'A rejected print’s file has been removed; it cannot be approved or moved back to review')
-    await q.run('UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE id = $4 AND site = $5', [
+    const guard = status === 'rejected' ? '' : " AND status <> 'rejected'"
+    const changed = await q.run(`UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE id = $4 AND site = $5${guard}`, [
       status,
       reviewed,
       reviewed ? user.email : null,
       c.params.id,
       siteId(),
     ])
+    if (!changed) return fail(409, 'A rejected print’s file has been removed; it cannot be approved or moved back to review')
     const r = await q.one<Row>('SELECT * FROM visitor_prints WHERE id = $1', [c.params.id])
     await audit(q, user, { action: 'prints.status', targetKind: 'print', targetId: c.params.id, summary: `${STATUS_LABEL[status]} ${r ? printName(r) : 'a print'}`, detail: { status } })
-    if (status === 'rejected' && before.status !== 'rejected') removeKey = before.storage_key
+    if (status === 'rejected') removeKey = before.storage_key
     return r
   })
   if (removeKey) await removePrintFile(c.storage, removeKey)
@@ -271,7 +272,8 @@ export const adminBulkPrints = route(async (c) => {
       const status = BULK_STATUS[action]
       const reviewed = status === 'pending' ? null : nowIso()
       const params: Param[] = [status, reviewed, reviewed ? user.email : null, site, ...found]
-      n = await q.run(`UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE site = $4 AND id IN (${inList(found, 4)})`, params)
+      const guard = status === 'rejected' ? '' : " AND status <> 'rejected'"
+      n = await q.run(`UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE site = $4 AND id IN (${inList(found, 4)})${guard}`, params)
     }
     await audit(q, user, {
       action: 'prints.bulk',
@@ -283,6 +285,6 @@ export const adminBulkPrints = route(async (c) => {
     return n
   })
   if (action === 'delete') for (const r of rows) await removePrintFile(c.storage, r.storage_key)
-  else if (action === 'reject') for (const r of rows) if (r.status !== 'rejected') await removePrintFile(c.storage, r.storage_key)
+  else if (action === 'reject') for (const r of rows) await removePrintFile(c.storage, r.storage_key)
   return { updated }
 })

@@ -6,7 +6,9 @@
  *   reject / back to review / delete (api.printsBulk, 200 at a time; failed prints stay ticked).
  * - Keyboard triage: j/k move, a approve, r reject, x tick, Enter opens the lightbox (←/→ step through,
  *   a/r decide there too). Approving or rejecting in the review queue moves on to the next print.
- * - A single approve or reject offers Undo. The list reloads quietly when the tab regains focus.
+ * - Rejecting asks first: it removes the print's image at once and cannot be undone, so a rejected print is
+ *   only ever deleted. A single approve or review-again offers Undo. The list reloads quietly when the tab
+ *   regains focus.
  * - `#/prints/<id>` opens that print (links from the activity log).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -50,6 +52,7 @@ const BULK_WORD: Record<PrintsBulkAction, string> = { approve: 'Approved', rejec
 const BULK_STATUS: Partial<Record<PrintsBulkAction, PrintStatus>> = { approve: 'approved', reject: 'rejected', pending: 'pending' }
 
 const who = (p: AdminPrint) => p.displayName || 'Anonymous visitor'
+const REJECT_BODY = 'The image is removed from storage at once. This can’t be undone, and a rejected print can only be deleted.'
 
 export function PrintsPage() {
   const [filter, setFilter] = useState<Filter>('pending')
@@ -144,7 +147,8 @@ export function PrintsPage() {
     })
 
   async function setStatus(p: AdminPrint, status: PrintStatus, undoable = true) {
-    if (busy.has(p.id) || p.status === status) return
+    if (busy.has(p.id) || p.status === status || p.status === 'rejected') return
+    if (status === 'rejected' && !(await confirm({ title: 'Reject this print?', body: REJECT_BODY, confirmLabel: 'Reject print', danger: true }))) return
     const before = p.status
     markBusy(p.id, true)
     try {
@@ -154,7 +158,7 @@ export function PrintsPage() {
       toast(
         `${who(p)}${status === 'approved' ? ' — on the Visitors’ Wall' : ''}`,
         'ok',
-        undoable ? { title: DONE_WORD[status], action: { label: 'Undo', onClick: () => void setStatus(next, before, false) } } : { title: DONE_WORD[status] },
+        undoable && status !== 'rejected' ? { title: DONE_WORD[status], action: { label: 'Undo', onClick: () => void setStatus(next, before, false) } } : { title: DONE_WORD[status] },
       )
     } catch (e) {
       toast(errMsg(e), 'error')
@@ -164,7 +168,7 @@ export function PrintsPage() {
   }
 
   async function remove(p: AdminPrint) {
-    if (!(await confirm({ title: 'Delete this print?', body: 'The print and its image are removed. Rejecting it instead keeps it off the wall. This can’t be undone.', confirmLabel: 'Delete print', danger: true }))) return
+    if (!(await confirm({ title: 'Delete this print?', body: 'The print and its image are removed. This can’t be undone.', confirmLabel: 'Delete print', danger: true }))) return
     markBusy(p.id, true)
     try {
       await api.deletePrint(p.id)
@@ -179,15 +183,23 @@ export function PrintsPage() {
   }
 
   async function bulk(action: PrintsBulkAction) {
-    const list = [...selected]
-    if (!list.length || bulkBusy) return
-    if (action === 'delete') {
+    if (!selected.size || bulkBusy) return
+    const rejected = new Set(all.filter((p) => p.status === 'rejected').map((p) => p.id))
+    const keepsRejected = action === 'approve' || action === 'pending'
+    const list = [...selected].filter((id) => !(keepsRejected && rejected.has(id)))
+    const skipped = selected.size - list.length
+    if (!list.length) {
+      toast('A rejected print’s image has been removed, so it can’t be approved or moved back to review.', 'error')
+      return
+    }
+    if (action === 'delete' || action === 'reject') {
+      const noun = plural(list.length, 'print')
       const ok = await confirm({
-        title: `Delete ${plural(list.length, 'print')}?`,
-        body: 'The prints and their images are removed. Rejecting them instead keeps them off the wall. This can’t be undone.',
-        confirmLabel: `Delete ${plural(list.length, 'print')}`,
+        title: `${action === 'delete' ? 'Delete' : 'Reject'} ${noun}?`,
+        body: action === 'delete' ? 'The prints and their images are removed. This can’t be undone.' : REJECT_BODY.replace('The image is', 'The images are'),
+        confirmLabel: `${action === 'delete' ? 'Delete' : 'Reject'} ${noun}`,
         danger: true,
-        typeToConfirm: list.length >= 10 ? 'delete' : undefined,
+        typeToConfirm: list.length >= 10 ? action : undefined,
       })
       if (!ok) return
     }
@@ -201,7 +213,7 @@ export function PrintsPage() {
       setSelected(new Set(failed))
       overviewStale()
       if (failed.length) toast(`${errMsg(lastError)} ${plural(failed.length, 'print')} stay ticked.`, 'error', { title: `${BULK_WORD[action]} ${updated}; ${failed.length} failed` })
-      else toast(`${BULK_WORD[action]} ${plural(updated, 'print')}`)
+      else toast(`${BULK_WORD[action]} ${plural(updated, 'print')}${skipped ? `; ${plural(skipped, 'rejected print')} skipped` : ''}`)
       load(true) // reviewer names and times
     } finally {
       setBulkBusy(false)
@@ -224,7 +236,7 @@ export function PrintsPage() {
     {
       j: () => cursor.move(1, label),
       k: () => cursor.move(-1, label),
-      a: () => current && void setStatus(current, 'approved'),
+      a: () => current && current.status !== 'rejected' && void setStatus(current, 'approved'),
       r: () => current && void setStatus(current, 'rejected'),
       x: () => current && toggle(current.id),
       Enter: () => current && setLightbox(true),
@@ -285,7 +297,7 @@ export function PrintsPage() {
       ) : (
         <div className="media-grid ops-print-grid">
           {shown.map((p, i) => {
-            const src = safeUrl(p.url, 'image')
+            const src = p.status === 'rejected' ? null : safeUrl(p.url, 'image')
             const isBusy = busy.has(p.id) || bulkBusy
             const isCur = i === cursor.index
             return (
@@ -306,7 +318,7 @@ export function PrintsPage() {
                   }}
                   aria-label={`Open the print by ${who(p)}`}
                 >
-                  {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : null}
+                  {src ? <img src={src} alt="" loading="lazy" decoding="async" /> : <span className="muted small">The image isn’t available.</span>}
                 </button>
                 <span className="mx-tick">
                   <Checkbox checked={selected.has(p.id)} onChange={(c) => toggle(p.id, c)} label={`Select the print by ${who(p)}`} labelHidden />
@@ -322,13 +334,13 @@ export function PrintsPage() {
                   </span>
                 </div>
                 <div className="actions">
-                  {p.status !== 'approved' ? (
+                  {p.status === 'pending' ? (
                     <RowAction tone="positive" icon="check" disabled={isBusy} onClick={() => void setStatus(p, 'approved')}>Approve</RowAction>
                   ) : null}
                   {p.status !== 'rejected' ? (
                     <RowAction icon="close" disabled={isBusy} onClick={() => void setStatus(p, 'rejected')}>Reject</RowAction>
                   ) : null}
-                  {p.status !== 'pending' ? (
+                  {p.status === 'approved' ? (
                     <RowAction icon="undo" disabled={isBusy} onClick={() => void setStatus(p, 'pending')}>Review again</RowAction>
                   ) : null}
                   <span className="spacer" />
@@ -402,7 +414,7 @@ function Lightbox({
       const l = live.current
       if (e.key === 'ArrowLeft' || e.key === 'k') l.onPrev()
       else if (e.key === 'ArrowRight' || e.key === 'j') l.onNext()
-      else if (e.key === 'a' && !l.busy && l.p.status !== 'approved') l.onStatus('approved')
+      else if (e.key === 'a' && !l.busy && l.p.status === 'pending') l.onStatus('approved')
       else if (e.key === 'r' && !l.busy && l.p.status !== 'rejected') l.onStatus('rejected')
       else return
       e.preventDefault()
@@ -410,8 +422,8 @@ function Lightbox({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [])
-  const src = safeUrl(p.url, 'image')
-  const href = safeUrl(p.url, 'link')
+  const src = p.status === 'rejected' ? null : safeUrl(p.url, 'image')
+  const href = p.status === 'rejected' ? null : safeUrl(p.url, 'link')
   const m = p.meta
   return (
     <Modal
@@ -424,13 +436,12 @@ function Lightbox({
           <Button icon="chevronLeft" onClick={onPrev} disabled={index <= 0} aria-keyshortcuts="ArrowLeft">Previous</Button>
           <Button iconEnd="chevronRight" onClick={onNext} disabled={index >= total - 1} aria-keyshortcuts="ArrowRight" data-autofocus>Next</Button>
           {p.status !== 'rejected' ? <Button icon="close" onClick={() => onStatus('rejected')} disabled={busy} aria-keyshortcuts="r">Reject</Button> : null}
-          {p.status !== 'approved' ? (
+          {p.status === 'pending' ? (
             <Button variant="primary" icon="check" onClick={() => onStatus('approved')} disabled={busy} aria-keyshortcuts="a">
               Approve
             </Button>
-          ) : (
-            <Button icon="undo" onClick={() => onStatus('pending')} disabled={busy}>Review again</Button>
-          )}
+          ) : null}
+          {p.status === 'approved' ? <Button icon="undo" onClick={() => onStatus('pending')} disabled={busy}>Review again</Button> : null}
         </ButtonRow>
       }
     >

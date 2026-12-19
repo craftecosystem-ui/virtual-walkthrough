@@ -48,6 +48,7 @@ and local disk.
 npm run db:migrate                     # apply supabase/migrations to DATABASE_URL (or create SQLite), seed if empty, re-sync staff roles
 USE_REMOTE=1 npm run db:migrate        # the same against the REMOTE_* settings
 npm run db:migrate -- --schema-only    # migrations only, as CI runs it
+npm run prints:purge-rejected          # dry run: lists the stored images of rejected prints (add `-- --apply` to remove them)
 USE_REMOTE=1 npm run db:tls-check      # read-only: the server certificate verifies (infra/setup-supabase.md §3)
 ```
 
@@ -259,13 +260,13 @@ stateDiagram-v2
   Pending --> Approved: approve
   Pending --> Rejected: reject
   Approved --> Rejected: reject
-  Rejected --> Approved: approve
   Approved --> Pending: back to review
-  Rejected --> Pending: back to review
   Approved --> [*]: delete
   Pending --> [*]: delete
   Rejected --> [*]: delete
 ```
+
+Rejecting a print removes its image from storage at once, so a rejected print can only be deleted: approving it or moving it back to review answers 409.
 
 Prints are rate-limited per session and per IP, at most six may wait per session, and new prints are refused
 while 400 wait for review.
@@ -314,7 +315,7 @@ The S3 CORS rule allows the clay origins for direct uploads (`infra/s3-cors.json
 | Vercel | set the env vars from `infra/deploy-vercel.md`. Uploads go browser → S3 with presigned URLs. |
 | GitHub Actions | `deploy.yml` on every push to `main`: typecheck, lint and unit tests, `npm run db:migrate -- --schema-only` with the `DATABASE_URL` secret, a prebuilt production deploy, then a smoke test that `/api/health` reports `"db":"postgres"` and `/` and `/gallery` answer 200. Pull requests get a preview deploy (on the same database). Pushes that change only Markdown or `docs/` do not deploy. Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `DATABASE_URL`. |
 | Repository link | deployments come from Actions as prebuilt CLI uploads, so the Vercel project shows no connected repository; to connect one without a second build see [infra/deploy-vercel.md](../infra/deploy-vercel.md) → *The repository link* |
-| One Node process | `npm run build && npm start` with `DATABASE_URL` (or SQLite on a persistent disk) and optionally `S3_BUCKET`, behind HTTPS (the session cookie is `Secure` in production; `COOKIE_SECURE=0` only for plain-HTTP tests). |
+| One Node process | `npm run build && npm start` with `DATABASE_URL` (or SQLite on a persistent disk) and optionally `S3_BUCKET`, behind HTTPS (the session cookie is `Secure` in production; `COOKIE_SECURE=0` only for plain-HTTP tests). Set `TRUST_PROXY=1` when your own proxy appends the client address to `X-Forwarded-For`; unset, every client shares one rate-limit bucket (ten wrong logins a minute from anyone lock out all sign-ins). |
 
 | Resource | Value |
 |---|---|
@@ -331,7 +332,7 @@ Setup guides (they create cloud resources; read them first): `infra/setup-supaba
 |---|---|
 | Passwords | scrypt, N=16384, r=8, p=1, 16-byte salt |
 | Sessions | 32-byte random tokens, only the SHA-256 stored; 30-day `HttpOnly; SameSite=Lax` cookie, `Secure` in production |
-| Rate limits | login 10 a minute per IP, comments 5 a minute per user, Google sign-in 20 a minute per IP |
+| Rate limits | login 10 a minute per IP, comments 5 a minute per user, Google sign-in 20 a minute per IP; the address is Vercel's `x-vercel-forwarded-for`, or the last hop of `X-Forwarded-For` when `TRUST_PROXY=1`, and otherwise one shared bucket |
 | CSRF | state-changing calls with a foreign `Origin` are refused, on top of SameSite |
 | Uploads | allow-list (jpg, png, webp, glb, gltf, mp4, webm, mp3, ogg, wav, m4a), 500 MB, random names, `nosniff`; no HTML or SVG; admin media addresses are checked before rendering |
 | Database | the server certificate is verified against the Supabase root the app carries; a URL whose TLS parameters would override that is refused; RLS on with no policies, so the public anon key reads nothing |

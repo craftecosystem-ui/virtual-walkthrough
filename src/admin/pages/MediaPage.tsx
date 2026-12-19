@@ -174,6 +174,7 @@ export function MediaPage() {
       const used = checks.filter((c) => usageCount(c.u) > 0)
       const unknown = checks.filter((c) => c.u === null)
       const one = list.length === 1
+      const acknowledged = new Set([...used, ...unknown].map((c) => c.m.id))
       const body = (
         <>
           {used.length ? (
@@ -212,7 +213,7 @@ export function MediaPage() {
       const failed: { m: MediaRecord; e: string }[] = []
       for (const m of list) {
         try {
-          await api.deleteMedia(m.id, true)
+          await api.deleteMedia(m.id, acknowledged.has(m.id))
           done.push(m.id)
         } catch (e) {
           failed.push({ m, e: errMsg(e) })

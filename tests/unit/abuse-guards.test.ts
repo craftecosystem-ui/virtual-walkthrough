@@ -46,6 +46,10 @@ describe('readBodyText', () => {
     await assert.rejects(readBodyText(post('x'.repeat(101)), 100), (e: unknown) => e instanceof HttpError && e.status === 413)
   })
 
+  it('refuses a declared length over the limit before reading anything', async () => {
+    await assert.rejects(readBodyText(post('x', { 'content-length': '101' }), 100), (e: unknown) => e instanceof HttpError && e.status === 413)
+  })
+
   it('counts bytes, not characters', async () => {
     await assert.rejects(readBodyText(post('é'.repeat(60)), 100), (e: unknown) => e instanceof HttpError && e.status === 413)
   })
