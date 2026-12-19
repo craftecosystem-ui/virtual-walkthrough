@@ -19,6 +19,8 @@ const adminPasswordEnv = pick('ADMIN_PASSWORD')
 export const config = {
   isProduction: env.NODE_ENV === 'production',
   isVercel: Boolean(env.VERCEL),
+  /** TRUST_PROXY=1: this server sits behind a proxy of its own that appends the real client address to X-Forwarded-For. */
+  trustProxy: flag(env.TRUST_PROXY),
   useRemote,
 
   /* ---- database: Postgres when DATABASE_URL is set, else local SQLite ---- */

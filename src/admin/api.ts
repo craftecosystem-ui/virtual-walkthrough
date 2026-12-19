@@ -285,7 +285,7 @@ export const api = {
   mediaPage: (p: { limit?: number; cursor?: string | null; q?: string; kind?: MediaKind } = {}) =>
     req<MediaPage>('GET', `/api/admin/media${qs({ limit: p.limit ?? 60, cursor: p.cursor, q: p.q, kind: p.kind })}`),
   mediaUsage: (id: string) => req<MediaUsage>('GET', `/api/admin/media/${encodeURIComponent(id)}/usage`),
-  deleteMedia: (id: string) => req<{ ok: true }>('DELETE', `/api/admin/media/${id}`),
+  deleteMedia: (id: string, force = false) => req<{ ok: true }>('DELETE', `/api/admin/media/${id}${force ? '?force=1' : ''}`),
 
   prints: (status: PrintStatus | 'all' = 'all') => req<AdminPrint[]>('GET', `/api/admin/prints?status=${status}`),
   patchPrint: (id: string, status: PrintStatus) => req<AdminPrint>('PATCH', `/api/admin/prints/${encodeURIComponent(id)}`, { status }),

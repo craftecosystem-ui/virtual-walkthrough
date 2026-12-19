@@ -365,7 +365,16 @@ describe('media is per site', () => {
 
     // the other site cannot delete it
     assert.equal((await call(CLAY, media.deleteMedia, 'DELETE', '/', { cookie: cur, params: { id: a.body.id } })).status, 404)
-    assert.equal((await call(HB, media.deleteMedia, 'DELETE', '/', { cookie: cur, params: { id: a.body.id } })).status, 200)
+    // a file content still uses is refused with where it is used, until the curator forces it
+    const refused = await call(HB, media.deleteMedia, 'DELETE', '/', { cookie: cur, params: { id: a.body.id } })
+    assert.equal(refused.status, 409)
+    assert.deepEqual(
+      refused.body.usage.map((u: { id: string; field: string }) => `${u.id}:${u.field}`),
+      ['uses-media:image', 'uses-media:gallery[0].src'],
+    )
+    assert.equal(await count(db, 'SELECT COUNT(*) AS n FROM media WHERE id = $1', [a.body.id]), 1)
+    assert.equal((await call(HB, media.deleteMedia, 'DELETE', '/?force=1', { cookie: cur, params: { id: a.body.id } })).status, 200)
+    assert.equal(await count(db, 'SELECT COUNT(*) AS n FROM media WHERE id = $1', [a.body.id]), 0)
   })
 })
 
@@ -395,6 +404,47 @@ describe('prints are per site', () => {
     assert.deepEqual(del.body, { updated: 1 })
     assert.equal((await call(HB, prints.adminBulkPrints, 'POST', '/', { cookie: cur, body: { ids: Array.from({ length: 201 }, (_, i) => `id-${i}`), action: 'delete' } })).status, 400)
     assert.equal((await call(HB, prints.adminBulkPrints, 'POST', '/', { cookie: cur, body: { ids: [h1.body.id], action: 'burn' } })).status, 400)
+  })
+
+  it('stores a print under a key its submitter was never given, and removes the file for good when it is rejected', async () => {
+    const sent = await call(HB, prints.submitPrint, 'POST', '/api/prints', { body: { image: png(), sessionId: 'session-hb-0003', displayName: 'Reject me' } })
+    assert.equal(sent.status, 201, JSON.stringify(sent.body))
+    const id: string = sent.body.id
+    const key = (await db.one<{ storage_key: string }>('SELECT storage_key FROM visitor_prints WHERE id = $1', [id]))!.storage_key
+    assert.notEqual(key, `prints/${id}.png`)
+    assert.match(key, /^prints\/[0-9a-f-]{36}\.png$/)
+    const file = path.join(process.env.MEDIA_DIR!, key)
+    assert.equal(fs.existsSync(file), true)
+
+    const rejected = await call(HB, prints.adminPatchPrint, 'PATCH', '/', { cookie: cur, params: { id }, body: { status: 'rejected' } })
+    assert.equal(rejected.status, 200)
+    assert.equal(rejected.body.status, 'rejected')
+    assert.equal(fs.existsSync(file), false)
+
+    for (const status of ['approved', 'pending']) {
+      const back = await call(HB, prints.adminPatchPrint, 'PATCH', '/', { cookie: cur, params: { id }, body: { status } })
+      assert.equal(back.status, 409, status)
+    }
+    for (const action of ['approve', 'pending']) {
+      const bulk = await call(HB, prints.adminBulkPrints, 'POST', '/', { cookie: cur, body: { ids: [id], action } })
+      assert.deepEqual(bulk.body, { updated: 0 }, action)
+    }
+    assert.equal((await db.one<{ status: string }>('SELECT status FROM visitor_prints WHERE id = $1', [id]))!.status, 'rejected')
+    assert.equal((await call(HB, prints.adminPatchPrint, 'PATCH', '/', { cookie: cur, params: { id }, body: { status: 'rejected' } })).status, 200)
+  })
+
+  it('removes the file of a print rejected in bulk, even one that was already marked rejected', async () => {
+    const sent = await call(HB, prints.submitPrint, 'POST', '/api/prints', { body: { image: png(), sessionId: 'session-hb-0004' } })
+    assert.equal(sent.status, 201, JSON.stringify(sent.body))
+    const id: string = sent.body.id
+    const key = (await db.one<{ storage_key: string }>('SELECT storage_key FROM visitor_prints WHERE id = $1', [id]))!.storage_key
+    const file = path.join(process.env.MEDIA_DIR!, key)
+    await db.run("UPDATE visitor_prints SET status = 'rejected' WHERE id = $1", [id])
+    assert.equal(fs.existsSync(file), true)
+
+    const bulk = await call(HB, prints.adminBulkPrints, 'POST', '/', { cookie: cur, body: { ids: [id], action: 'reject' } })
+    assert.deepEqual(bulk.body, { updated: 1 })
+    assert.equal(fs.existsSync(file), false)
   })
 })
 

@@ -39,9 +39,33 @@ export interface Call<P> extends Services {
 
 type Ctx<P> = { params: Promise<P> }
 
-function clientIp(req: Request) {
-  const xf = req.headers.get('x-forwarded-for')
-  return (xf ? xf.split(',')[0] : req.headers.get('x-real-ip'))?.trim() || 'local'
+export function clientIp(req: Request, trusted = { vercel: config.isVercel, proxy: config.trustProxy }) {
+  const h = req.headers
+  let ip: string | null | undefined
+  if (trusted.vercel) ip = h.get('x-vercel-forwarded-for') ?? h.get('x-real-ip')
+  else if (trusted.proxy) ip = h.get('x-forwarded-for')?.split(',').at(-1) ?? h.get('x-real-ip')
+  return ip?.trim() || 'local'
+}
+
+/** Reads a body as bytes, giving up with 413 as soon as more than `maxBytes` have arrived. */
+export async function readBodyText(req: Request, maxBytes: number): Promise<string> {
+  const declared = Number(req.headers.get('content-length'))
+  if (Number.isFinite(declared) && declared > maxBytes) fail(413, 'Body too large')
+  if (!req.body) return ''
+  const reader = req.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel().catch(() => undefined)
+      fail(413, 'Body too large')
+    }
+    chunks.push(value)
+  }
+  return Buffer.concat(chunks).toString('utf8')
 }
 
 /** CSRF defence in depth (cookie is SameSite=Lax): state-changing calls must be same-origin. */
@@ -95,8 +119,7 @@ export function route<P = Record<string, never>>(
           const ct = req.headers.get('content-type') ?? ''
           const isJson = ct.includes('application/json') || ct.includes('+json')
           if (!isJson && !(allowText && ct.startsWith('text/plain'))) fail(415, 'Expected application/json')
-          const text = await req.text()
-          if (text.length > maxBytes) fail(413, 'Body too large')
+          const text = await readBodyText(req, maxBytes)
           if (!text) return undefined
           try {
             return JSON.parse(text)

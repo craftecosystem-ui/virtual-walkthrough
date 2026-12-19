@@ -8,7 +8,8 @@
  *   DELETE /api/admin/prints/:id      curator+; removes the file and the row
  *   POST   /api/admin/prints/bulk     curator+; { ids, action: 'approve' | 'reject' | 'pending' | 'delete' }
  *
- * Images are stored through the storage driver under `prints/<uuid>.png` (local disk or S3). Prints belong
+ * Images are stored through the storage driver under `prints/<random uuid>.png`, a key unrelated to the print's id
+ * (the submitter only learns the id, never the file address; a rejected print's file is removed) (local disk or S3). Prints belong
  * to the site they were made in (visitor_prints.site): each museum's wall and queue show only its own.
  */
 import 'server-only'
@@ -18,6 +19,7 @@ import { audit } from '../audit'
 import { nowIso, type Param, parseJson } from '../db'
 import { route } from '../http'
 import { siteId } from '../site'
+import type { StorageDriver } from '../storage'
 import { createRateLimiter, fail, inList, isRecord, readBulkIds } from '../util'
 
 export const PRINT_MAX_BYTES = 2 * 1024 * 1024
@@ -155,7 +157,7 @@ export const submitPrint = route(async (c) => {
   const meta = cleanMeta(b.meta)
 
   const id = randomUUID()
-  const key = `prints/${id}.png`
+  const key = `prints/${randomUUID()}.png`
   const stored = await c.storage.save(key, Readable.from(buf), 'image/png')
   const url = c.storage.urlFor(key)
   const createdAt = nowIso()
@@ -198,6 +200,9 @@ export const adminListPrints = route(async (c) => {
   return rows.map(toAdmin)
 })
 
+const removePrintFile = (storage: StorageDriver, key: string) =>
+  storage.remove(key).catch((err: unknown) => console.warn('[museum] print file removal failed:', (err as Error).message))
+
 const STATUS_LABEL: Record<Status, string> = { approved: 'Approved', rejected: 'Rejected', pending: 'Moved back to review' }
 const printName = (r: Pick<Row, 'display_name' | 'motif'>) => (r.display_name ? `the print by ${r.display_name}` : r.motif ? `a “${r.motif}” print` : 'an anonymous print')
 
@@ -208,19 +213,25 @@ export const adminPatchPrint = route<{ id: string }>(async (c) => {
   if (!isRecord(b) || !isStatus(b.status)) return fail(400, "Body must be { status: 'pending' | 'approved' | 'rejected' }")
   const status = b.status
   const reviewed = status === 'pending' ? null : nowIso()
+  let removeKey: string | null = null
   const row = await c.db.tx(async (q) => {
-    const n = await q.run('UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE id = $4 AND site = $5', [
+    const before = await q.one<Row>('SELECT * FROM visitor_prints WHERE id = $1 AND site = $2', [c.params.id, siteId()])
+    if (!before) return fail(404, 'Print not found')
+    const guard = status === 'rejected' ? '' : " AND status <> 'rejected'"
+    const changed = await q.run(`UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE id = $4 AND site = $5${guard}`, [
       status,
       reviewed,
       reviewed ? user.email : null,
       c.params.id,
       siteId(),
     ])
-    if (n === 0) return fail(404, 'Print not found')
+    if (!changed) return fail(409, 'A rejected print’s file has been removed; it cannot be approved or moved back to review')
     const r = await q.one<Row>('SELECT * FROM visitor_prints WHERE id = $1', [c.params.id])
     await audit(q, user, { action: 'prints.status', targetKind: 'print', targetId: c.params.id, summary: `${STATUS_LABEL[status]} ${r ? printName(r) : 'a print'}`, detail: { status } })
+    if (status === 'rejected') removeKey = before.storage_key
     return r
   })
+  if (removeKey) await removePrintFile(c.storage, removeKey)
   return row ? toAdmin(row) : { ok: true }
 })
 
@@ -229,11 +240,11 @@ export const adminDeletePrint = route<{ id: string }>(async (c) => {
   const user = await c.requireCurator()
   const row = await c.db.one<Row>('SELECT * FROM visitor_prints WHERE id = $1 AND site = $2', [c.params.id, siteId()])
   if (!row) return fail(404, 'Print not found')
-  await c.storage.remove(row.storage_key).catch((err: unknown) => console.warn('[museum] print file removal failed:', (err as Error).message))
   await c.db.tx(async (q) => {
     await q.run('DELETE FROM visitor_prints WHERE id = $1 AND site = $2', [c.params.id, siteId()])
     await audit(q, user, { action: 'prints.delete', targetKind: 'print', targetId: c.params.id, summary: `Deleted ${printName(row)}` })
   })
+  await removePrintFile(c.storage, row.storage_key)
   return { ok: true }
 })
 
@@ -249,12 +260,10 @@ export const adminBulkPrints = route(async (c) => {
   const action = b.action
   if (typeof action !== 'string' || !Object.hasOwn(BULK_VERB, action)) return fail(400, '"action" must be approve, reject, pending or delete')
   const site = siteId()
-  const rows = await c.db.query<Row>(`SELECT * FROM visitor_prints WHERE site = $1 AND id IN (${inList(ids, 1)})`, [site, ...ids])
+  const all = await c.db.query<Row>(`SELECT * FROM visitor_prints WHERE site = $1 AND id IN (${inList(ids, 1)})`, [site, ...ids])
+  const rows = action === 'approve' || action === 'pending' ? all.filter((r) => r.status !== 'rejected') : all
   if (!rows.length) return { updated: 0 }
   const found = rows.map((r) => r.id)
-  if (action === 'delete') {
-    for (const r of rows) await c.storage.remove(r.storage_key).catch((err: unknown) => console.warn('[museum] print file removal failed:', (err as Error).message))
-  }
   const updated = await c.db.tx(async (q) => {
     let n: number
     if (action === 'delete') {
@@ -263,7 +272,8 @@ export const adminBulkPrints = route(async (c) => {
       const status = BULK_STATUS[action]
       const reviewed = status === 'pending' ? null : nowIso()
       const params: Param[] = [status, reviewed, reviewed ? user.email : null, site, ...found]
-      n = await q.run(`UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE site = $4 AND id IN (${inList(found, 4)})`, params)
+      const guard = status === 'rejected' ? '' : " AND status <> 'rejected'"
+      n = await q.run(`UPDATE visitor_prints SET status = $1, reviewed_at = $2, reviewed_by = $3 WHERE site = $4 AND id IN (${inList(found, 4)})${guard}`, params)
     }
     await audit(q, user, {
       action: 'prints.bulk',
@@ -274,5 +284,7 @@ export const adminBulkPrints = route(async (c) => {
     })
     return n
   })
+  if (action === 'delete') for (const r of rows) await removePrintFile(c.storage, r.storage_key)
+  else if (action === 'reject') for (const r of rows) await removePrintFile(c.storage, r.storage_key)
   return { updated }
 })
