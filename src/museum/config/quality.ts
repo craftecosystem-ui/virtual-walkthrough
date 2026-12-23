@@ -23,8 +23,6 @@ export interface QualityPreset {
   aoQuality: 'performance' | 'low' | 'medium' | 'high' | 'ultra'
   bloom: boolean
   smaa: boolean
-  /** Edge samples per pixel inside the post-processing chain (Medium has the browser's own antialiasing instead). */
-  samples: number
   /** Rendered planar reflections on the oak floor (drei MeshReflectorMaterial). */
   floorReflections: boolean
   /** Accent spotlights on hand-block tables. */
@@ -57,7 +55,6 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: false,
     smaa: false,
-    samples: 0,
     floorReflections: false,
     tableSpots: false,
     spotPool: 6,
@@ -81,7 +78,6 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: false,
     smaa: true,
-    samples: 0,
     floorReflections: false,
     tableSpots: true,
     spotPool: 10,
@@ -104,7 +100,6 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: true,
     smaa: true,
-    samples: 4,
     floorReflections: false,
     tableSpots: true,
     spotPool: 12,
@@ -127,7 +122,6 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'high',
     bloom: true,
     smaa: true,
-    samples: 4,
     floorReflections: true,
     tableSpots: true,
     spotPool: 14,

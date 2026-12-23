@@ -47,5 +47,5 @@ export function withoutShadowNoise(chunk: string): string | null {
 
 const chunks = THREE.ShaderChunk as Record<string, string>
 const still = withoutShadowNoise(chunks.shadowmap_pars_fragment)
-// Unknown three version: keep its own filter (tests/unit/still-shadows.test.ts fails, so an upgrade can't miss it).
+// Unknown three version: keep its own filter (tests/unit/still-picture.test.ts fails, so an upgrade can't miss it).
 if (still) chunks.shadowmap_pars_fragment = still
