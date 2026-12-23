@@ -20,6 +20,7 @@ import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { registerItem } from '../interaction/registry'
 import { coverAngle, TrackSpot } from '../lighting/TrackLight'
 import { mountFor } from '../lighting/tracks'
+import { createMeterBoxGeometry } from '../materials/geometry'
 import { useMaterials, type MaterialKey } from '../materials/materials'
 import { createLabelTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
@@ -100,22 +101,24 @@ export function ArtworkFrame({ layout, frame, texture, full, hovered }: { layout
   const bars = useMemo(() => {
     if (fw <= 0) return []
     const innerH = outer.h - 2 * fw
+    // metre UVs, so the wood has its true scale, and its grain runs along each bar
+    const across = createMeterBoxGeometry(outer.w, fw, fd, { grainAxis: 'x' })
+    const upright = createMeterBoxGeometry(fw, innerH, fd, { grainAxis: 'y' })
     return [
-      { size: [outer.w, fw, fd] as Vec3, pos: [0, outer.h / 2 - fw / 2, fd / 2] as Vec3 },
-      { size: [outer.w, fw, fd] as Vec3, pos: [0, -outer.h / 2 + fw / 2, fd / 2] as Vec3 },
-      { size: [fw, innerH, fd] as Vec3, pos: [-outer.w / 2 + fw / 2, 0, fd / 2] as Vec3 },
-      { size: [fw, innerH, fd] as Vec3, pos: [outer.w / 2 - fw / 2, 0, fd / 2] as Vec3 },
+      { geometry: across, pos: [0, outer.h / 2 - fw / 2, fd / 2] as Vec3 },
+      { geometry: across, pos: [0, -outer.h / 2 + fw / 2, fd / 2] as Vec3 },
+      { geometry: upright, pos: [-outer.w / 2 + fw / 2, 0, fd / 2] as Vec3 },
+      { geometry: upright, pos: [outer.w / 2 - fw / 2, 0, fd / 2] as Vec3 },
     ]
   }, [outer.w, outer.h, fw, fd])
+  useEffect(() => () => bars.forEach((b) => b.geometry.dispose()), [bars])
 
   const framed = fw > 0
   const backDepth = framed ? Math.max(0.004, imageZ) : frame.backingDepth
   return (
     <group>
       {bars.map((b, i) => (
-        <mesh key={i} position={b.pos} material={mouldMat!} castShadow receiveShadow>
-          <boxGeometry args={b.size} />
-        </mesh>
+        <mesh key={i} geometry={b.geometry} position={b.pos} material={mouldMat!} castShadow receiveShadow />
       ))}
       {/* mat (framed) or stretched-panel backing (frameless) */}
       <mesh position={[0, 0, backDepth / 2]} material={framed && frame.matWidth > 0 ? matMat : backingMat} castShadow receiveShadow>
