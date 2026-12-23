@@ -11,9 +11,9 @@ const cache = new Map<string, Promise<THREE.Texture>>()
 /**
  * Bundled artworks (/artworks/<name>.jpg|png) have responsive WebP variants written by
  * scripts/optimize-assets.mjs: <name>.1024.webp on Low/Medium, <name>.2048.webp on High/Ultra
- * (long edge, never upscaled). Any other URL (uploads, CDN) is loaded as is.
+ * (long edge, never upscaled); near the visitor the original takes over (fullArtwork.ts). Any other URL (uploads, CDN) is loaded as is.
  */
-function variantUrl(url: string): string | null {
+export function reducedCopy(url: string): string | null {
   const m = /^(\/artworks\/[\w-]+)\.(jpe?g|png)$/i.exec(url)
   if (!m) return null
   const tier = useMuseum.getState().tier
@@ -51,7 +51,7 @@ function unavailableTexture(aspect: number): THREE.Texture {
 export function loadArtworkTexture(url: string, fallbackAspect: number, anisotropy: number): Promise<LoadedArtworkTexture> {
   let p = cache.get(url)
   if (!p) {
-    const variant = variantUrl(url)
+    const variant = reducedCopy(url)
     // variant missing/undecodable → the original file
     p = (variant ? loader.loadAsync(variant).catch(() => loader.loadAsync(url)) : loader.loadAsync(url)).then((t) => {
       t.colorSpace = THREE.SRGBColorSpace
