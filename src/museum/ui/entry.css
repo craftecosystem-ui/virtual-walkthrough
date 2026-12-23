@@ -16,7 +16,9 @@
     radial-gradient(120% 90% at 50% 38%, rgba(255, 252, 245, 0.95) 0%, rgba(245, 241, 232, 0.97) 55%, rgba(233, 225, 212, 0.99) 100%),
     var(--paper);
   pointer-events: auto;
-  overflow-y: auto;
+  overflow: hidden; /* never scrolls: see useFit.ts */
+  overscroll-behavior: none;
+  touch-action: manipulation;
   font-family: var(--font-ui);
   transition: opacity 1.1s var(--ease), visibility 0s linear 1.1s;
 }
@@ -466,15 +468,43 @@
   .ui-entry__stage { min-height: 136px; }
 }
 
+/* Shorter windows: closer together first, then without what matters least. What is left always fits (useFit.ts). */
+@media (max-height: 860px) {
+  .ui-entry { padding-top: calc(84px + var(--safe-t)); padding-bottom: calc(56px + var(--safe-b)); }
+  .ui-entry__title { font-size: clamp(36px, min(8.4vw, 9.5vh), 86px); }
+  .ui-entry__subtitle { margin-top: 12px; }
+  .ui-entry__rule { margin: 18px auto 16px; }
+  .ui-entry__tip { margin-top: 14px; }
+  .ui-entry__note { margin-top: 12px; }
+}
+
+@media (max-height: 860px) and (max-width: 640px) {
+  .ui-entry { padding-top: calc(66px + var(--safe-t)); padding-bottom: calc(82px + var(--safe-b)); }
+}
+
+@media (max-height: 700px) {
+  .ui-stamp { display: none; }
+}
+
 @media (max-height: 560px) {
-  .ui-entry { padding-top: calc(64px + var(--safe-t)); padding-bottom: calc(24px + var(--safe-b)); }
+  .ui-entry { padding-top: calc(48px + var(--safe-t)); padding-bottom: calc(24px + var(--safe-b)); }
   .ui-entry__brand { top: calc(12px + var(--safe-t)); }
   .ui-entry__logo--dc { height: 30px; }
   .ui-entry__logo--iit { height: 36px; }
-  .ui-stamp { display: none; }
-  .ui-entry__rule { margin: 18px auto 16px; }
-  .ui-entry__note { margin-top: 12px; }
+  .ui-entry__rule { margin: 12px auto; }
+  .ui-entry__note,
   .ui-entry__footer { display: none; }
+}
+
+@media (max-height: 560px) and (max-width: 640px) {
+  .ui-entry { padding-bottom: calc(66px + var(--safe-b)); }
+}
+
+@media (max-height: 440px) {
+  .ui-entry { padding-top: calc(28px + var(--safe-t)); padding-bottom: calc(16px + var(--safe-b)); }
+  .ui-entry__subtitle,
+  .ui-entry__hint { display: none; }
+  .ui-entry .ui-entry__lang { right: calc(var(--edge) + var(--safe-r)); bottom: calc(12px + var(--safe-b)); transform: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
