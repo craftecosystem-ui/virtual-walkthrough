@@ -205,7 +205,8 @@ function Atrium() {
   const outer = useMemo<Rect>(() => ({ minX: a.minX, maxX: a.maxX, minZ: a.minZ, maxZ: a.maxZ }), [a])
   return (
     <group>
-      <Box min={[a.minX, -0.1, a.minZ - 0.3]} max={[a.maxX, 0, a.maxZ]} material={floorMat} cast={false} />
+      {/* up to the wall only: the reception's floor reaches through the doorway, and two floors in one plane flickered */}
+      <Box min={[a.minX, -0.1, a.minZ]} max={[a.maxX, 0, a.maxZ]} material={floorMat} cast={false} />
       <Slab outer={outer} openings={openings} y={a.height} thickness={ROOF_T} material={m.plasterCeiling} />
       {openings.map((r, i) => (
         <RoofLight key={i} r={r} y={a.height} well={1.0} glass={m.glass} plaster={m.plasterCeiling} />
