@@ -264,6 +264,8 @@ export function InspectModal() {
           // PCF ('percentage'): three r186 removed PCFSoftShadowMap, which a bare `shadows` asks for.
           shadows="percentage"
           dpr={[1, 2]}
+          // its real size: measured while the window still grows open, the picture stayed 1.5 % too small and was stretched
+          resize={{ offsetSize: true }}
           gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
           camera={{ fov: FOV, near: 0.005, far: 20, position: [0.25, 0.3, 0.45] }}
         >

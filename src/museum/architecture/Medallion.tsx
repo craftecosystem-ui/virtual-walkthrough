@@ -125,10 +125,11 @@ export function Medallion({ m }: { m: MedallionTreatment }) {
   const glow = m.glow
   const spin = inner?.spinPeriod
   const reducedMotion = useMuseum((s) => s.reducedMotion)
-  useFrame(({ clock }, dt) => {
+  useFrame((_, dt) => {
     if (spin && innerMesh.current && !reducedMotion) innerMesh.current.rotation.z -= (dt * Math.PI * 2) / spin
     if (!glow) return
-    const k = 0.5 - 0.5 * Math.cos((clock.elapsedTime * Math.PI * 2) / (glow.period ?? 8))
+    // not the scene's clock: it starts again when the 3D viewer closes, and the glow would jump
+    const k = 0.5 - 0.5 * Math.cos(((performance.now() / 1000) * Math.PI * 2) / (glow.period ?? 8))
     material.emissiveIntensity = glow.intensity * (0.04 + 0.08 * k)
     if (innerMaterial) innerMaterial.emissiveIntensity = material.emissiveIntensity
     if (halo.current) halo.current.opacity = glow.intensity * (0.35 + 0.4 * k)

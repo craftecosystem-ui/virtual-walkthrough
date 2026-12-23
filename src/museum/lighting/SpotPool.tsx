@@ -53,9 +53,13 @@ function score(req: SpotRequest) {
   const blocked = segmentBlocked(visitor.x, visitor.z, px, pz, (c) => c.id.startsWith('table-') || c.id.startsWith('bench'))
   const fx = -Math.sin(visitor.yaw)
   const fz = -Math.cos(visitor.yaw)
-  const behind = d > 1.5 && (dx * fx + dz * fz) / d < -0.2
-  return d + (blocked ? 40 : 0) + (behind ? 6 : 0)
+  // A smooth penalty for what is behind, not a step: turning the head flipped fixtures across it every 0.2 s.
+  const cos = d > 1.5 ? (dx * fx + dz * fz) / d : 1
+  return d + (blocked ? 40 : 0) + 6 * THREE.MathUtils.smoothstep(-cos, -0.05, 0.45)
 }
+
+/** A lit slot's head start (m) over a newcomer: it gives its fixture up only for a clearly better one. */
+const HOLD_M = 2
 
 export function SpotPool({ size }: { size: number }) {
   const slots = useMemo<Slot[]>(
@@ -77,9 +81,10 @@ export function SpotPool({ size }: { size: number }) {
     if (timer.current > 0.2) {
       timer.current = 0
       // Switched-off requests (e.g. courtyard lanterns by day) never take a slot.
+      const lit = new Set(slots.map((s) => s.id))
       const ranked = [...spotRequests.entries()]
         .filter(([, r]) => r.intensity > 0)
-        .map(([id, r]) => [id, score(r)] as const)
+        .map(([id, r]) => [id, score(r) - (lit.has(id) ? HOLD_M : 0)] as const)
         .sort((a, b) => a[1] - b[1])
       desired.current = new Set(ranked.slice(0, size).map(([id]) => id))
     }

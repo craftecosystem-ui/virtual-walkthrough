@@ -16,6 +16,7 @@ import { createInfographicTexture, createTitleWallTexture } from '../materials/w
 import { focusOn } from '../navigation/focus'
 import { useMuseum } from '../state/store'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
+import { wasDrag } from '../navigation/tap'
 
 /**
  * Exhibition title vinyl on the reveal wall's arrival face — the first focal plane.
@@ -88,7 +89,7 @@ function InfographicPanel({ cfg }: { cfg: InfographicConfig }) {
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered') return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered') return
     select({ kind: 'infographic', id: cfg.id })
     focusOn('infographic', cfg.id)
   }

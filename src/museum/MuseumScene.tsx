@@ -22,8 +22,9 @@ import { XRRoot } from './xr/XRRoot'
 import { useXRMode } from './xr/xrStore'
 import { Precompile } from './effects/Precompile'
 import { StaticMerge } from './effects/StaticMerge'
+import { WalkFloor } from './navigation/WalkFloor'
 import { ZoneCuller, ZoneGroup } from './navigation/zoneCulling'
-import { Artwork } from './exhibits/Artwork'
+import { Artwork, FullArtworks } from './exhibits/Artwork'
 import { Exhibit } from './exhibits/Exhibit'
 import { ProductWall, RevealWallTitle } from './exhibits/WallGraphics'
 import { Benches } from './furniture/Bench'
@@ -70,6 +71,7 @@ function Architecture() {
 function Content() {
   return (
     <group>
+      <FullArtworks />
       {ARTWORKS.map((a) => (
         <ZoneGroup key={a.id} zones={[SURFACES[a.placement.surface]?.zone ?? 'reveal']}>
           <Artwork config={a} />
@@ -102,6 +104,7 @@ export function MuseumScene() {
       <ZoneCuller />
       <Lighting />
       <Architecture />
+      <WalkFloor />
       <Suspense fallback={null}>
         <Content />
         <VideoScreens />

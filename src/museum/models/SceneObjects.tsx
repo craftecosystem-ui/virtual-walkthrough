@@ -25,6 +25,7 @@ import { PROCEDURAL_MODELS } from './index'
 import { ModelClock } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
 import { num } from './types'
+import { wasDrag } from '../navigation/tap'
 
 /** Prefix used with `inspect()` to open a scene object (rather than an exhibit) in the 3D viewer. */
 export const OBJECT_INSPECT_PREFIX = 'object:'
@@ -187,7 +188,7 @@ function InteractiveShell({ config }: { config: SceneObjectConfig }) {
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered') return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered') return
     select({ kind: 'object', id: config.id })
     focusOn('object', config.id)
   }

@@ -22,12 +22,13 @@ import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { Artifact3D } from './Artifact3D'
 import { ImpressionSwatch } from './ImpressionSwatch'
 import { tablePlacement } from './placement'
+import { wasDrag } from '../navigation/tap'
 
 const T = DISPLAY_TABLE
 
 function DisplayTable() {
   const m = useMaterials()
-  const top = useMemo(() => createMeterBoxGeometry(T.length, 0.04, T.depth), [])
+  const top = useMemo(() => createMeterBoxGeometry(T.length, 0.04, T.depth, { grainAxis: 'x' }), [])
   const base = useMemo(() => createMeterBoxGeometry(T.length - 0.14, T.height - 0.06, T.depth - 0.14), [])
   const gap = useMemo(() => createMeterBoxGeometry(T.length - 0.18, 0.03, T.depth - 0.18), [])
   return (
@@ -94,12 +95,12 @@ export function Exhibit({ exhibit }: { exhibit: ExhibitConfig }) {
 
   const onBlockClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered') return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered') return
     inspect(exhibit.id)
   }
   const onTableClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered') return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered') return
     select({ kind: 'exhibit', id: exhibit.id })
     focusOn('exhibit', exhibit.id)
   }

@@ -30,6 +30,7 @@ import { VR_MODE } from '../utils/vr'
 import { inverseDistanceGain, isAudioUnsupported, onAudioUnlock, onUserGesture, setVideoAudibility } from './audioEngine'
 import { curveRadius, DEFAULT_ASPECT, MASK, screenDepth, screenPlacement } from './screenMath'
 import { routeVideoAudio, type VideoAudioRoute } from './videoAudio'
+import { wasDrag } from '../navigation/tap'
 
 /* ------------------------------------------------------------------ */
 /* Media cache                                                         */
@@ -597,7 +598,7 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
   /* ---------------- interaction ---------------- */
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered') return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered') return
     toggleMedia(m)
     select({ kind: 'video', id: cfg.id })
   }

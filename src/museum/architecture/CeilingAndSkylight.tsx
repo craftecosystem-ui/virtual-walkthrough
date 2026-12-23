@@ -17,6 +17,11 @@ const T = MUSEUM.walls.exteriorThickness
 const sk = MUSEUM.skylight
 const SW = sk.width / 2
 const ROOF_T = 0.3
+const WELL_T = 0.12
+/** The light-well's outer faces: ceiling and roof end there. Ending at its inner ones, they shared its faces and flickered. */
+const WX = SW + WELL_T
+const WELL_S = sk.startZ + WELL_T
+const WELL_N = sk.endZ - WELL_T
 const COVE_SLOT = 0.22
 
 const voidMat = new THREE.MeshStandardMaterial({ color: '#4d4036', roughness: 0.95 })
@@ -102,7 +107,6 @@ function Coves() {
 
 function SkylightLantern() {
   const m = useMaterials()
-  const wellT = 0.12
   const top = H + sk.wellHeight
   const rise = sk.ridgeRise
   const slope = Math.atan2(rise, SW)
@@ -133,16 +137,16 @@ function SkylightLantern() {
   const GLASS_LIFT = 0.045
   const barGeo = useMemo(() => new THREE.BoxGeometry(paneW, 0.05, 0.04), [paneW])
   const ridgeGeo = useMemo(() => new THREE.BoxGeometry(0.06, 0.06, len), [len])
-  const beamGeo = useMemo(() => new THREE.BoxGeometry(sk.width + wellT * 2, 0.2, 0.08), [])
-  const railBeamGeo = useMemo(() => new THREE.BoxGeometry(sk.width + wellT * 2, 0.12, 0.06), [])
+  const beamGeo = useMemo(() => new THREE.BoxGeometry(sk.width + WELL_T * 2, 0.2, 0.08), [])
+  const railBeamGeo = useMemo(() => new THREE.BoxGeometry(sk.width + WELL_T * 2, 0.12, 0.06), [])
 
   return (
     <group>
       {/* plaster light-well upstands */}
-      <Block spec={{ min: [-SW - wellT, H, sk.endZ - wellT], max: [-SW, top, sk.startZ + wellT] }} material={m.plasterCeiling} />
-      <Block spec={{ min: [SW, H, sk.endZ - wellT], max: [SW + wellT, top, sk.startZ + wellT] }} material={m.plasterCeiling} />
-      <Block spec={{ min: [-SW, H, sk.endZ - wellT], max: [SW, top + rise, sk.endZ] }} material={m.plasterCeiling} />
-      <Block spec={{ min: [-SW, H, sk.startZ], max: [SW, top + rise, sk.startZ + wellT] }} material={m.plasterCeiling} />
+      <Block spec={{ min: [-SW - WELL_T, H, sk.endZ - WELL_T], max: [-SW, top, sk.startZ + WELL_T] }} material={m.plasterCeiling} />
+      <Block spec={{ min: [SW, H, sk.endZ - WELL_T], max: [SW + WELL_T, top, sk.startZ + WELL_T] }} material={m.plasterCeiling} />
+      <Block spec={{ min: [-SW, H, sk.endZ - WELL_T], max: [SW, top + rise, sk.endZ] }} material={m.plasterCeiling} />
+      <Block spec={{ min: [-SW, H, sk.startZ], max: [SW, top + rise, sk.startZ + WELL_T] }} material={m.plasterCeiling} />
 
       {/* glazed gable */}
       {[-1, 1].map((side) => (
@@ -182,19 +186,19 @@ export function CeilingAndRoof() {
   return (
     <group>
       {/* dark void behind slats */}
-      <Block spec={{ min: [-KEY.gx, H, KEY.gzNorth], max: [-SW, H + 0.02, 0] }} material={voidMat} cast={false} />
-      <Block spec={{ min: [SW, H, KEY.gzNorth], max: [KEY.gx, H + 0.02, 0] }} material={voidMat} cast={false} />
+      <Block spec={{ min: [-KEY.gx, H, KEY.gzNorth], max: [-WX, H + 0.02, 0] }} material={voidMat} cast={false} />
+      <Block spec={{ min: [WX, H, KEY.gzNorth], max: [KEY.gx, H + 0.02, 0] }} material={voidMat} cast={false} />
       {/* plaster soffits at the skylight ends */}
-      <Block spec={{ min: [-SW, H, sk.startZ], max: [SW, H + 0.02, 0] }} material={m.plasterCeiling} />
-      <Block spec={{ min: [-SW, H, KEY.gzNorth], max: [SW, H + 0.02, sk.endZ] }} material={m.plasterCeiling} />
+      <Block spec={{ min: [-WX, H, WELL_S], max: [WX, H + 0.02, 0] }} material={m.plasterCeiling} />
+      <Block spec={{ min: [-WX, H, KEY.gzNorth], max: [WX, H + 0.02, WELL_N] }} material={m.plasterCeiling} />
       <Slats />
       <Coves />
 
       {/* roof slab (opaque shadow caster) around the skylight opening */}
-      <Block spec={{ min: [-xo, H + 0.02, zN], max: [-SW, H + ROOF_T, zS] }} material={m.plaster} receive={false} />
-      <Block spec={{ min: [SW, H + 0.02, zN], max: [xo, H + ROOF_T, zS] }} material={m.plaster} receive={false} />
-      <Block spec={{ min: [-SW, H + 0.02, sk.startZ], max: [SW, H + ROOF_T, zS] }} material={m.plaster} receive={false} />
-      <Block spec={{ min: [-SW, H + 0.02, zN], max: [SW, H + ROOF_T, sk.endZ] }} material={m.plaster} receive={false} />
+      <Block spec={{ min: [-xo, H + 0.02, zN], max: [-WX, H + ROOF_T, zS] }} material={m.plaster} receive={false} />
+      <Block spec={{ min: [WX, H + 0.02, zN], max: [xo, H + ROOF_T, zS] }} material={m.plaster} receive={false} />
+      <Block spec={{ min: [-WX, H + 0.02, WELL_S], max: [WX, H + ROOF_T, zS] }} material={m.plaster} receive={false} />
+      <Block spec={{ min: [-WX, H + 0.02, zN], max: [WX, H + ROOF_T, WELL_N] }} material={m.plaster} receive={false} />
 
       <SkylightLantern />
     </group>

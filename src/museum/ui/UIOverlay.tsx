@@ -111,12 +111,6 @@ function usePointerLockSync() {
   }, [])
 }
 
-/** Subtle centre crosshair while mouse look is on (clicks target the screen centre). */
-function Crosshair() {
-  const on = useMuseum((s) => s.mouseLook && s.phase === 'entered' && !s.inspecting)
-  return <div className={`ui-crosshair${on ? ' is-on' : ''}`} aria-hidden="true" />
-}
-
 /** All HTML UI layered over the canvas. The root lets pointer events fall through. */
 export function UIOverlay() {
   useAmbientAudio()
@@ -169,9 +163,6 @@ export function UIOverlay() {
       </ErrorBoundary>
       <ErrorBoundary fallback={null}>
         <TrailLayer />
-      </ErrorBoundary>
-      <ErrorBoundary fallback={null}>
-        <Crosshair />
       </ErrorBoundary>
       <ErrorBoundary fallback={null}>
         <AuthModal />

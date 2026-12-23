@@ -14,6 +14,9 @@ import { fp, geoKey, str, type ModelProps } from './types'
 const MOTIFS: MotifId[] = ['rosette', 'teardrop', 'star-lattice', 'leaf-trail', 'diamond']
 const INKS = ['#2c3f6b', '#9b3326', '#b7862f', '#2a2522']
 
+/** A hood's lower face stays this far (m) above the top it stands on: in the same plane the two flickered. */
+const LIFT = 0.002
+
 function glassMaterial() {
   return new THREE.MeshStandardMaterial({ color: '#f4f8f8', transparent: true, opacity: 0.1, roughness: 0.04, metalness: 0, envMapIntensity: 1.4, depthWrite: false, side: THREE.DoubleSide })
 }
@@ -65,8 +68,8 @@ export function Vitrine({ config }: ModelProps) {
           </group>
         )
       })}
-      <mesh position={[0, H + hood / 2, 0]} material={glass} renderOrder={3} raycast={() => null}>
-        <boxGeometry args={[W - 0.02, hood, D - 0.02]} />
+      <mesh position={[0, H + (hood + LIFT) / 2, 0]} material={glass} renderOrder={3} raycast={() => null}>
+        <boxGeometry args={[W - 0.02, hood - LIFT, D - 0.02]} />
       </mesh>
     </group>
   )
@@ -94,8 +97,8 @@ export function Pedestal({ config }: ModelProps) {
     <group>
       <Parts parts={parts} materials={{ plaster: m.paintWhite, shadow: m.shadowGap, top: m.counterStone }} />
       {cover && (
-        <mesh position={[0, H + 0.26, 0]} material={glass} renderOrder={3} raycast={() => null}>
-          <boxGeometry args={[W - 0.06, 0.52, D - 0.06]} />
+        <mesh position={[0, H + (0.52 + LIFT) / 2, 0]} material={glass} renderOrder={3} raycast={() => null}>
+          <boxGeometry args={[W - 0.06, 0.52 - LIFT, D - 0.06]} />
         </mesh>
       )}
     </group>
