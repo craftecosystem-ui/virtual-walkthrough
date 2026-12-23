@@ -79,6 +79,15 @@ try {
   const off = second.goal ? await arrive(second.goal) : Infinity
   check(off < 0.1, `second click: ${off.toFixed(2)} m off`)
 
+  // over a bench in the atrium to the floor behind it: the way leads round
+  await page.evaluate(() => window.__museum.teleport(-5.6, 14, 0, -24.6))
+  await sleep(500)
+  await page.mouse.click(768, 365)
+  await sleep(200)
+  const round = await where()
+  const past = round.goal ? await arrive(round.goal) : Infinity
+  check(past < 0.1 && round.goal?.bends > 0 && round.goal.z < 12, `round a bench: ${round.goal?.bends} bends, ${past.toFixed(2)} m off`)
+
   await page.evaluate(() => window.__museum.store.getState().inspect('object:gd-team-ganesha-object'))
   await sleep(4000)
   await page.addStyleTag({ content: '.inspect-toolbar,.inspect-hint{visibility:hidden}' })
