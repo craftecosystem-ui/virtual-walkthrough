@@ -10,6 +10,8 @@ import { interactiveItems } from '../interaction/registry'
 import { useMuseum, type SelectionKind } from '../state/store'
 import { visitor } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
+import { route } from './focus'
+import { legOf } from './way'
 
 const V = MUSEUM.visitor
 const PITCH_LIMIT = (V.pitchLimitDeg * Math.PI) / 180
@@ -26,13 +28,21 @@ function normKey(e: KeyboardEvent) {
   return e.key.length === 1 ? e.key.toLowerCase() : e.key
 }
 
+/** Manual look overrides any automatic turn of an ongoing walk. */
+function letLook() {
+  const t = visitor.walkTarget
+  if (t && (t.yaw !== undefined || t.steer)) visitor.walkTarget = { ...t, yaw: undefined, pitch: undefined, steer: false }
+}
+
+const turnBy = (from: number, to: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from))
+
 export function VisitorController() {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const gl = useThree((s) => s.gl)
   const size = useThree((s) => s.size)
   const keys = useRef(new Set<string>())
   const look = useRef({ yaw: visitor.yaw, pitch: visitor.pitch, lastYaw: visitor.yaw, lastPitch: visitor.pitch })
-  const stuck = useRef({ t: 0, d: Infinity })
+  const stuck = useRef({ t: 0, d: Infinity, x: NaN, z: NaN })
   const proximityTimer = useRef(0)
 
   // Architectural FOV; guarantee a minimum horizontal FOV on portrait screens.
@@ -89,9 +99,7 @@ export function VisitorController() {
       const s = V.lookSensitivity * (e.pointerType === 'touch' ? 1.5 : 1)
       look.current.yaw += dx * s
       look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + dy * s, -PITCH_LIMIT, PITCH_LIMIT)
-      // Manual look overrides any automatic turn of an ongoing walk.
-      const t = visitor.walkTarget
-      if (t && t.yaw !== undefined) visitor.walkTarget = { ...t, yaw: undefined, pitch: undefined }
+      letLook()
     }
     const onUp = (e: PointerEvent) => {
       if (e.pointerId === active) active = null
@@ -129,8 +137,7 @@ export function VisitorController() {
       const s = V.lookSensitivity * 0.75
       look.current.yaw -= e.movementX * s
       look.current.pitch = THREE.MathUtils.clamp(look.current.pitch - e.movementY * s, -PITCH_LIMIT, PITCH_LIMIT)
-      const t = visitor.walkTarget
-      if (t && t.yaw !== undefined) visitor.walkTarget = { ...t, yaw: undefined, pitch: undefined }
+      letLook()
     }
     const onLockChange = () => {
       if (document.pointerLockElement !== el && useMuseum.getState().mouseLook) useMuseum.getState().setMouseLook(false)
@@ -217,36 +224,41 @@ export function VisitorController() {
       tvz = (-cosY * f - sinY * s) * speed
     } else if (visitor.walkTarget && !frozen) {
       const t = visitor.walkTarget
-      if (t.yaw !== undefined) {
-        const d = Math.atan2(Math.sin(t.yaw - L.yaw), Math.cos(t.yaw - L.yaw))
-        L.yaw += d * (1 - Math.exp(-4 * dt))
+      const leg = legOf(t, visitor)
+      if (t.steer && !(leg.last && t.yaw !== undefined)) {
+        // Round a corner: turn gently to see the way.
+        if (leg.dist > 0.6) L.yaw += turnBy(L.yaw, Math.atan2(visitor.x - leg.x, visitor.z - leg.z)) * (1 - Math.exp(-2.5 * dt))
+      } else if (t.yaw !== undefined) {
+        L.yaw += turnBy(L.yaw, t.yaw) * (1 - Math.exp(-4 * dt))
         if (t.pitch !== undefined) L.pitch += (t.pitch - L.pitch) * (1 - Math.exp(-4 * dt))
       }
-      const dx = t.x - visitor.x
-      const dz = t.z - visitor.z
-      const dist = Math.hypot(dx, dz)
-      if (dist < 0.06) {
-        const yawDone =
-          t.yaw === undefined || Math.abs(Math.atan2(Math.sin(t.yaw - L.yaw), Math.cos(t.yaw - L.yaw))) < 0.03
+      const dx = leg.x - visitor.x
+      const dz = leg.z - visitor.z
+      const dist = leg.dist
+      if (leg.last && dist < 0.06) {
+        const yawDone = t.yaw === undefined || Math.abs(turnBy(L.yaw, t.yaw)) < 0.03
         if (yawDone) {
           visitor.walkTarget = null
           t.onArrive?.()
         }
       } else {
-        const sp = V.walkSpeed * 1.1 * Math.min(1, dist / 0.7)
+        const sp = V.walkSpeed * 1.1 * Math.min(1, leg.left / 0.7)
         tvx = (dx / dist) * sp
         tvz = (dz / dist) * sp
-        // Stuck detection: no progress for ~0.8 s → give up gracefully.
-        stuck.current.t += dt
-        if (stuck.current.t > 0.8) {
-          if (stuck.current.d - dist < 0.05) visitor.walkTarget = null
-          stuck.current.t = 0
-          stuck.current.d = dist
+        // Stuck detection: no progress for ~0.8 s → look for another way once, then give up gracefully.
+        const s = stuck.current
+        if (s.x !== t.x || s.z !== t.z) Object.assign(s, { t: 0, d: Infinity, x: t.x, z: t.z })
+        s.t += dt
+        if (s.t > 0.8) {
+          if (s.d - leg.left < 0.05) {
+            visitor.walkTarget = t.retry ? { ...t, via: route(t).via, retry: false } : null
+            s.d = Infinity
+          } else s.d = leg.left
+          s.t = 0
         }
       }
     } else {
-      stuck.current.t = 0
-      stuck.current.d = Infinity
+      stuck.current.x = NaN
     }
 
     const a = 1 - Math.exp(-V.acceleration * dt)

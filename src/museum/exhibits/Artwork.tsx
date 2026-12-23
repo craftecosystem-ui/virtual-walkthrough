@@ -8,8 +8,8 @@
  * 5. adds its own 3000K accent spotlight on the nearest track
  * 6. registers itself for click / proximity interaction
  */
-import type { ThreeEvent } from '@react-three/fiber'
-import { Suspense, use, useEffect, useMemo, useState } from 'react'
+import { useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
+import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { ArtworkConfig } from '../config/artworks'
 import { resolveFrame, type FrameStyle } from '../config/frames'
@@ -27,8 +27,10 @@ import { useMuseum } from '../state/store'
 import { openExamine } from '../ui/deepzoom/deepZoomStore'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
+import { hangArtwork, tendArtworks } from './fullArtwork'
 import { loadArtworkTexture, type LoadedArtworkTexture } from './artworkTexture'
 import { computeArtworkLayout, type ArtworkLayout } from './frameMath'
+import { wasDrag } from '../navigation/tap'
 
 const promises = new Map<string, Promise<LoadedArtworkTexture>>()
 function artworkResource(url: string, fallbackAspect: number) {
@@ -53,7 +55,7 @@ function frameMaterial(frame: FrameStyle, m: Record<MaterialKey, THREE.Material>
 }
 
 /** Frame moulding (4 bars), mat/backing and image plane — all derived from the layout. */
-export function ArtworkFrame({ layout, frame, texture, hovered }: { layout: ArtworkLayout; frame: FrameStyle; texture: THREE.Texture; hovered: boolean }) {
+export function ArtworkFrame({ layout, frame, texture, full, hovered }: { layout: ArtworkLayout; frame: FrameStyle; texture: THREE.Texture; full?: THREE.Texture | null; hovered: boolean }) {
   const m = useMaterials()
   const fw = frame.frameWidth
   const fd = frame.frameDepth
@@ -75,12 +77,15 @@ export function ArtworkFrame({ layout, frame, texture, hovered }: { layout: Artw
       }),
     [texture],
   )
+  // The original takes the copy's place in the same material: no new shader, no flash.
+  const shown = full ?? texture
   useEffect(() => {
+    imageMat.map = shown
     imageMat.emissive.set(hovered ? '#ffffff' : '#000000')
-    imageMat.emissiveMap = hovered ? texture : null
+    imageMat.emissiveMap = hovered ? shown : null
     imageMat.emissiveIntensity = hovered ? 0.06 : 0
     imageMat.needsUpdate = true
-  }, [hovered, imageMat, texture])
+  }, [hovered, imageMat, shown])
 
   useEffect(
     () => () => {
@@ -176,6 +181,12 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
     [config.placement.surface, config.placement.at, cy],
   )
 
+  const [full, setFull] = useState<THREE.Texture | null>(null)
+  useEffect(
+    () => (res.missing ? undefined : hangArtwork(config.image, place.position[0], place.position[2], preset.textureAnisotropy, setFull)),
+    [res.missing, config.image, place, preset.textureAnisotropy],
+  )
+
   // Interaction registry (centre sits on the image plane).
   useEffect(() => {
     const [x, y, z] = place.position
@@ -204,14 +215,14 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered') return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered') return
     select({ kind: 'artwork', id: config.id })
     focusOn('artwork', config.id)
   }
   // Double-click: full-screen "Examine closely" deep-zoom viewer.
   const onDoubleClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered' || useMuseum.getState().inspecting) return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered' || useMuseum.getState().inspecting) return
     openExamine(config.id)
   }
   const onOver = (e: ThreeEvent<PointerEvent>) => {
@@ -234,7 +245,7 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
     <group>
       <group position={place.position} rotation={[0, place.rotationY, 0]}>
         <group onClick={onClick} onDoubleClick={onDoubleClick} onPointerOver={onOver} onPointerOut={onOut}>
-          <ArtworkFrame layout={layout} frame={frame} texture={res.texture} hovered={hovered} />
+          <ArtworkFrame layout={layout} frame={frame} texture={res.texture} full={full} hovered={hovered} />
         </group>
         {config.label !== false && <WallLabel config={config} position={labelPos} />}
       </group>
@@ -255,4 +266,17 @@ export function Artwork({ config }: { config: ArtworkConfig }) {
       </Suspense>
     </ErrorBoundary>
   )
+}
+
+/** Brings the originals of the nearby cloths (fullArtwork.ts). Mounted once. */
+export function FullArtworks() {
+  const gl = useThree((s) => s.gl)
+  const t = useRef(0)
+  useFrame((_, dt) => {
+    t.current += dt
+    if (t.current < 0.3) return
+    t.current = 0
+    tendArtworks(gl)
+  })
+  return null
 }

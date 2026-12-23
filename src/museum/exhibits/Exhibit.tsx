@@ -22,6 +22,7 @@ import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { Artifact3D } from './Artifact3D'
 import { ImpressionSwatch } from './ImpressionSwatch'
 import { tablePlacement } from './placement'
+import { wasDrag } from '../navigation/tap'
 
 const T = DISPLAY_TABLE
 
@@ -94,12 +95,12 @@ export function Exhibit({ exhibit }: { exhibit: ExhibitConfig }) {
 
   const onBlockClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered') return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered') return
     inspect(exhibit.id)
   }
   const onTableClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered') return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered') return
     select({ kind: 'exhibit', id: exhibit.id })
     focusOn('exhibit', exhibit.id)
   }

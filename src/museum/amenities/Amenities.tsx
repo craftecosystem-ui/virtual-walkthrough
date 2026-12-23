@@ -22,6 +22,7 @@ import { useMuseum } from '../state/store'
 import { useTrail } from '../trail/trail'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { medallionTextures, plaqueTexture, totemTexture } from './signTextures'
+import { wasDrag } from '../navigation/tap'
 
 const RH = MUSEUM.reception.ceilingHeight
 const WARM = kelvinToHex(3000, 0.6)
@@ -203,7 +204,7 @@ function Medallion({ m }: { m: TrailMedallion }) {
   const [x, y, z] = m.position
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation()
-    if (e.delta > 6 || useMuseum.getState().phase !== 'entered') return
+    if (wasDrag(e) || useMuseum.getState().phase !== 'entered') return
     find(m.id)
   }
   return (

@@ -1,42 +1,23 @@
 /**
- * Soft light-oak floor (gallery + reception) with click-to-walk and a subtle
- * floor cursor. On Ultra the oak receives real-time blurred planar reflections.
+ * Soft light-oak floor (gallery + reception). On Ultra the oak receives real-time blurred
+ * planar reflections. Click-to-walk is navigation/WalkFloor.tsx.
  */
 import { MeshReflectorMaterial } from '@react-three/drei'
-import { useFrame, type ThreeEvent } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useMemo } from 'react'
 import * as THREE from 'three'
 import { KEY, MUSEUM } from '../config/museum'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { createMeterBoxGeometry } from '../materials/geometry'
 import { useMaterials } from '../materials/materials'
-import { walkTo } from '../navigation/focus'
 import { useMuseum } from '../state/store'
 
 const T = MUSEUM.walls.exteriorThickness
 const FLOOR_T = 0.1
 
-function isFirstHit(e: ThreeEvent<PointerEvent | MouseEvent>) {
-  return e.intersections.length > 0 && e.intersections[0].object === e.object
-}
-
-function FloorCursor({ cursor }: { cursor: React.RefObject<THREE.Mesh | null> }) {
-  useFrame(() => {
-    const c = cursor.current
-    if (!c) return
-    const mat = c.material as THREE.MeshBasicMaterial
-    const target = c.userData.visible ? 0.55 : 0
-    mat.opacity += (target - mat.opacity) * 0.2
-    c.visible = mat.opacity > 0.01
-  })
-  return null
-}
-
 export function Floor() {
   const m = useMaterials()
   const tier = useMuseum((s) => s.tier)
   const reflect = withDevOverrides(QUALITY_PRESETS[tier]).floorReflections
-  const cursor = useRef<THREE.Mesh>(null)
 
   const gallery = useMemo(() => {
     const w = KEY.gx * 2 + T * 2
@@ -51,28 +32,10 @@ export function Floor() {
 
   const oak = m.oakFloor as THREE.MeshStandardMaterial
 
-  const onMove = (e: ThreeEvent<PointerEvent>) => {
-    const c = cursor.current
-    if (!c) return
-    const first = isFirstHit(e)
-    c.userData.visible = first && e.pointerType === 'mouse'
-    if (first) c.position.set(e.point.x, 0.004, e.point.z)
-  }
-  const onOut = () => {
-    if (cursor.current) cursor.current.userData.visible = false
-  }
-  const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6 || !isFirstHit(e)) return
-    if (useMuseum.getState().phase !== 'entered') return
-    walkTo(e.point.x, e.point.z)
-  }
-
-  const handlers = { onPointerMove: onMove, onPointerOut: onOut, onClick }
-
   return (
     <group>
       {[gallery, reception].map((f, i) => (
-        <mesh key={i} geometry={f.geo} position={f.pos} receiveShadow {...handlers} material={reflect ? undefined : oak}>
+        <mesh key={i} geometry={f.geo} position={f.pos} receiveShadow material={reflect ? undefined : oak}>
           {reflect && (
             <MeshReflectorMaterial
               map={oak.map}
@@ -96,11 +59,6 @@ export function Floor() {
           )}
         </mesh>
       ))}
-      <mesh ref={cursor} rotation={[-Math.PI / 2, 0, 0]} visible={false} raycast={() => null} renderOrder={2}>
-        <ringGeometry args={[0.2, 0.235, 48]} />
-        <meshBasicMaterial color="#fffaf0" transparent opacity={0} depthWrite={false} toneMapped={false} />
-      </mesh>
-      <FloorCursor cursor={cursor} />
     </group>
   )
 }

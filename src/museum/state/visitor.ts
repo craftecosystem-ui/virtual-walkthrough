@@ -12,6 +12,12 @@ export interface WalkTarget {
   /** Optional yaw/pitch to turn toward while walking (radians). */
   yaw?: number
   pitch?: number
+  /** Corners to pass first (navigation/way.ts); each is taken off when reached. */
+  via?: { x: number; z: number }[]
+  /** Turn the head to see the way round corners (off once the visitor looks round, and with reduced motion). */
+  steer?: boolean
+  /** Look for a new way once if something blocks this one. */
+  retry?: boolean
   onArrive?: () => void
 }
 

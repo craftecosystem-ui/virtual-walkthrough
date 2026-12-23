@@ -18,6 +18,7 @@ import { BLOCKS, BORDER_MOTIF, COLOURWAYS, DYES, getBlock, getDye, getGround, GR
 import { cornerSize, DESIGN_H, DESIGN_W, drawGuides, placeBorder, pngAt, pngWithin, snapToGuide, type BorderSlot, type GuideMode } from './printEngine'
 import { PRINT_MAX_BYTES, submitPrint } from './printsApi'
 import { BLOCK_SIZES, CORNER_BLOCK, designCanvas, designSummary, useStudio, type BlockSize } from './studioStore'
+import { buzz } from '../utils/buzz'
 import './printStudio.css'
 
 export const openPrintStudio = () => useStudio.getState().setOpen(true)
@@ -259,6 +260,7 @@ function Stage() {
     cancelAnimationFrame(raf.current)
     const at = placement(pr.x, pr.y)
     useStudio.getState().stamp(at.x, at.y, at.rot, pressureOf(performance.now() - pr.t0), at.corner)
+    buzz('stamp')
     setStamped((n) => n + 1)
     if (e.pointerType !== 'mouse') hover.current = null
   }

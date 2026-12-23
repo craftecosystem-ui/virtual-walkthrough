@@ -2,7 +2,9 @@ import { MUSEUM } from '../config/museum'
 import { getItem } from '../interaction/registry'
 import { visitor } from '../state/visitor'
 import { useMuseum, type SelectionKind } from '../state/store'
+import { buzz } from '../utils/buzz'
 import { resolveCircle } from './collision'
+import { standingPlace, wayTo } from './way'
 
 /** Walk the visitor to a comfortable viewing position in front of an item and turn to face it. */
 export function focusOn(kind: SelectionKind, id: string, onArrive?: () => void) {
@@ -18,18 +20,26 @@ export function focusOn(kind: SelectionKind, id: string, onArrive?: () => void) 
   const horiz = Math.max(0.3, Math.hypot(dx, dz))
   const yaw = Math.atan2(-dx, -dz)
   const pitch = Math.atan2(cy - MUSEUM.visitor.eyeHeight, horiz) * 0.85
+  buzz('work')
   if (useMuseum.getState().reducedMotion) {
     // Reduced motion: no camera glide — cut straight to the viewing position.
     Object.assign(visitor, { x: p.x, z: p.z, yaw, pitch, vx: 0, vz: 0, walkTarget: null })
     if (onArrive) window.setTimeout(onArrive, 0)
     return true
   }
-  visitor.walkTarget = { x: p.x, z: p.z, yaw, pitch, onArrive }
+  visitor.walkTarget = { x: p.x, z: p.z, yaw, pitch, onArrive, ...route(p) }
   return true
 }
 
-/** Walk to a floor point (click-to-walk). */
+/** The way round whatever stands between the visitor and `p`. Without one, the walk goes straight and slides along walls. */
+export function route(p: { x: number; z: number }) {
+  const via = wayTo(visitor, p) ?? []
+  return { via, steer: via.length > 0 && !useMuseum.getState().reducedMotion, retry: true }
+}
+
+/** Walk to a floor point (click-to-walk). Returns the nearest place to it where one can stand. */
 export function walkTo(x: number, z: number) {
-  const p = resolveCircle(x, z, MUSEUM.visitor.collisionRadius + 0.02)
-  visitor.walkTarget = { x: p.x, z: p.z }
+  const p = standingPlace(x, z)
+  visitor.walkTarget = { x: p.x, z: p.z, ...route(p) }
+  return p
 }
