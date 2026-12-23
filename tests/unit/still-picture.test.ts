@@ -1,23 +1,11 @@
 /**
- * The picture keeps still and keeps its size: shadow edges without per-pixel noise
- * (lighting/stillShadows.ts) and the resolution rule (config/quality.ts).
+ * The picture keeps its size: the resolution rule (config/quality.ts).
  *
  * npm test
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import * as THREE from 'three'
 import { QUALITY_ORDER, QUALITY_PRESETS, resolutionRange } from '../../src/museum/config/quality'
-import '../../src/museum/lighting/stillShadows'
-
-describe('shadow filter', () => {
-  it('fits the installed three: the directional filter has no noise left in it', () => {
-    const chunk = THREE.ShaderChunk.shadowmap_pars_fragment
-    const filter = chunk.slice(chunk.indexOf('float getShadow('), chunk.indexOf('SHADOWMAP_TYPE_VSM', chunk.indexOf('float getShadow(')))
-    assert.match(filter, /\/ 144\.0;/)
-    assert.doesNotMatch(filter, /interleavedGradientNoise|vogelDiskSample/)
-  })
-})
 
 describe('resolution', () => {
   it('never falls below one picture pixel per page pixel from Medium up', () => {

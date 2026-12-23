@@ -8,7 +8,6 @@ import { autoCeiling, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, resoluti
 import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
-import './museum/lighting/stillShadows'
 import { useMuseum } from './museum/state/store'
 import { teleport, visitor } from './museum/state/visitor'
 import { useExamine } from './museum/ui/deepzoom/deepZoomStore'
