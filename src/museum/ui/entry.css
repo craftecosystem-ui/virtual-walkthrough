@@ -507,6 +507,10 @@
   .ui-entry .ui-entry__lang { right: calc(var(--edge) + var(--safe-r)); bottom: calc(12px + var(--safe-b)); transform: none; }
 }
 
+@media (max-height: 440px) and (max-width: 660px) {
+  .ui-entry { padding-bottom: calc(50px + var(--safe-b)); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ui-stamp__block,
   .ui-stamp__print,

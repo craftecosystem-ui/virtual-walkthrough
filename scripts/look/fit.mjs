@@ -12,9 +12,10 @@ const SIZES = [[1920, 1080], [1536, 730], [1366, 625], [1280, 560], [1024, 768],
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 180000, args: ['--enable-unsafe-swiftshader', '--mute-audio', '--no-sandbox'] })
 async function look(p, name) {
   for (const [w, h] of SIZES) {
-    await p.setViewport({ width: w, height: h, hasTouch: w < 1000, isMobile: w < 1000 }); await wait(160)
+    await p.setViewport({ width: w, height: h }); await wait(160) // never as a phone: that would load the page anew and lose its state
     await p.mouse.move(w / 2, h / 2); await p.mouse.wheel({ deltaY: 500, deltaX: 300 }); await wait(60)
-    const r = await p.evaluate(() => {
+    const r = await p.evaluate((ready) => {
+      if (!!document.querySelector('.ui-entry__enter') !== ready) return { bad: ['not the state it should be in'], k: 1 }
       const W = innerWidth, H = innerHeight, bad = [], e = document.querySelector('.ui-entry'), i = e.querySelector('.ui-entry__inner'), box = (n) => n.getBoundingClientRect()
       for (let n = e; n; n = n.parentElement) { if (n.scrollTop || n.scrollLeft) bad.push(`${n.className || n.tagName} scrolled`); const o = getComputedStyle(n); for (const [a, s, c] of [[o.overflowY, n.scrollHeight, n.clientHeight], [o.overflowX, n.scrollWidth, n.clientWidth]]) if (/auto|scroll/.test(a) && s > c + 1) bad.push(`${n.className || n.tagName} can scroll by ${s - c}`) }
       if (scrollX || scrollY || document.documentElement.scrollWidth > W + 1 || document.documentElement.scrollHeight > H + 1) bad.push('the page scrolls')
@@ -24,7 +25,7 @@ async function look(p, name) {
       const edge = [...e.querySelectorAll('.ui-entry__logo, .ui-entry__lang, .ui-entry__footer')].filter((n) => n.getClientRects().length)
       for (const n of bits) { const q = drawn(n), what = (n.className || n.tagName) + ''; if (q.top < -0.5 || q.left < -0.5 || q.right > W + 0.5 || q.bottom > H + 0.5) bad.push(`${what} is cut off`); for (const k of edge) if (over(q, drawn(k).width ? drawn(k) : box(k))) bad.push(`${what} meets ${k.className}`) }
       return { bad: [...new Set(bad)], k: i.style.zoom || 1 }
-    })
+    }, name.startsWith('ready'))
     const size = `${w}x${h}`; if (r.bad.length) { wrong.push(size); console.log('WRONG', name, size, r.bad.join('; ')) } else console.log('ok   ', name, size, `drawn at ${(+r.k).toFixed(2)}`)
     if ([[1366, 625], [360, 640], [667, 375], [1920, 1080]].some((q) => q[0] === w && q[1] === h) || r.bad.length) await p.screenshot({ path: path.join(out, `fit-${name}-${size}.jpg`), type: 'jpeg', quality: 80 })
   }
