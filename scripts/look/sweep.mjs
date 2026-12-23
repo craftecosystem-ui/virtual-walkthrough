@@ -34,7 +34,11 @@ try {
   await page.addStyleTag({ content: '*{visibility:hidden!important}canvas{visibility:visible!important}' })
   await page.evaluate(() => window.__museum.store.getState().setA11y({ reducedMotion: true }))
   await sleep(4000)
-  for (const [spot, [x, z]] of Object.entries(SPOTS))
+  for (const [spot, at] of Object.entries(SPOTS)) {
+    // a spot inside a piece of furniture: the visitor is pushed out of it, and stands there from then on
+    await page.evaluate((x, z) => window.__museum.teleport(x, z, 0, 0), ...at)
+    await sleep(3000)
+    const [x, z] = await page.evaluate(() => [window.__museum.visitor.x, window.__museum.visitor.z])
     for (const pitch of [35, -12])
       for (const yaw of [10, 100, 190, 280]) {
         const shots = []
@@ -78,6 +82,7 @@ try {
         for (let i = 0; i < hot.length; i++) rgb.set(patch[i] ? [255, 0, 0] : [d[i], d[i], d[i]], i * 3)
         await sharp(rgb, { raw: { width, height: hot.length / width, channels: 3 } }).jpeg({ quality: 80 }).toFile(path.join(out, file))
       }
+  }
   console.log(`${name} views with flickering patches: ${finds} of ${Object.keys(SPOTS).length * 8}`)
 } finally {
   await browser.close()
