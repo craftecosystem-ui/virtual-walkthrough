@@ -9,15 +9,14 @@ const [base = 'http://localhost:3000', out = 'out'] = process.argv.slice(2), wro
 fs.mkdirSync(out, { recursive: true })
 const wait = (ms) => new Promise((k) => setTimeout(k, ms))
 const SIZES = [[1920, 1080], [1536, 730], [1366, 625], [1280, 560], [1024, 768], [768, 1024], [820, 1180], [412, 915], [390, 844], [390, 664], [360, 640], [360, 560], [320, 568], [915, 412], [844, 390], [667, 375], [640, 360], [568, 320], [2560, 1300]]
-const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 180000, args: ['--enable-unsafe-swiftshader', '--mute-audio', '--no-sandbox'] })
+const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 600000, args: ['--enable-unsafe-swiftshader', '--mute-audio', '--no-sandbox'] })
 async function look(p, name) {
   for (const [w, h] of SIZES) {
     await p.setViewport({ width: w, height: h }); await wait(160) // never as a phone: that would load the page anew and lose its state
     await p.mouse.move(w / 2, h / 2); await p.mouse.wheel({ deltaY: 500, deltaX: 300 })
     const r = await p.evaluate(async (ready) => {
-      // some museums finish loading in the meantime: the state is set again for every size, and measured as soon as it shows
-      const st = window.__museum?.store, right = () => !!document.querySelector('.ui-entry__enter') === ready
-      for (let n = 0; n < 60 && !right(); n++) { st?.setState({ phase: ready ? 'ready' : 'loading' }); await new Promise((k) => setTimeout(k, 50)) }
+      const right = () => !!document.querySelector('.ui-entry__enter') === ready
+      for (let n = 0; n < 60 && !right(); n++) await new Promise((k) => setTimeout(k, 50))
       await new Promise((k) => setTimeout(k, 60))
       if (!right()) return { bad: ['not the state it should be in'], k: 1 }
       const W = innerWidth, H = innerHeight, bad = [], e = document.querySelector('.ui-entry'), i = e.querySelector('.ui-entry__inner'), box = (n) => n.getBoundingClientRect()
@@ -34,12 +33,17 @@ async function look(p, name) {
     if ([[1366, 625], [360, 640], [667, 375], [1920, 1080]].some((q) => q[0] === w && q[1] === h) || r.bad.length) await p.screenshot({ path: path.join(out, `fit-${name}-${size}.jpg`), type: 'jpeg', quality: 80 })
   }
 }
-await Promise.all(['en', 'hi', 'bn'].map(async (lang) => {
+for (const lang of ['en', 'hi', 'bn']) {
   const c = await b.createBrowserContext(), p = await c.newPage(); await p.setRequestInterception(true)
-  p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive, so it stays loading until the check says otherwise
-  await p.goto(`${base}/gallery?quality=low&lang=${lang}`, { waitUntil: 'domcontentloaded' }); await p.waitForSelector('.ui-entry__title', { timeout: 60000 }); await wait(10000) // long enough for the note about a slow line
-  await p.waitForFunction(() => window.__museum?.store, { timeout: 90000, polling: 250 })
+  p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive
+  // the rooms behind the screen are not drawn while it is measured: without a graphics chip they would leave no time for anything else
+  await p.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.__rest ? 0 : raf(f)) })
+  await p.goto(`${base}/gallery?quality=low&lang=${lang}`, { waitUntil: 'domcontentloaded' }); await p.waitForSelector('.ui-entry__title', { timeout: 120000 })
+  await p.waitForFunction(() => window.__museum?.store, { timeout: 120000, polling: 250 })
+  // some museums finish loading in the meantime: the state is held where the check wants it
+  await p.evaluate(() => { window.__rest = true; const st = window.__museum.store, hold = () => { if (st.getState().phase !== window.__want) st.setState({ phase: window.__want }) }; window.__want = 'loading'; st.subscribe(hold); window.__hold = hold; hold() }); await wait(10000) // long enough for the note about a slow line
   await look(p, `loading-${lang}`)
+  await p.evaluate(() => { window.__want = 'ready'; window.__hold() }); await p.waitForSelector('.ui-entry__enter', { timeout: 20000, visible: false })
   await look(p, `ready-${lang}`); await c.close()
-}))
+}
 await b.close(); if (wrong.length) { console.log(`WRONG: ${wrong.length} sizes`); process.exit(1) }
