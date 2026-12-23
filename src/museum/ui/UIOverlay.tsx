@@ -165,8 +165,6 @@ export function UIOverlay() {
         <TrailLayer />
       </ErrorBoundary>
       <ErrorBoundary fallback={null}>
-      </ErrorBoundary>
-      <ErrorBoundary fallback={null}>
         <AuthModal />
       </ErrorBoundary>
       <ErrorBoundary fallback={null}>
