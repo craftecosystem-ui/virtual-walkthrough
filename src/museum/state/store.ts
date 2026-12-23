@@ -54,7 +54,7 @@ interface MuseumState {
   debug: boolean
   /** All scene shaders compiled (async) — rendering and "Enter" wait for this. */
   sceneCompiled: boolean
-  /** Pointer-lock "mouse look": mouse movement turns the view, clicks hit the centre crosshair. */
+  /** Pointer-lock "mouse look": mouse movement turns the view, clicks hit what is in the centre of the picture. */
   mouseLook: boolean
   /** Sun position preset for the skylight daylight. */
   timeOfDay: TimeOfDay

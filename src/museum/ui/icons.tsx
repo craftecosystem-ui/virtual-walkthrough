@@ -133,7 +133,7 @@ export const IconTour = (p: P) => (
   </Svg>
 )
 
-/** Mouse look: a mouse with a crosshair dot. */
+/** Mouse look: a mouse with a dot. */
 export const IconMouseLook = (p: P) => (
   <Svg {...p}>
     <rect x="7" y="3.5" width="10" height="17" rx="5" />

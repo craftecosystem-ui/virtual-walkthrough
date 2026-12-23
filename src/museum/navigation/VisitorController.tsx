@@ -117,7 +117,7 @@ export function VisitorController() {
   }, [gl])
 
   // Mouse look (pointer lock): moving the mouse turns the view directly, FPS-style
-  // but damped; clicks target the centre crosshair (see the events.compute override).
+  // but damped; clicks target the centre of the picture (see the events.compute override).
   const mouseLook = useMuseum((s) => s.mouseLook)
   const setEvents = useThree((s) => s.setEvents)
   useEffect(() => {

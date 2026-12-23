@@ -617,8 +617,6 @@ export function StaffMode() {
   const highlight = useStaff((s) => s.highlight)
   const entered = useMuseum((s) => s.phase === 'entered')
   const photo = usePhoto((s) => s.on)
-  // The overlay draws its own crosshair in mouse look; otherwise mark the point the readout measures.
-  const mouseLook = useMuseum((s) => s.mouseLook)
   const dockRef = useRef<HTMLElement>(null)
   const { note, say } = useNote()
   useStaffKeys(dockRef)
@@ -639,7 +637,8 @@ export function StaffMode() {
   return (
     <>
       {highlight && entered && !photo && <PendingChips items={items} />}
-      {shown && !mouseLook && <div className="staff-reticle" aria-hidden="true" />}
+      {/* Marks the point the readout measures; visitors never see a mark in the middle of the picture. */}
+      {shown && <div className="staff-reticle" aria-hidden="true" />}
       {shown && (
         <aside
           ref={dockRef}

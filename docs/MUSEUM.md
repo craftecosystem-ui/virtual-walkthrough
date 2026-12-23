@@ -28,7 +28,7 @@ code and the bundled defaults in `src/museum/config`.
 
 | Input | Action |
 |---|---|
-| Drag, or **L** for mouse-look with a crosshair | look around |
+| Drag, or **L** for mouse-look | look around |
 | **W A S D** or arrows | walk |
 | Click the floor | walk there |
 | Click a work or object | open its details |

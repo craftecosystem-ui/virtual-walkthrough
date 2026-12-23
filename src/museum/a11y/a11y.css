@@ -298,7 +298,7 @@ html.a11y-contrast [data-tip]::after {
 html.a11y-large {
   --a11y-zoom: 1.2;
 }
-html.a11y-large .ui-root > :not(.ui-help):not(.ui-entry):not(.ui-fade):not(.ui-crosshair):not(.ui-info):not(.ui-drawer):not(.ui-photo):not(.ui-skip):not(.ui-sr-only),
+html.a11y-large .ui-root > :not(.ui-help):not(.ui-entry):not(.ui-fade):not(.ui-info):not(.ui-drawer):not(.ui-photo):not(.ui-skip):not(.ui-sr-only),
 html.a11y-large .ui-photo__bar,
 html.a11y-large .ui-photo__hint,
 html.a11y-large .inspect-info {
