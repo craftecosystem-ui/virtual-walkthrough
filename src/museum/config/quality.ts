@@ -12,7 +12,7 @@ export type QualitySetting = QualityTier | 'auto'
 
 export interface QualityPreset {
   label: string
-  /** Device-pixel-ratio cap. */
+  /** Device-pixel-ratio range: always the upper bound, unless "auto" has to give way (App.tsx). At least 1 from Medium up. */
   dpr: [number, number]
   shadows: boolean
   shadowMapSize: number
@@ -23,6 +23,8 @@ export interface QualityPreset {
   aoQuality: 'performance' | 'low' | 'medium' | 'high' | 'ultra'
   bloom: boolean
   smaa: boolean
+  /** Edge samples per pixel inside the post-processing chain (Medium has the browser's own antialiasing instead). */
+  samples: number
   /** Rendered planar reflections on the oak floor (drei MeshReflectorMaterial). */
   floorReflections: boolean
   /** Accent spotlights on hand-block tables. */
@@ -55,6 +57,7 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: false,
     smaa: false,
+    samples: 0,
     floorReflections: false,
     tableSpots: false,
     spotPool: 6,
@@ -78,6 +81,7 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: false,
     smaa: true,
+    samples: 0,
     floorReflections: false,
     tableSpots: true,
     spotPool: 10,
@@ -100,6 +104,7 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'performance',
     bloom: true,
     smaa: true,
+    samples: 4,
     floorReflections: false,
     tableSpots: true,
     spotPool: 12,
@@ -122,6 +127,7 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     aoQuality: 'high',
     bloom: true,
     smaa: true,
+    samples: 4,
     floorReflections: true,
     tableSpots: true,
     spotPool: 14,
@@ -133,6 +139,12 @@ export const QUALITY_PRESETS: Record<QualityTier, QualityPreset> = {
     probeSize: 128,
     pathTracing: false,
   },
+}
+
+/** Resolutions for a tier on a screen of `device` pixels per page pixel: the full one, and the one "auto" may fall back to. */
+export function resolutionRange([lo, hi]: [number, number], device: number) {
+  const full = Math.min(Math.max(lo, device), hi)
+  return { full, low: Math.min(lo, full) }
 }
 
 export const QUALITY_ORDER: QualityTier[] = ['low', 'medium', 'high', 'ultra']

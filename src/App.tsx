@@ -1,15 +1,17 @@
 import { PerformanceMonitor } from '@react-three/drei'
-import { Canvas, useThree } from '@react-three/fiber'
+import { Canvas } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { LIGHTING } from './museum/config/lighting'
 import { MUSEUM } from './museum/config/museum'
-import { autoCeiling, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, withDevOverrides } from './museum/config/quality'
+import { autoCeiling, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, resolutionRange, withDevOverrides } from './museum/config/quality'
 import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
+import './museum/lighting/stillShadows'
 import { useMuseum } from './museum/state/store'
 import { teleport, visitor } from './museum/state/visitor'
+import { useExamine } from './museum/ui/deepzoom/deepZoomStore'
 import { InspectModal } from './museum/ui/InspectModal'
 import { UIOverlay } from './museum/ui/UIOverlay'
 import { hasWebGL, WebGLUnsupported } from './museum/ui/WebGLUnsupported'
@@ -27,21 +29,30 @@ declare global {
 window.__museum = { teleport, visitor, store: useMuseum }
 
 /**
- * Adaptive quality ("auto"):
- *  • continuous resolution scaling inside the tier's DPR range (no reload, every ~1 s),
+ * Resolution. A tier the visitor picked is always drawn at its full resolution. Only "auto" may give way:
+ *  • it starts at full resolution, and a device that can't hold ~33 fps drops ONCE to the tier's lower
+ *    bound (never below one picture pixel per page pixel on Medium and up). No creeping up and down:
+ *    every small change of size makes edges and weaves shimmer,
+ *  • while a work is being looked at, nothing changes and the picture has its full size,
  *  • a device with headroom is not stepped UP during the visit: a tier change remounts the canvas
  *    and recompiles every shader, a freeze just after the visitor walked in. The higher tier (up to
  *    the device-class ceiling) is remembered and the next visit starts on it (config/quality.ts),
- *  • a device that can't hold ~32 fps steps DOWN once, and the next visit starts there too.
+ *  • a device still too slow at the lower resolution steps DOWN one tier, once, and the next visit starts there too.
  */
 const adaptive = { declined: false }
 
-function AdaptiveQuality() {
+/** The 3D viewer, the deep zoom or a work's panel is open. */
+function useExamining() {
+  const open = useMuseum((s) => s.inspecting !== null || s.selection !== null)
+  return useExamine((s) => s.artworkId !== null) || open
+}
+
+function AdaptiveQuality({ full, low, spare, onSpare }: { full: number; low: number; spare: boolean; onSpare: () => void }) {
   const quality = useMuseum((s) => s.quality)
   const phase = useMuseum((s) => s.phase)
   const tier = useMuseum((s) => s.tier)
-  const setDpr = useThree((s) => s.setDpr)
   const flying = useArrival((s) => s.active)
+  const examining = useExamining()
   const [armed, setArmed] = useState(false)
   useEffect(() => {
     // The arrival flight is the heaviest view of the visit (no culling): judge the device after it.
@@ -49,23 +60,25 @@ function AdaptiveQuality() {
     const t = setTimeout(() => setArmed(true), 5000)
     return () => clearTimeout(t)
   }, [phase, tier, flying])
-  if (quality !== 'auto' || !armed) return null
-  const [lo, hi] = QUALITY_PRESETS[tier].dpr
-  const deviceMax = Math.min(hi, typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1)
+  if (quality !== 'auto' || !armed || examining) return null
   return (
     <PerformanceMonitor
+      key={spare ? 'spare' : 'full'}
       ms={400}
       iterations={6}
       bounds={(refresh) => [Math.min(34, refresh * 0.55), Math.max(55, refresh * 0.95)]}
       flipflops={4}
-      onChange={({ factor }) => setDpr(Math.round((lo + (Math.max(lo, deviceMax) - lo) * factor) * 20) / 20)}
       onIncline={() => {
         const i = QUALITY_ORDER.indexOf(useMuseum.getState().tier)
         const ceiling = QUALITY_ORDER.indexOf(autoCeiling())
-        if (adaptive.declined || i >= ceiling) return
+        if (adaptive.declined || spare || i >= ceiling) return
         rememberAutoTier(QUALITY_ORDER[i + 1])
       }}
       onDecline={() => {
+        if (!spare && low < full) {
+          onSpare()
+          return
+        }
         const st = useMuseum.getState()
         const i = QUALITY_ORDER.indexOf(st.tier)
         if (i <= 0 || adaptive.declined) return
@@ -99,7 +112,16 @@ export default function App() {
   const tier = useMuseum((s) => s.tier)
   const compiled = useMuseum((s) => s.sceneCompiled)
   const entered = useMuseum((s) => s.phase === 'entered')
+  // The 3D viewer covers the museum: give it the whole graphics chip, so a work turns smoothly at full size.
+  const viewerOpen = useMuseum((s) => s.inspecting !== null)
+  const auto = useMuseum((s) => s.quality === 'auto')
+  const examining = useExamining()
   const preset = withDevOverrides(QUALITY_PRESETS[tier])
+  // "auto" on this tier has had to drop its resolution. Picking a tier starts afresh, as does a new tier.
+  const [spareTier, setSpareTier] = useState<string | null>(null)
+  const { full, low } = resolutionRange(preset.dpr, window.devicePixelRatio || 1)
+  const spare = auto && spareTier === tier
+  if (!auto && spareTier) setSpareTier(null)
   const [supported] = useState(hasWebGL)
   const [lost, setLost] = useState(false)
 
@@ -112,8 +134,8 @@ export default function App() {
         <ErrorBoundary key={tier} fallback={<SceneError />}>
           <Canvas
             key={tier}
-            frameloop={compiled ? 'always' : 'never'}
-            dpr={preset.dpr}
+            frameloop={compiled && !viewerOpen ? 'always' : 'never'}
+            dpr={spare && !examining ? low : full}
             // PCF ('percentage'): three r186 removed PCFSoftShadowMap (its PCF path is already filtered).
             shadows={preset.shadows ? 'percentage' : false}
             // `?renderer=webgpu` (experimental, navigator.gpu only) → WebGPURenderer with WebGL fallback.
@@ -148,7 +170,7 @@ export default function App() {
             }}
           >
             <MuseumScene />
-            <AdaptiveQuality />
+            <AdaptiveQuality full={full} low={low} spare={spare} onSpare={() => setSpareTier(tier)} />
           </Canvas>
         </ErrorBoundary>
       </div>
