@@ -1,0 +1,69 @@
+# Looks at a branch check/… on a Mac with a graphics chip, beside main: does the picture stand still, stay calm while turning
+# and keep its size; what is downloaded before the doors open; does a click on the floor lead there. Deploys nothing, needs no
+# secrets: the app runs on its own SQLite file with the bundled content.
+name: look
+
+on:
+  push:
+    branches: ['check/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: look-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  look:
+    name: look ${{ matrix.tier }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [low, medium, high, ultra]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: after }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: before }
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with: { node-version: 24, cache: npm, cache-dependency-path: after/package-lock.json }
+      - name: build and start both
+        run: |
+          for d in before after; do (cd $d && npm ci --no-audit --no-fund > /dev/null && npx next build > build.log 2>&1) || { tail -40 $d/build.log; exit 1; }; done
+          (cd before && npx next start -p 3201 > start.log 2>&1 &)
+          (cd after && npx next start -p 3202 > start.log 2>&1 &)
+          for p in 3201 3202; do for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
+      - run: node scripts/look/turn.mjs http://localhost:3201 out ${{ matrix.tier }} before
+        working-directory: after
+      - if: always()
+        run: node scripts/look/turn.mjs http://localhost:3202 out ${{ matrix.tier }} after
+        working-directory: after
+      - if: always() && matrix.tier != 'ultra'
+        run: |
+          node scripts/look/load.mjs http://localhost:3201 ${{ matrix.tier }} 20
+          node scripts/look/load.mjs http://localhost:3202 ${{ matrix.tier }} 20
+        working-directory: after
+      - if: always() && matrix.tier == 'medium'
+        run: node scripts/look/walk.mjs http://localhost:3201 out-before || true; node scripts/look/walk.mjs http://localhost:3202 out
+        working-directory: after
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'look-${{ matrix.tier }}', path: "after/out*", if-no-files-found: ignore, retention-days: 7 }
