@@ -1,8 +1,9 @@
 /**
  * Does the picture stand still when the visitor does, and stay calm when they turn or turn a work?
  *   node scripts/look/turn.mjs <base> <outDir> [tier] [name]
- * `still`: pixels that change while nothing moves. `shimmer`: pixels that jump when the view turns by half a
- * pixel. Films, sky and sway are stopped (?vr=1), so anything that changes is a fault. Compare two builds.
+ * `still`: pixels that change while nothing moves. `flicker`: pixels that jump back or forth while the view turns by
+ * a tenth of a pixel at a time; a smooth edge or a texture changes evenly then, a stepped or grainy one jumps.
+ * Films, sky and sway are stopped (?vr=1), so anything that changes is a fault. Compare two builds.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -20,13 +21,35 @@ const VIEWS = {
   workshop: [11.6, 14.3, 95, -4],
   courtyard: [20.6, -4.5, 0, 4],
 }
-const WORKS = ['object:gd-team-ganesha', 'block-01']
+const WORKS = ['object:gd-team-ganesha-object', 'block-01']
 
 /** Share (%) of pixels whose colour differs by more than `by` (sum of the three channels). */
 function changed(a, b, by) {
   let n = 0
   for (let i = 0; i < a.length; i += 3) if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > by) n++
   return (n * 300) / a.length
+}
+
+/** Share (%) of pixels that leave the straight line through the frames before and after by more than `by`. */
+function jumps(a, b, c, by) {
+  let n = 0
+  for (let i = 0; i < a.length; i += 3) {
+    const bend = (k) => Math.abs(a[i + k] - 2 * b[i + k] + c[i + k])
+    if (bend(0) + bend(1) + bend(2) > by) n++
+  }
+  return (n * 300) / a.length
+}
+
+/** Takes `steps` small steps and says how much flickers on the way, and that the picture did move. */
+async function flicker(grab, steps, step) {
+  const f = [await grab()]
+  let sum = 0
+  for (let k = 1; k <= steps; k++) {
+    await step(k)
+    f.push(await grab())
+    if (k > 1) sum += jumps(f[k - 2], f[k - 1], f[k], 45)
+  }
+  return { share: sum / (steps - 1), moved: changed(f[0], f[steps], 9) }
 }
 
 const browser = await open()
@@ -41,8 +64,8 @@ try {
     if (file) await sharp(png).jpeg({ quality: 92 }).toFile(path.join(out, `${name}-${tier}-${file}.jpg`))
     return sharp(png).removeAlpha().raw().toBuffer()
   }
-  const report = (what, still, shimmer, f) =>
-    console.log(`${name} ${tier} ${what}: still ${still.toFixed(3)} %, shimmer ${shimmer.toFixed(2)} %, ${f.mid.toFixed(1)} ms a frame (95 % under ${f.slow.toFixed(1)}), drawn ${f.size}`)
+  const report = (what, still, fl, f) =>
+    console.log(`${name} ${tier} ${what}: still ${still.toFixed(3)} %, flicker ${fl.share.toFixed(3)} % (${fl.moved.toFixed(1)} % moved), ${f.mid.toFixed(1)} ms a frame (95 % under ${f.slow.toFixed(1)}), drawn ${f.size}`)
 
   for (const [id, v] of Object.entries(VIEWS)) {
     await page.evaluate((v) => window.__museum.teleport(...v), v)
@@ -70,21 +93,17 @@ try {
       still += changed(now, was, 9) / 5
       was = now
     }
-    let shimmer = 0
-    for (let k = 1; k <= 8; k++) {
-      await page.evaluate(
+    const fl = await flicker(grab, 10, (k) =>
+      page.evaluate(
         async (v, k) => {
-          window.__museum.teleport(v[0], v[1], v[2] + k * 0.034, v[3])
+          window.__museum.teleport(v[0], v[1], v[2] + k * 0.0068, v[3])
           for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
         },
         v,
         k,
-      )
-      const now = await grab()
-      shimmer += changed(now, was, 60) / 8
-      was = now
-    }
-    report(id, still, shimmer, f)
+      ),
+    )
+    report(id, still, fl, f)
   }
 
   for (const id of WORKS) {
@@ -104,14 +123,10 @@ try {
     }
     await page.mouse.move(box.x, box.y)
     await page.mouse.down()
-    let shimmer = 0
-    for (let k = 1; k <= 8; k++) {
-      await page.mouse.move(box.x + k, box.y)
+    const fl = await flicker(grab, 10, async (k) => {
+      await page.mouse.move(box.x + k * 0.04, box.y)
       await sleep(600)
-      const now = await grab()
-      shimmer += changed(now, was, 60) / 8
-      was = now
-    }
+    })
     const f = await page.evaluate(async (box) => {
       const c = document.querySelector('.inspect-canvas canvas')
       const gaps = []
@@ -127,7 +142,7 @@ try {
       return { mid: gaps[45], slow: gaps[85], size: box.size }
     }, box)
     await page.mouse.up()
-    report(`turning ${id}`, still, shimmer, f)
+    report(`turning ${id}`, still, fl, f)
     await page.evaluate(() => window.__museum.store.getState().inspect(null))
     await sleep(800)
   }

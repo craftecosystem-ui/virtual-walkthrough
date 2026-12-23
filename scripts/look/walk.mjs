@@ -21,7 +21,7 @@ const ROOMS = {
   'gallery-a': [-5.2, -3, 0, -22],
   'gallery-d': [-14, -10, 270, -22],
   theatre: [-12, 9.1, 270, -22],
-  workshop: [11.8, 9.6, 90, -22],
+  workshop: [11.6, 14.3, 95, -22],
   courtyard: [20.6, -4.5, 0, -22],
   shop: [6.6, 4.2, 90, -30],
 }
@@ -56,7 +56,13 @@ try {
     const w = await where()
     if (id === 'atrium') await page.screenshot({ path: path.join(out, 'ripple.png') })
     if (!w.goal) {
-      check(false, `${id}: a click on the floor does nothing`)
+      const s = await page.evaluate(() => {
+        const s = window.__museum.store.getState()
+        return JSON.stringify({ phase: s.phase, selection: s.selection, inspecting: s.inspecting, over: document.elementFromPoint(768, 470)?.className ?? null })
+      })
+      check(false, `${id}: a click on the floor does nothing ${s}`)
+      await page.screenshot({ path: path.join(out, `stuck-${id}.png`) })
+      await enter(page, base, 'medium')
       continue
     }
     const off = await arrive(w.goal)
@@ -73,7 +79,7 @@ try {
   const off = second.goal ? await arrive(second.goal) : Infinity
   check(off < 0.1, `second click: ${off.toFixed(2)} m off`)
 
-  await page.evaluate(() => window.__museum.store.getState().inspect('object:gd-team-ganesha'))
+  await page.evaluate(() => window.__museum.store.getState().inspect('object:gd-team-ganesha-object'))
   await sleep(4000)
   await page.addStyleTag({ content: '.inspect-toolbar,.inspect-hint{visibility:hidden}' })
   const cdp = await page.createCDPSession()

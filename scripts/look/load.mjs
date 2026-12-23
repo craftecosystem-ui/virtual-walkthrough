@@ -17,6 +17,12 @@ try {
   const sums = {}
   const late = []
   let door = false
+  // what the service worker hands over counts as nothing on the wire, so the files' own sizes are added up
+  const sizes = new Map()
+  cdp.on('Network.responseReceived', (e) => {
+    const h = Object.entries(e.response.headers).find(([k]) => k.toLowerCase() === 'content-length')
+    sizes.set(e.requestId, Number(h?.[1] ?? 0))
+  })
   cdp.on('Network.requestWillBeSent', (e) => paths.set(e.requestId, new URL(e.request.url).pathname))
   cdp.on('Network.loadingFinished', (e) => {
     const url = paths.get(e.requestId) ?? ''
@@ -27,7 +33,7 @@ try {
     }
     sums[kind] ??= { files: 0, mb: 0 }
     sums[kind].files++
-    sums[kind].mb += e.encodedDataLength / 1e6
+    sums[kind].mb += (sizes.get(e.requestId) || e.encodedDataLength) / 1e6
   })
   await page.goto(`${base}/gallery?static&noanalytics&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 120000 })
   let said = ''

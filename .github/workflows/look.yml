@@ -33,7 +33,7 @@ jobs:
   look:
     name: look ${{ matrix.tier }}
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -56,10 +56,16 @@ jobs:
       - if: always()
         run: node scripts/look/turn.mjs http://localhost:3202 out ${{ matrix.tier }} after
         working-directory: after
-      - if: always() && matrix.tier != 'ultra'
+      - if: always() && (matrix.tier == 'low' || matrix.tier == 'medium')
         run: |
           node scripts/look/load.mjs http://localhost:3201 ${{ matrix.tier }} 20
           node scripts/look/load.mjs http://localhost:3202 ${{ matrix.tier }} 20
+        working-directory: after
+      - if: always()
+        run: node scripts/look/cost.mjs http://localhost:3201 http://localhost:3202 ${{ matrix.tier }}
+        working-directory: after
+      - if: always() && matrix.tier == 'high'
+        run: node scripts/look/auto.mjs http://localhost:3201 || true; node scripts/look/auto.mjs http://localhost:3202
         working-directory: after
       - if: always() && matrix.tier == 'medium'
         run: node scripts/look/walk.mjs http://localhost:3201 out-before || true; node scripts/look/walk.mjs http://localhost:3202 out
