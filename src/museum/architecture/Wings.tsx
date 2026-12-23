@@ -97,12 +97,14 @@ function Slab({ outer, openings = [], y, thickness, material }: { outer: Rect; o
 function RoofLight({ r, y, well, glass, plaster }: { r: Rect; y: number; well: number; glass: THREE.Material; plaster: THREE.Material }) {
   const t = 0.1
   const top = y + well
+  // it stands on the roof slab: begun at the ceiling, its faces lay in those of the slab's opening and the two flickered
+  const foot = y + ROOF_T
   return (
     <group>
-      <Box min={[r.minX - t, y, r.minZ - t]} max={[r.minX, top, r.maxZ + t]} material={plaster} />
-      <Box min={[r.maxX, y, r.minZ - t]} max={[r.maxX + t, top, r.maxZ + t]} material={plaster} />
-      <Box min={[r.minX, y, r.minZ - t]} max={[r.maxX, top, r.minZ]} material={plaster} />
-      <Box min={[r.minX, y, r.maxZ]} max={[r.maxX, top, r.maxZ + t]} material={plaster} />
+      <Box min={[r.minX - t, foot, r.minZ - t]} max={[r.minX, top, r.maxZ + t]} material={plaster} />
+      <Box min={[r.maxX, foot, r.minZ - t]} max={[r.maxX + t, top, r.maxZ + t]} material={plaster} />
+      <Box min={[r.minX, foot, r.minZ - t]} max={[r.maxX, top, r.minZ]} material={plaster} />
+      <Box min={[r.minX, foot, r.maxZ]} max={[r.maxX, top, r.maxZ + t]} material={plaster} />
       {/* glass lid: a single plane resting 3 cm ABOVE the well tops (a box coplanar with them z-fought) */}
       <mesh position={[(r.minX + r.maxX) / 2, top + 0.03, (r.minZ + r.maxZ) / 2]} rotation={[-Math.PI / 2, 0, 0]} material={glass} renderOrder={5} raycast={() => null}>
         <planeGeometry args={[r.maxX - r.minX + 2 * t, r.maxZ - r.minZ + 2 * t]} />
