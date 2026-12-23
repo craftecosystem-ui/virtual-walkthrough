@@ -70,6 +70,9 @@ jobs:
       - if: always() && matrix.tier == 'medium'
         run: node scripts/look/walk.mjs http://localhost:3201 out-before || true; node scripts/look/walk.mjs http://localhost:3202 out
         working-directory: after
+      - if: always() && matrix.tier == 'medium'
+        run: node scripts/look/sweep.mjs http://localhost:3201 out medium before; node scripts/look/sweep.mjs http://localhost:3202 out medium after
+        working-directory: after
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'look-${{ matrix.tier }}', path: "after/out*", if-no-files-found: ignore, retention-days: 7 }

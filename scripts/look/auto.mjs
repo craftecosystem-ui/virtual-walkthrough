@@ -50,6 +50,8 @@ try {
   }
   const text = (seen) => seen.map((n) => `${n.tier} ${n.width}`).join(' > ')
 
+  // Auto begins to judge five seconds after the visitor is in, and needs to see the page at its normal pace first
+  await sleep(12000)
   const start = await now()
   const full = start.width
   await slow(true)
