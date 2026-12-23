@@ -1,5 +1,6 @@
 /**
- * What a frame costs in two builds. They take turns, so a machine that slows down slows down both.
+ * What a frame costs in two builds. They take turns, so a machine that slows down slows down both, and the frame limit is
+ * off: with it a light picture falls into a slow, even beat (15 a second on a runner) and seems dearer than a heavy one.
  *   node scripts/look/cost.mjs <baseA> <baseB> [tier] [rounds]
  */
 import { enter, open, sleep } from './browser.mjs'
@@ -9,7 +10,7 @@ const VIEWS = { atrium: [0, 19.4, 0, 7], workshop: [11.6, 14.3, 95, -4] }
 const times = {}
 for (let r = 0; r < Number(rounds); r++)
   for (const [name, base] of [['before', a], ['after', b]]) {
-    const browser = await open()
+    const browser = await open(['--disable-gpu-vsync', '--disable-frame-rate-limit'])
     try {
       const page = await browser.newPage()
       await enter(page, base, tier, '&vr=1')

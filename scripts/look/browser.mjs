@@ -11,12 +11,12 @@ const CHROME = [
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-export function open() {
+export function open(more = []) {
   return puppeteer.launch({
     executablePath: CHROME,
     headless: true,
     protocolTimeout: 300000,
-    args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist'],
+    args: [...(process.platform === 'win32' ? ['--use-angle=d3d11'] : []), '--enable-gpu', '--ignore-gpu-blocklist', ...more],
     defaultViewport: { width: 1536, height: 730, deviceScaleFactor: 1.25 },
   })
 }

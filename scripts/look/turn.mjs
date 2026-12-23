@@ -31,24 +31,30 @@ function changed(a, b, by) {
 }
 
 /** Share (%) of pixels that leave the straight line through the frames before and after by more than `by`. */
-function jumps(a, b, c, by) {
+function jumps(a, b, c, by, heat) {
   let n = 0
   for (let i = 0; i < a.length; i += 3) {
     const bend = (k) => Math.abs(a[i + k] - 2 * b[i + k] + c[i + k])
-    if (bend(0) + bend(1) + bend(2) > by) n++
+    if (bend(0) + bend(1) + bend(2) > by) {
+      n++
+      heat[i / 3] = Math.min(255, heat[i / 3] + 60)
+    }
   }
   return (n * 300) / a.length
 }
 
 /** Takes `steps` small steps and says how much flickers on the way, and that the picture did move. */
-async function flicker(grab, steps, step) {
+async function flicker(grab, steps, step, file) {
   const f = [await grab()]
   let sum = 0
+  const heat = Buffer.alloc(f[0].length / 3)
   for (let k = 1; k <= steps; k++) {
     await step(k)
     f.push(await grab())
-    if (k > 1) sum += jumps(f[k - 2], f[k - 1], f[k], 45)
+    if (k > 1) sum += jumps(f[k - 2], f[k - 1], f[k], 45, heat)
   }
+  const width = 1920
+  await sharp(heat, { raw: { width, height: heat.length / width, channels: 1 } }).png().toFile(path.join(out, `${name}-${tier}-${file}-flicker.png`))
   return { share: sum / (steps - 1), moved: changed(f[0], f[steps], 9) }
 }
 
@@ -102,6 +108,7 @@ try {
         v,
         k,
       ),
+      id,
     )
     report(id, still, fl, f)
   }
@@ -126,7 +133,7 @@ try {
     const fl = await flicker(grab, 10, async (k) => {
       await page.mouse.move(box.x + k * 0.04, box.y)
       await sleep(600)
-    })
+    }, id.replace(':', '-'))
     const f = await page.evaluate(async (box) => {
       const c = document.querySelector('.inspect-canvas canvas')
       const gaps = []
