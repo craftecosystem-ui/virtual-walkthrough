@@ -13,9 +13,13 @@ const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (win ? 'C
 async function look(p, name) {
   for (const [w, h] of SIZES) {
     await p.setViewport({ width: w, height: h }); await wait(160) // never as a phone: that would load the page anew and lose its state
-    await p.mouse.move(w / 2, h / 2); await p.mouse.wheel({ deltaY: 500, deltaX: 300 }); await wait(60)
-    const r = await p.evaluate((ready) => {
-      if (!!document.querySelector('.ui-entry__enter') !== ready) return { bad: ['not the state it should be in'], k: 1 }
+    await p.mouse.move(w / 2, h / 2); await p.mouse.wheel({ deltaY: 500, deltaX: 300 })
+    const r = await p.evaluate(async (ready) => {
+      // some museums finish loading in the meantime: the state is set again for every size, and measured as soon as it shows
+      const st = window.__museum?.store, right = () => !!document.querySelector('.ui-entry__enter') === ready
+      for (let n = 0; n < 60 && !right(); n++) { st?.setState({ phase: ready ? 'ready' : 'loading' }); await new Promise((k) => setTimeout(k, 50)) }
+      await new Promise((k) => setTimeout(k, 60))
+      if (!right()) return { bad: ['not the state it should be in'], k: 1 }
       const W = innerWidth, H = innerHeight, bad = [], e = document.querySelector('.ui-entry'), i = e.querySelector('.ui-entry__inner'), box = (n) => n.getBoundingClientRect()
       for (let n = e; n; n = n.parentElement) { if (n.scrollTop || n.scrollLeft) bad.push(`${n.className || n.tagName} scrolled`); const o = getComputedStyle(n); for (const [a, s, c] of [[o.overflowY, n.scrollHeight, n.clientHeight], [o.overflowX, n.scrollWidth, n.clientWidth]]) if (/auto|scroll/.test(a) && s > c + 1) bad.push(`${n.className || n.tagName} can scroll by ${s - c}`) }
       if (scrollX || scrollY || document.documentElement.scrollWidth > W + 1 || document.documentElement.scrollHeight > H + 1) bad.push('the page scrolls')
@@ -34,8 +38,8 @@ await Promise.all(['en', 'hi', 'bn'].map(async (lang) => {
   const c = await b.createBrowserContext(), p = await c.newPage(); await p.setRequestInterception(true)
   p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive, so it stays loading until the check says otherwise
   await p.goto(`${base}/gallery?quality=low&lang=${lang}`, { waitUntil: 'domcontentloaded' }); await p.waitForSelector('.ui-entry__title', { timeout: 60000 }); await wait(10000) // long enough for the note about a slow line
+  await p.waitForFunction(() => window.__museum?.store, { timeout: 90000, polling: 250 })
   await look(p, `loading-${lang}`)
-  await p.waitForFunction(() => window.__museum?.store, { timeout: 60000 }); await p.evaluate(() => window.__museum.store.setState({ phase: 'ready' })); await p.waitForSelector('.ui-entry__enter', { timeout: 20000 })
   await look(p, `ready-${lang}`); await c.close()
 }))
 await b.close(); if (wrong.length) { console.log(`WRONG: ${wrong.length} sizes`); process.exit(1) }
