@@ -30,32 +30,42 @@ function changed(a, b, by) {
   return (n * 300) / a.length
 }
 
-/** Share (%) of pixels that leave the straight line through the frames before and after by more than `by`. */
+/**
+ * Pixels that leave the straight line through the frames before and after: how many by more than `by` (%), and how strongly
+ * all of them together (mean square, so that one big jump weighs more than four small ones of a well smoothed edge).
+ */
 function jumps(a, b, c, by, heat) {
   let n = 0
+  let power = 0
   for (let i = 0; i < a.length; i += 3) {
     const bend = (k) => Math.abs(a[i + k] - 2 * b[i + k] + c[i + k])
-    if (bend(0) + bend(1) + bend(2) > by) {
+    const sum = bend(0) + bend(1) + bend(2)
+    power += sum * sum
+    if (sum > by) {
       n++
       heat[i / 3] = Math.min(255, heat[i / 3] + 60)
     }
   }
-  return (n * 300) / a.length
+  return { share: (n * 300) / a.length, power: (power * 3) / a.length }
 }
 
 /** Takes `steps` small steps and says how much flickers on the way, and that the picture did move. */
 async function flicker(grab, steps, step, file) {
   const f = [await grab()]
-  let sum = 0
+  let share = 0
+  let power = 0
   const heat = Buffer.alloc(f[0].length / 3)
   for (let k = 1; k <= steps; k++) {
     await step(k)
     f.push(await grab())
-    if (k > 1) sum += jumps(f[k - 2], f[k - 1], f[k], 45, heat)
+    if (k < 2) continue
+    const j = jumps(f[k - 2], f[k - 1], f[k], 45, heat)
+    share += j.share / (steps - 1)
+    power += j.power / (steps - 1)
   }
   const width = 1920
   await sharp(heat, { raw: { width, height: heat.length / width, channels: 1 } }).png().toFile(path.join(out, `${name}-${tier}-${file}-flicker.png`))
-  return { share: sum / (steps - 1), moved: changed(f[0], f[steps], 9) }
+  return { share, power, moved: changed(f[0], f[steps], 9) }
 }
 
 const browser = await open()
@@ -71,7 +81,7 @@ try {
     return sharp(png).removeAlpha().raw().toBuffer()
   }
   const report = (what, still, fl, f) =>
-    console.log(`${name} ${tier} ${what}: still ${still.toFixed(3)} %, flicker ${fl.share.toFixed(3)} % (${fl.moved.toFixed(1)} % moved), ${f.mid.toFixed(1)} ms a frame (95 % under ${f.slow.toFixed(1)}), drawn ${f.size}`)
+    console.log(`${name} ${tier} ${what}: still ${still.toFixed(3)} %, flicker ${fl.share.toFixed(3)} % strength ${fl.power.toFixed(1)} (${fl.moved.toFixed(1)} % moved), ${f.mid.toFixed(1)} ms a frame (95 % under ${f.slow.toFixed(1)}), drawn ${f.size}`)
 
   for (const [id, v] of Object.entries(VIEWS)) {
     await page.evaluate((v) => window.__museum.teleport(...v), v)

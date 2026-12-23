@@ -1,6 +1,6 @@
 /**
  * Is a picked quality level left alone, and does Auto change the picture's size once instead of creeping?
- * The page is slowed down on purpose.
+ * The page is slowed down on purpose, far below the best it has shown: that is what Auto goes by.
  *   node scripts/look/auto.mjs <base>
  */
 import { enter, open, sleep } from './browser.mjs'
@@ -28,7 +28,7 @@ try {
       if (!on || window.slowed) return
       window.slowed = true
       const burn = () => {
-        const until = performance.now() + (window.slow ? 60 : 0)
+        const until = performance.now() + (window.slow ? 300 : 0)
         while (performance.now() < until);
         requestAnimationFrame(burn)
       }
