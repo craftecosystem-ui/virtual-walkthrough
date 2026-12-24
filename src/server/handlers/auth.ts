@@ -1,3 +1,4 @@
+import { tell } from '../tell'
 import 'server-only'
 import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTPayload } from 'jose'
 import { audit } from '../audit'
@@ -28,15 +29,15 @@ const googleLimit = createRateLimiter(20, 60_000)
  * touched. The page then signs in with what was typed, as for any other visit.
  */
 export const register = route(async (c) => {
-  if (!registerLimit(c.ip)) return fail(429, 'Too many registrations, try again later')
+  if (!registerLimit(c.ip)) return tell(429, 'said.registrations')
   const b = await c.json()
   if (!isRecord(b)) return fail(400, 'Body must be an object')
   const email = typeof b.email === 'string' ? b.email.trim().toLowerCase() : ''
   const password = typeof b.password === 'string' ? b.password : ''
   const displayName = typeof b.displayName === 'string' ? b.displayName.trim() : ''
-  if (!isEmail(email)) return fail(400, 'A valid email is required')
-  if (password.length < 8 || password.length > 200) return fail(400, 'Password must be at least 8 characters')
-  if (!displayName || displayName.length > 60) return fail(400, 'Display name is required (max 60 characters)')
+  if (!isEmail(email)) return tell(400, 'said.email')
+  if (password.length < 8 || password.length > 200) return tell(400, 'said.password')
+  if (!displayName || displayName.length > 60) return tell(400, 'said.displayName')
   if (await findUserByEmail(c.db, email)) await hashPassword(password)
   else {
     try {
@@ -50,12 +51,12 @@ export const register = route(async (c) => {
 
 /** POST /api/auth/login */
 export const login = route(async (c) => {
-  if (!loginLimit(c.ip)) return fail(429, 'Too many login attempts, try again in a minute')
+  if (!loginLimit(c.ip)) return tell(429, 'said.logins')
   const b = await c.json()
   if (!isRecord(b) || typeof b.email !== 'string' || typeof b.password !== 'string') return fail(400, 'Body must be { email, password }')
   const found = await findUserByEmail(c.db, b.email)
   const valid = await verifyPassword(b.password, found?.passwordHash ?? '')
-  if (!found || !valid) return fail(401, 'Invalid email or password')
+  if (!found || !valid) return tell(401, 'said.wrongLogin')
   await startSession(c.db, c.headers, found.id)
   return recordSignIn(c.db, found.id)
 })
@@ -102,8 +103,8 @@ async function verifyGoogleIdToken(credential: string): Promise<GoogleClaims> {
     })
     return payload
   } catch (err) {
-    if (err instanceof joseErrors.JWTExpired) return fail(401, 'Google sign-in expired, please try again')
-    if (err instanceof joseErrors.JOSEError) return fail(401, 'Google sign-in didn’t work. Please try again.')
+    if (err instanceof joseErrors.JWTExpired) return tell(401, 'said.google.expired')
+    if (err instanceof joseErrors.JOSEError) return tell(401, 'said.google.failed')
     throw err // network trouble fetching the JWKS → 500
   }
 }
@@ -150,7 +151,7 @@ export async function googleAccount(db: Db, { sub, email, name }: GoogleIdentity
     return user
   }
   // refused before anything is changed: the person keeps the account they have, for when Google gives its address again
-  if (byEmail?.google_sub) return fail(409, 'This email is linked to a different Google account')
+  if (byEmail?.google_sub) return tell(409, 'said.google.other')
   if (byEmail) {
     // the link moves in one step, so that it can never be on neither account
     await db.tx(async (q) => {
@@ -160,7 +161,7 @@ export async function googleAccount(db: Db, { sub, email, name }: GoogleIdentity
         await q.run('DELETE FROM sessions WHERE user_id = $1', [byEmail.id])
       }
       const linked = await q.run('UPDATE users SET google_sub = $1, email_verified = 1 WHERE id = $2 AND google_sub IS NULL', [sub, byEmail.id])
-      if (!linked) fail(409, 'This email is linked to a different Google account') // linked meanwhile: all of this is undone
+      if (!linked) tell(409, 'said.google.other') // linked meanwhile: all of this is undone
     })
     return byEmail
   }
@@ -178,8 +179,8 @@ export async function googleAccount(db: Db, { sub, email, name }: GoogleIdentity
  * `googleAccount`. The role then comes from the access list (see auth.ts).
  */
 export const google = route(async (c) => {
-  if (!config.googleClientId) return fail(503, 'Google sign-in isn’t available here. Use your email and password instead.')
-  if (!googleLimit(c.ip)) return fail(429, 'Too many sign-in attempts, try again in a minute')
+  if (!config.googleClientId) return tell(503, 'said.google.off')
+  if (!googleLimit(c.ip)) return tell(429, 'said.google.many')
   const b = await c.json({ maxBytes: 16 * 1024 })
   if (!isRecord(b) || typeof b.credential !== 'string' || !b.credential || b.credential.length > 8192) {
     return fail(400, 'Body must be { credential: <Google ID token> }')
@@ -187,11 +188,11 @@ export const google = route(async (c) => {
   const claims = await verifyGoogleIdToken(b.credential)
   const sub = String(claims.sub)
   const email = typeof claims.email === 'string' ? claims.email.trim().toLowerCase() : ''
-  if (!email || !isEmail(email)) return fail(400, 'Your Google account has no usable email address')
-  if (claims.email_verified !== true && claims.email_verified !== 'true') return fail(403, 'Your Google email address is not verified')
+  if (!email || !isEmail(email)) return tell(400, 'said.google.noEmail')
+  if (claims.email_verified !== true && claims.email_verified !== 'true') return tell(403, 'said.google.unverified')
 
   const user = await googleAccount(c.db, { sub, email, name: typeof claims.name === 'string' ? claims.name : '' })
-  if (!user) return fail(500, 'Could not create the account, please try again')
+  if (!user) return tell(500, 'said.account')
   await startSession(c.db, c.headers, user.id)
   return recordSignIn(c.db, user.id)
 })

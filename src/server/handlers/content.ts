@@ -23,6 +23,7 @@ import {
   type Item,
 } from '../contentStore'
 import { type Call, route } from '../http'
+import { isLanguage, OTHERS } from '../../museum/i18n/languages'
 import { fail, HttpError, ID_RE, isItemKind, isRecord, ITEM_KINDS } from '../util'
 
 const EXHIBITION_KEYS = ['kicker', 'title', 'subtitle', 'intro'] as const
@@ -31,11 +32,11 @@ const EXHIBITION_KEYS = ['kicker', 'title', 'subtitle', 'intro'] as const
 export const SINGULAR: Record<Collection, string> = { artworks: 'artwork', exhibits: 'exhibit', infographics: 'infographic', videos: 'video', objects: 'object' }
 const titleOf = (item: Record<string, unknown> | null | undefined, id: string) => (typeof item?.title === 'string' && item.title.trim() ? item.title.trim() : id)
 
-/** Optional `i18n: { hi?: {field: string}, bn?: {...} }` — only known languages/fields, strings only. */
+/** Optional `i18n: { hi?: {field: string}, bn?: {...}, … }` — only known languages/fields, strings only. */
 function cleanI18n(v: unknown, fields: readonly string[]): Record<string, Record<string, string>> | undefined {
   if (!isRecord(v)) return undefined
   const out: Record<string, Record<string, string>> = {}
-  for (const lang of ['hi', 'bn']) {
+  for (const { id: lang } of OTHERS) {
     const l = v[lang]
     if (!isRecord(l)) continue
     const o: Record<string, string> = {}
@@ -160,7 +161,7 @@ export function validateTour(input: unknown): Record<string, unknown>[] {
       if (!isRecord(s.narrationAudio)) return bad(`${at}.narrationAudio`, `Stop ${n}: “narrationAudio” maps a language to an audio address.`)
       const audio: Record<string, string> = {}
       for (const [lang, url] of Object.entries(s.narrationAudio)) {
-        if (!['en', 'hi', 'bn'].includes(lang)) return bad(`${at}.narrationAudio.${lang}`, `Stop ${n}: narration languages are en, hi and bn.`)
+        if (!isLanguage(lang)) return bad(`${at}.narrationAudio.${lang}`, `Stop ${n}: “${lang}” is not one of the museum’s languages.`)
         if (typeof url !== 'string' || url.length > 1000 || !/^(https?:\/\/|\/)\S*$/i.test(url)) {
           return bad(`${at}.narrationAudio.${lang}`, `Stop ${n}: the ${lang} narration must be an http(s) address or a /path.`)
         }

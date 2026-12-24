@@ -1,0 +1,55 @@
+/* Letters for the languages of India. A browser fetches a file only when text in that script is drawn with it, so English costs nothing. Licence: fonts/OFL.txt; how they were cut: scripts/fonts */
+@font-face { font-family: 'Cloth Deva Cut'; src: url('./fonts/tiro-devanagari-hindi-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+20A8, U+20B9, U+A830-A839, U+A8E0-A8FF, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Deva Mr Cut'; src: url('./fonts/tiro-devanagari-marathi-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+20A8, U+20B9, U+A830-A839, U+A8E0-A8FF, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Deva Sa Cut'; src: url('./fonts/tiro-devanagari-sanskrit-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+20A8, U+20B9, U+A830-A839, U+A8E0-A8FF, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Deva'; src: url('./fonts/mukta-devanagari-400.woff2') format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+20A8, U+20B9, U+A830-A839, U+A8E0-A8FF, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Deva'; src: url('./fonts/mukta-devanagari-500.woff2') format('woff2'); font-weight: 500 700; font-display: swap; unicode-range: U+0900-097F, U+1CD0-1CF9, U+20A8, U+20B9, U+A830-A839, U+A8E0-A8FF, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Beng Cut'; src: url('./fonts/tiro-bangla-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Beng'; src: url('./fonts/hind-siliguri-bengali-400.woff2') format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Beng'; src: url('./fonts/hind-siliguri-bengali-500.woff2') format('woff2'); font-weight: 500 700; font-display: swap; unicode-range: U+0951-0952, U+0964-0965, U+0980-09FE, U+1CD0, U+1CD2, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Gujr Cut'; src: url('./fonts/noto-serif-gujarati-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0964-0965, U+0A80-0AFF, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Gujr'; src: url('./fonts/anek-gujarati.woff2') format('woff2'); font-weight: 400 600; font-display: swap; unicode-range: U+0964-0965, U+0A80-0AFF, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Guru Cut'; src: url('./fonts/tiro-gurmukhi-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0964-0965, U+0A00-0A7F, U+20B9, U+262C, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Guru'; src: url('./fonts/mukta-mahee-400.woff2') format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0964-0965, U+0A00-0A7F, U+20B9, U+262C, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Guru'; src: url('./fonts/mukta-mahee-500.woff2') format('woff2'); font-weight: 500 700; font-display: swap; unicode-range: U+0964-0965, U+0A00-0A7F, U+20B9, U+262C, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Knda Cut'; src: url('./fonts/tiro-kannada-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0964-0965, U+0C80-0CFF, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Knda'; src: url('./fonts/anek-kannada.woff2') format('woff2'); font-weight: 400 600; font-display: swap; unicode-range: U+0964-0965, U+0C80-0CFF, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Mlym Cut'; src: url('./fonts/noto-serif-malayalam-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0964-0965, U+0D00-0D7F, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Mlym'; src: url('./fonts/anek-malayalam.woff2') format('woff2'); font-weight: 400 600; font-display: swap; unicode-range: U+0964-0965, U+0D00-0D7F, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Orya Cut'; src: url('./fonts/noto-serif-oriya-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0964-0965, U+0B00-0B7F, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Orya'; src: url('./fonts/anek-odia.woff2') format('woff2'); font-weight: 400 600; font-display: swap; unicode-range: U+0964-0965, U+0B00-0B7F, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Taml Cut'; src: url('./fonts/tiro-tamil-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0964-0965, U+0B80-0BFF, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Taml'; src: url('./fonts/mukta-malar-400.woff2') format('woff2'); font-weight: 400; font-display: swap; unicode-range: U+0964-0965, U+0B80-0BFF, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Taml'; src: url('./fonts/mukta-malar-500.woff2') format('woff2'); font-weight: 500 700; font-display: swap; unicode-range: U+0964-0965, U+0B80-0BFF, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Telu Cut'; src: url('./fonts/tiro-telugu-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0964-0965, U+0C00-0C7F, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Telu'; src: url('./fonts/anek-telugu.woff2') format('woff2'); font-weight: 400 600; font-display: swap; unicode-range: U+0964-0965, U+0C00-0C7F, U+20B9, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Mtei'; src: url('./fonts/noto-sans-meetei-mayek.woff2') format('woff2'); font-weight: 400 600; font-display: swap; unicode-range: U+AAE0-AAFF, U+ABC0-ABFF, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Olck'; src: url('./fonts/noto-sans-ol-chiki.woff2') format('woff2'); font-weight: 400 600; font-display: swap; unicode-range: U+1C50-1C7F, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Nastaliq'; src: url('./fonts/noto-nastaliq-urdu-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0600-06FF, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Naskh'; src: url('./fonts/noto-naskh-arabic.woff2') format('woff2'); font-weight: 400 600; font-display: swap; unicode-range: U+0600-06FF, U+200C-200D, U+25CC; }
+@font-face { font-family: 'Cloth Sindhi Cut'; src: url('./fonts/sindhi-heads-400.woff2') format('woff2'); font-weight: 400 700; font-display: swap; size-adjust: 135%; unicode-range: U+0600-06FF, U+200C-200D, U+25CC; }
+/* Only the letters of the names of the languages, for the menu that lists them (scripts/fonts/names.py) */
+@font-face { font-family: 'Cloth Names'; src: url('./fonts/names-500.woff2') format('woff2'); font-weight: 400 700; font-display: swap; unicode-range: U+0627, U+062F, U+0631, U+0633-0634, U+0646, U+0648, U+064A, U+064F, U+0672, U+068C, U+06A9, U+0902, U+0915, U+0917, U+0920-0921, U+0923-0926, U+0928, U+092A, U+092C, U+092E, U+0930, U+0932, U+0938-0939, U+093E-0940, U+0943, U+0947-0948, U+094B, U+094D, U+0982, U+0985, U+09AC, U+09AE-09AF, U+09B2, U+09B8, U+09BC, U+09BE, U+09C0, U+0A1C, U+0A2A, U+0A2C, U+0A3E, U+0A40, U+0A70, U+0A97, U+0A9C, U+0AA4, U+0AB0, U+0ABE, U+0AC0-0AC1, U+0B06, U+0B13, U+0B21, U+0B3C, U+0B3F, U+0BA4, U+0BAE, U+0BB4, U+0BBF, U+0BCD, U+0C17, U+0C24, U+0C32, U+0C41, U+0C46, U+0C95, U+0CA1, U+0CA8, U+0CCD, U+0D02, U+0D2E-0D2F, U+0D32-0D33, U+0D3E, U+1C5B, U+1C5F, U+1C64-1C65, U+1C71-1C72, U+ABC2-ABC3, U+ABC7, U+ABDF, U+ABE3-ABE4, U+ABE9; }
+/* Which face a language has: one for headings, one to read. The Latin faces stand first and have none of these letters; the device's own come last, for the moment before the file is here. */
+:root { --own-cut: 'Times New Roman'; --own-read: system-ui; }
+[lang]:is(:lang(hi), :lang(ne), :lang(doi), :lang(kok), :lang(mai), :lang(brx)) { --own-cut: 'Cloth Deva Cut'; --own-read: 'Cloth Deva'; }
+[lang]:lang(mr) { --own-cut: 'Cloth Deva Mr Cut'; --own-read: 'Cloth Deva'; }
+[lang]:lang(sa) { --own-cut: 'Cloth Deva Sa Cut'; --own-read: 'Cloth Deva'; }
+[lang]:is(:lang(bn), :lang(as)) { --own-cut: 'Cloth Beng Cut'; --own-read: 'Cloth Beng'; }
+[lang]:lang(gu) { --own-cut: 'Cloth Gujr Cut'; --own-read: 'Cloth Gujr'; }
+[lang]:lang(pa) { --own-cut: 'Cloth Guru Cut'; --own-read: 'Cloth Guru'; }
+[lang]:lang(kn) { --own-cut: 'Cloth Knda Cut'; --own-read: 'Cloth Knda'; }
+[lang]:lang(ml) { --own-cut: 'Cloth Mlym Cut'; --own-read: 'Cloth Mlym'; }
+[lang]:lang(or) { --own-cut: 'Cloth Orya Cut'; --own-read: 'Cloth Orya'; }
+[lang]:lang(ta) { --own-cut: 'Cloth Taml Cut'; --own-read: 'Cloth Taml'; }
+[lang]:lang(te) { --own-cut: 'Cloth Telu Cut'; --own-read: 'Cloth Telu'; }
+[lang]:lang(mni) { --own-cut: 'Cloth Mtei'; --own-read: 'Cloth Mtei'; }
+[lang]:lang(sat) { --own-cut: 'Cloth Olck'; --own-read: 'Cloth Olck'; }
+[lang]:is(:lang(ur), :lang(ks)) { --own-cut: 'Cloth Nastaliq'; --own-read: 'Cloth Naskh'; }
+[lang]:lang(sd) { --own-cut: 'Cloth Sindhi Cut'; --own-read: 'Cloth Naskh'; }
+[lang] {
+  --font-display: 'Cormorant Garamond', 'Cormorant', Garamond, var(--own-cut), var(--font-indic-serif), 'Times New Roman', serif;
+  --font-ui: 'Inter', var(--own-read), var(--font-indic-sans), system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+/* a name in its own letters, whatever language the page is in */
+.ui-native { font-family: 'Inter', 'Cloth Names', var(--font-indic-sans), system-ui, sans-serif; }

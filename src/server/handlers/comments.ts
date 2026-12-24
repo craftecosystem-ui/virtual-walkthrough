@@ -2,6 +2,7 @@
  * Visitor comments and the guestbook. Comments belong to the site they were written in (comments.site):
  * each museum lists and moderates only its own; accounts are shared.
  */
+import { tell } from '../tell'
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { audit } from '../audit'
@@ -61,8 +62,8 @@ export const postComment = route(async (c) => {
   if (kind && !isItemKind(kind)) return fail(400, 'Invalid itemKind')
   if (id && !ID_RE.test(id)) return fail(400, 'Invalid itemId')
   const body = typeof b.body === 'string' ? b.body.trim() : ''
-  if (body.length < 1 || body.length > 1000) return fail(400, 'Comment must be 1–1000 characters')
-  if (!commentLimit(user.id)) return fail(429, 'You are commenting too fast, please wait a minute')
+  if (body.length < 1 || body.length > 1000) return tell(400, 'said.comment')
+  if (!commentLimit(user.id)) return tell(429, 'said.comments')
   // Password accounts are not email-verified: their posts wait for moderation (anti-spam).
   const v = await c.db.one<{ email_verified: number }>('SELECT email_verified FROM users WHERE id = $1', [user.id])
   const hidden = user.role === 'visitor' && !Number(v?.email_verified) ? 1 : 0

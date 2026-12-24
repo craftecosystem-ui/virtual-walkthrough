@@ -16,6 +16,7 @@
  * and become staff). `users.role` is shared by every museum, so the check is made again whenever an
  * account is read (`roleOf`): a role stored under an older rule does not count either.
  */
+import { tell } from './tell'
 import 'server-only'
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto'
 import { config } from './config'
@@ -364,7 +365,7 @@ export async function purgeExpiredSessions(db: Db) {
 }
 
 export function requireUser(user: User | null): User {
-  if (!user) throw new HttpError(401, 'Please sign in first.')
+  if (!user) return tell(401, 'said.signIn')
   return user
 }
 

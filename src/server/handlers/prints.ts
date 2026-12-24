@@ -12,6 +12,7 @@
  * (the submitter only learns the id, never the file address; a rejected print's file is removed) (local disk or S3). Prints belong
  * to the site they were made in (visitor_prints.site): each museum's wall and queue show only its own.
  */
+import { tell } from '../tell'
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { Readable } from 'node:stream'
@@ -145,11 +146,11 @@ export const submitPrint = route(async (c) => {
     return fail(400, `Image must be 64–${PRINT_MAX_SIDE} px on each side`)
   }
 
-  if (!perIp(c.ip) || !perSession(sessionId)) return fail(429, 'You have sent several prints already — please wait a few minutes')
+  if (!perIp(c.ip) || !perSession(sessionId)) return tell(429, 'said.prints')
   const pending = await c.db.one<{ n: number }>("SELECT COUNT(*) AS n FROM visitor_prints WHERE site = $1 AND status = 'pending'", [siteId()])
-  if (Number(pending?.n ?? 0) >= MAX_PENDING) return fail(503, 'The wall’s review queue is full right now — please try again later')
+  if (Number(pending?.n ?? 0) >= MAX_PENDING) return tell(503, 'said.queue')
   const mine = await c.db.one<{ n: number }>("SELECT COUNT(*) AS n FROM visitor_prints WHERE site = $1 AND status = 'pending' AND session_id = $2", [siteId(), sessionId])
-  if (Number(mine?.n ?? 0) >= MAX_PENDING_PER_SESSION) return fail(429, 'Your earlier prints are still waiting for review')
+  if (Number(mine?.n ?? 0) >= MAX_PENDING_PER_SESSION) return tell(429, 'said.waiting')
 
   const user = await c.user()
   const displayName = cleanText(b.displayName, 40)

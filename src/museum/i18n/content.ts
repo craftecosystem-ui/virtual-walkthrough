@@ -5,12 +5,12 @@
 import { ARTWORKS } from '../config/artworks'
 import { EXHIBITS } from '../config/exhibits'
 import { EXHIBITION_TITLE, INFOGRAPHICS, RECEPTION_WELCOME } from '../config/infographics'
-import { ZONES, type ZoneId } from '../config/layout'
 import { SCENE_OBJECTS } from '../config/objects'
 import { VIDEOS } from '../config/videos'
 import type { SelectionKind } from '../state/store'
-import { loc, translate, type Lang } from './core'
-import type { DictKey } from './en'
+import { loc, type Lang } from './core'
+
+export { zoneName } from './zones'
 
 function find(kind: SelectionKind, id: string): { title: string; alt?: string; i18n?: unknown } | undefined {
   switch (kind) {
@@ -36,15 +36,6 @@ export function itemTitle(kind: SelectionKind, id: string, lang: Lang, fallback 
 export function itemAlt(kind: SelectionKind, id: string, lang: Lang): string | undefined {
   const it = find(kind, id)
   return it ? loc(it as { alt?: string }, 'alt', lang) : undefined
-}
-
-export function zoneName(id: ZoneId | string, lang: Lang, short = false): string {
-  const key = `zone.${id}${short ? '.short' : ''}`
-  const v = translate(lang, key as DictKey)
-  if (v !== key) return v
-  // Zone without a dictionary entry: use the layout's English name.
-  const z = ZONES.find((x) => x.id === id)
-  return (short ? z?.short : z?.name) ?? String(id)
 }
 
 export function exhibitionText(field: 'kicker' | 'title' | 'subtitle' | 'intro', lang: Lang): string {

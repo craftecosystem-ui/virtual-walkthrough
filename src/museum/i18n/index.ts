@@ -5,21 +5,24 @@
  *   t('map.goTo', { room })                      // interpolation
  *   tr('entry.enter')                            // non-React (current language)
  *   useLang() / setLang('hi')                    // persisted (localStorage) + `?lang=`
+ *   await ready                                  // the words of the visitor's language are here (MuseumClient)
  *
+ * The words of a language are fetched when it is chosen; until they are here the museum stays in the language it has.
  * `<html lang>` follows the language (fonts/screen readers/speech pick it up).
  */
-import { Fragment, createElement, useCallback, type ReactNode } from 'react'
+import { useCallback } from 'react'
 import { create } from 'zustand'
-import { bcp47, isLang, loc as locFor, translate, type Lang, type Vars } from './core'
+import { bcp47, isLang, languageOf, loadWords, loc as locFor, translate, type Lang, type Vars } from './core'
 import type { DictKey } from './en'
 
 import { stand } from '../sutradhar/settings'
 
 export * from './core'
+export { rich } from './rich'
 
 const KEY = 'museum.lang'
 
-function initialLang(): Lang {
+function wantedLang(): Lang {
   if (typeof window === 'undefined') return 'en'
   try {
     const q = new URLSearchParams(window.location.search).get('lang')
@@ -34,29 +37,51 @@ function initialLang(): Lang {
 
 interface LangState {
   lang: Lang
-  setLang: (l: Lang) => void
+  /** The language last asked for: the menu shows it at once, the words follow. */
+  asked: Lang
+  setLang: (l: Lang) => Promise<boolean>
 }
 
 function applyDocumentLang(l: Lang) {
   if (typeof document === 'undefined') return
   document.documentElement.lang = l === 'en' ? 'en' : bcp47(l)
+  document.documentElement.dir = languageOf(l).dir
 }
 
-export const useLangStore = create<LangState>((set) => ({
-  lang: initialLang(),
-  setLang: (lang) => {
-    try {
-      localStorage.setItem(KEY, lang)
-    } catch {
-      /* ignore */
-    }
-    applyDocumentLang(lang)
-    set({ lang })
+async function speak(lang: Lang): Promise<boolean> {
+  const { setState: set, getState: get } = useLangStore
+  set({ asked: lang })
+  try {
+    await loadWords(lang)
+  } catch {
+    if (get().asked === lang) set({ asked: get().lang })
+    return false
+  }
+  if (get().asked !== lang) return true // another one was chosen meanwhile
+  applyDocumentLang(lang)
+  set({ lang })
+  return true
+}
+
+export const useLangStore = create<LangState>(() => ({
+  lang: 'en',
+  asked: 'en',
+  setLang: async (lang) => {
+    const ok = await speak(lang)
+    if (ok)
+      try {
+        localStorage.setItem(KEY, lang)
+      } catch {
+        /* ignore */
+      }
+    return ok
   },
 }))
-applyDocumentLang(useLangStore.getState().lang)
 stand({ lang: useLangStore.getState().lang })
 useLangStore.subscribe((s) => stand({ lang: s.lang }))
+
+/** Resolves once the visitor's language is here (or could not be fetched: then the museum speaks English). */
+export const ready: Promise<boolean> = typeof window === 'undefined' ? Promise.resolve(true) : speak(wantedLang())
 
 export const getLang = () => useLangStore.getState().lang
 export const setLang = (l: Lang) => useLangStore.getState().setLang(l)
@@ -77,13 +102,4 @@ export function useT(): T {
 export function useLoc() {
   const lang = useLang()
   return useCallback(<O extends object, K extends keyof O & string>(item: O | null | undefined, field: K) => locFor(item, field, lang), [lang])
-}
-
-/**
- * Translate with React nodes as placeholders:
- *   rich(t('prompt.press'), { key: <kbd>E</kbd> })
- */
-export function rich(template: string, nodes: Record<string, ReactNode>): ReactNode {
-  const parts = template.split(/\{(\w+)\}/g)
-  return parts.map((p, i) => (i % 2 === 1 ? createElement(Fragment, { key: i }, p in nodes ? nodes[p] : `{${p}}`) : p))
 }

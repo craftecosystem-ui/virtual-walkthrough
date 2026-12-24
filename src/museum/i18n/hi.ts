@@ -1,9 +1,10 @@
 /** हिन्दी — Hindi UI strings (same keys as en.ts). */
 import type { Dict } from './en'
 
-export const hi: Dict = {
+export const hi: Partial<Dict> = {
   'lang.label': 'भाषा',
   'lang.choose': 'भाषा चुनें',
+  'sign.wayfinding': 'मार्ग',
 
   'entry.presentedBy': 'प्रस्तुतकर्ता',
   'entry.subtitle': 'नक्काशीदार लकड़ी, प्राकृतिक रंग और कपड़ा — हाथ से छपाई के शिल्प की एक सैर।',
@@ -171,14 +172,12 @@ export const hi: Dict = {
   'help.largeText': 'बड़ा पाठ',
   'help.largeTextNote': 'स्क्रीन का सारा पाठ बड़ा करता है',
   'help.guideLink': 'केवल-पाठ संग्रहालय गाइड खोलें',
-  'hint.drag': 'खींचें',
-  'hint.toLook': 'देखने के लिए',
-  'hint.joystick': 'जॉयस्टिक',
-  'hint.toWalk': 'चलने के लिए',
-  'hint.tap': 'टैप करें',
-  'hint.click': 'क्लिक करें',
-  'hint.anArtwork': 'कलाकृति पर',
-  'hint.forHelp': 'सहायता के लिए',
+  'hint.look': 'देखने के लिए खींचें',
+  'hint.walk': 'चलने के लिए {keys}',
+  'hint.walkTouch': 'चलने के लिए जॉयस्टिक',
+  'hint.click': 'कलाकृति पर क्लिक करें',
+  'hint.tap': 'कलाकृति पर टैप करें',
+  'hint.help': 'सहायता के लिए {key}',
   'hint.dismiss': 'संकेत हटाएँ',
 
   'prompt.tap': 'विवरण के लिए टैप करें',

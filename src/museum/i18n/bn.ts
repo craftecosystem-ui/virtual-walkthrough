@@ -1,9 +1,10 @@
 /** বাংলা — Bengali UI strings (same keys as en.ts). */
 import type { Dict } from './en'
 
-export const bn: Dict = {
+export const bn: Partial<Dict> = {
   'lang.label': 'ভাষা',
   'lang.choose': 'ভাষা বেছে নিন',
+  'sign.wayfinding': 'পথনির্দেশ',
 
   'entry.presentedBy': 'উপস্থাপনায়',
   'entry.subtitle': 'খোদাই করা কাঠ, প্রাকৃতিক রং আর কাপড় — হাতে ছাপার কারুশিল্পের মধ্য দিয়ে এক ভ্রমণ।',
@@ -171,14 +172,12 @@ export const bn: Dict = {
   'help.largeText': 'বড় লেখা',
   'help.largeTextNote': 'পর্দার সব লেখা বড় করে',
   'help.guideLink': 'শুধু-লেখা জাদুঘর নির্দেশিকা খুলুন',
-  'hint.drag': 'টেনে আনুন',
-  'hint.toLook': 'দেখার জন্য',
-  'hint.joystick': 'জয়স্টিক',
-  'hint.toWalk': 'হাঁটার জন্য',
-  'hint.tap': 'ট্যাপ করুন',
-  'hint.click': 'ক্লিক করুন',
-  'hint.anArtwork': 'শিল্পকর্মে',
-  'hint.forHelp': 'সাহায্যের জন্য',
+  'hint.look': 'দেখার জন্য টেনে আনুন',
+  'hint.walk': 'হাঁটার জন্য {keys}',
+  'hint.walkTouch': 'হাঁটার জন্য জয়স্টিক',
+  'hint.click': 'শিল্পকর্মে ক্লিক করুন',
+  'hint.tap': 'শিল্পকর্মে ট্যাপ করুন',
+  'hint.help': 'সাহায্যের জন্য {key}',
   'hint.dismiss': 'ইঙ্গিত সরান',
 
   'prompt.tap': 'বিস্তারিত জানতে ট্যাপ করুন',
