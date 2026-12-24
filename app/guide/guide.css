@@ -12,8 +12,8 @@
   --g-line: rgba(31, 27, 23, 0.14);
   --g-line-strong: rgba(31, 27, 23, 0.3);
   --g-focus: #1f4fa3;
-  --g-display: 'Cormorant Garamond', 'Cormorant', Garamond, 'Noto Serif Devanagari', 'Noto Serif Bengali', 'Nirmala UI', 'Times New Roman', serif;
-  --g-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Nirmala UI', 'Mangal', 'Vrinda', sans-serif;
+  --g-display: var(--font-display);
+  --g-ui: var(--font-ui);
 
   position: fixed;
   inset: 0;
@@ -28,22 +28,9 @@
   padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 
-/* Devanagari / Bengali: the Latin faces stay first (English fallback text keeps the site look);
- * Indic glyphs fall through per character to the script's fonts. */
-.guide-root:lang(hi) {
-  --g-display: 'Cormorant Garamond', 'Cormorant', Garamond, 'Noto Serif Devanagari', 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', serif;
-  --g-ui: 'Inter', 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', system-ui, sans-serif;
-  line-height: 1.8;
-}
-.guide-root:lang(bn) {
-  --g-display: 'Cormorant Garamond', 'Cormorant', Garamond, 'Noto Serif Bengali', 'Noto Sans Bengali', 'Vrinda', 'Nirmala UI', serif;
-  --g-ui: 'Inter', 'Noto Sans Bengali', 'Vrinda', 'Nirmala UI', system-ui, sans-serif;
-  line-height: 1.8;
-}
-/* Language names in the switcher always use their own script's fonts. */
-.guide-langs a:lang(hi) { font-family: 'Noto Sans Devanagari', 'Nirmala UI', 'Mangal', sans-serif; }
-.guide-langs a:lang(bn) { font-family: 'Noto Sans Bengali', 'Vrinda', 'Nirmala UI', sans-serif; }
-.guide-langs a:lang(en) { font-family: 'Inter', system-ui, sans-serif; }
+.guide-root:not(:lang(en)) { line-height: 1.8; }
+/* a name in its own letters, whatever language the page is in */
+.guide-langs a { font-family: 'Inter', 'Cloth Names', var(--font-indic-sans), system-ui, sans-serif; }
 
 @media (prefers-reduced-motion: reduce) {
   .guide-root { scroll-behavior: auto; }
@@ -71,7 +58,7 @@
 /* skip link */
 .guide-skip {
   position: absolute;
-  left: 16px;
+  inset-inline-start: 16px;
   top: -100px;
   z-index: 20;
   padding: 10px 16px;
@@ -90,8 +77,8 @@
 .guide-footer {
   max-width: 54rem;
   margin: 0 auto;
-  padding-left: clamp(16px, 4vw, 32px);
-  padding-right: clamp(16px, 4vw, 32px);
+  padding-inline-start: clamp(16px, 4vw, 32px);
+  padding-inline-end: clamp(16px, 4vw, 32px);
 }
 
 /* top bar */
@@ -104,7 +91,7 @@
   border-bottom: 1px solid var(--g-line);
   font-size: 0.9375rem;
 }
-.guide-back { font-weight: 500; margin-right: auto; }
+.guide-back { font-weight: 500; margin-inline-end: auto; }
 .guide-langs ul {
   display: flex;
   flex-wrap: wrap;
@@ -147,8 +134,7 @@
   text-transform: uppercase;
   color: var(--g-accent);
 }
-.guide-root:lang(hi) .guide-kicker,
-.guide-root:lang(bn) .guide-kicker { letter-spacing: 0.02em; text-transform: none; font-size: 0.9375rem; }
+.guide-root:not(:lang(en)) .guide-kicker { letter-spacing: 0.02em; text-transform: none; font-size: 0.9375rem; }
 .guide-root h1,
 .guide-root h2,
 .guide-root h3,
@@ -183,7 +169,8 @@
 }
 .guide-toc ol {
   margin: 0;
-  padding: 16px 20px 16px 2.4rem;
+  padding-block: 16px;
+  padding-inline: 2.4rem 20px;
   background: var(--g-card);
   border: 1px solid var(--g-line);
   border-radius: 8px;
@@ -203,8 +190,7 @@
 }
 .guide-welcome p { max-width: 42rem; }
 .guide-intro { font-family: var(--g-display); font-size: 1.3rem; line-height: 1.5; }
-.guide-root:lang(hi) .guide-intro,
-.guide-root:lang(bn) .guide-intro { font-size: 1.15rem; line-height: 1.8; }
+.guide-root:not(:lang(en)) .guide-intro { font-size: 1.15rem; line-height: 1.8; }
 .guide-empty { color: var(--g-muted); font-style: italic; }
 
 .guide-group { margin-top: 22px; }
@@ -217,8 +203,7 @@
   text-transform: uppercase;
   color: var(--g-accent);
 }
-.guide-root:lang(hi) .guide-group > h3,
-.guide-root:lang(bn) .guide-group > h3 { letter-spacing: 0.02em; text-transform: none; font-size: 1rem; }
+.guide-root:not(:lang(en)) .guide-group > h3 { letter-spacing: 0.02em; text-transform: none; font-size: 1rem; }
 
 /* item */
 .guide-item {
@@ -258,8 +243,8 @@ p.guide-label { margin: 12px 0 2px; font-size: 0.9375rem; }
 .guide-alt {
   font-size: 0.9375rem;
   color: var(--g-muted);
-  border-left: 3px solid var(--g-line-strong);
-  padding-left: 10px;
+  border-inline-start: 3px solid var(--g-line-strong);
+  padding-inline-start: 10px;
 }
 .guide-context p { margin-top: 4px; }
 .guide-placeholder {
@@ -270,7 +255,7 @@ p.guide-label { margin: 12px 0 2px; font-size: 0.9375rem; }
   border-radius: 4px;
   color: var(--g-muted);
 }
-.guide-steps { margin: 4px 0 8px; padding-left: 1.6rem; }
+.guide-steps { margin: 4px 0 8px; padding-inline-start: 1.6rem; }
 .guide-steps li { padding: 1px 0; }
 
 .guide-thumb {
@@ -335,7 +320,7 @@ p.guide-label { margin: 12px 0 2px; font-size: 0.9375rem; }
   .guide-btn { display: none !important; }
   .guide-header,
   .guide-main,
-  .guide-footer { max-width: none; padding-left: 0; padding-right: 0; }
+  .guide-footer { max-width: none; padding-inline-start: 0; padding-inline-end: 0; }
   .guide-hero { padding-top: 0; }
   .guide-root a { color: #000; text-decoration: none; }
   .guide-item {

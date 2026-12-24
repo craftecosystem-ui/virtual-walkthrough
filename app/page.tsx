@@ -1,23 +1,32 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { EXHIBITION_TITLE } from '../src/museum/config/infographics'
+import { en } from '../src/museum/i18n/en'
+import { figuresIn, LANGS, loc, numberIn } from '../src/museum/i18n/core'
+import { home } from '../src/museum/i18n/more/home'
+import { alternates, spoken, type Search } from '../src/museum/i18n/page'
 import captured from './landing/captured.json'
 import { ExhibitionList } from './landing/ExhibitionList'
 import { Shot } from './landing/Shot'
 import { HeroMedia } from './landing/HeroMedia'
-import { LandingNav, type NavLink } from './landing/LandingNav'
+import { LandingNav } from './landing/LandingNav'
+import { PageLang } from './PageLang'
 import './landing/landing.css'
 import { searchWords } from '../src/server/sutradhar'
-import { linkCard } from './linkCard'
+import { linkCard, wordsIn } from './linkCard'
 
-/** The curators' title and description are the front page's. */
-export async function generateMetadata(): Promise<Metadata> {
-  const w = await searchWords()
-  return { title: w.title || 'Hand Block Printing — A Virtual Exhibition', ...(w.description ? { description: w.description } : {}), ...linkCard(w) }
+type SpaceId = keyof typeof home extends infer K ? (K extends `home.space.${infer I}` ? (I extends `${string}.text` ? never : I) : never) : never
+
+/** The curators' title and description are the front page's in English (wordsIn). */
+export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
+  const s = await spoken(searchParams)
+  const p = s.part(home)
+  const w = wordsIn(s, await searchWords())
+  return { title: w.title || p('home.title'), description: w.description || p('home.about'), alternates: alternates('/'), ...linkCard(w, s) }
 }
 
 /** Query params that belong to the 3D gallery (legacy links used to point at `/`). */
-const GALLERY_PARAMS = ['autostart', 'quality', 'static', 'debug', 'tour', 'lang', 'renderer', 'exhibition', 'vr', 'noanalytics', 'decor', 'fx', 'shadows', 'area', 'ao', 'bloom', 'dpr']
+const GALLERY_PARAMS = ['autostart', 'quality', 'static', 'debug', 'tour', 'renderer', 'exhibition', 'vr', 'noanalytics', 'decor', 'fx', 'shadows', 'area', 'ao', 'bloom', 'dpr']
 
 /*
  * Every picture on this page is a real frame of the museum, captured by
@@ -29,104 +38,39 @@ const IMG = '/brand/landing'
 const CAPTURED = new Set<string>(captured.files)
 const img = (name: string) => (CAPTURED.has(name) ? `${IMG}/${name}` : null)
 
-const NAV: NavLink[] = [
-  { href: '#about', label: 'The exhibition' },
-  { href: '#spaces', label: 'Spaces' },
-  { href: '#experience', label: 'Experience' },
-  { href: '#visit', label: 'Visit' },
-  { href: '#access', label: 'Access' },
-]
+const NAV = ['about', 'spaces', 'experience', 'visit', 'access'] as const
 
-const SPACES: { id: string; name: string; line: string; image: string; wide?: boolean }[] = [
-  { id: 'atrium', name: 'Grand Atrium', line: 'A nine-metre arrival hall under six roof lights, hung with printed lengths.', image: 'atrium.jpg', wide: true },
-  { id: 'reveal', name: 'Craft Court', line: 'A rotating carved-block centrepiece, craft infographics and a printed runner.', image: 'court.jpg', wide: true },
-  { id: 'passage', name: 'The Passage', line: 'A daylit corridor that holds the view — until the reveal wall opens the galleries.', image: 'passage.jpg' },
-  { id: 'gallery-a', name: 'Galleries A · B · C', line: 'Hero textiles beside the carved blocks that printed them.', image: 'gallery.jpg' },
-  { id: 'gallery-d', name: 'Gallery D', line: 'The regional gallery — an eight-metre map of India and an avenue of drapes.', image: 'gallery-d.jpg' },
-  { id: 'theatre', name: 'Immersive Theatre', line: 'A curved screen and surround sound for films of the craft.', image: 'theatre.jpg' },
-  { id: 'workshop', name: 'Craft Workshop', line: 'Printing tables, dye vats and a studio where you print your own design.', image: 'workshop.jpg', wide: true },
-  { id: 'courtyard', name: 'Dye Garden Courtyard', line: 'Cloth drying in the sun, dye-plant beds and a rinsing channel — open to the sky.', image: 'courtyard.jpg', wide: true },
+/** Their names and lines are `home.space.<id>` in i18n/more/home.ts. */
+const SPACES: { id: SpaceId; image: string; wide?: boolean }[] = [
+  { id: 'atrium', image: 'atrium.jpg', wide: true },
+  { id: 'reveal', image: 'court.jpg', wide: true },
+  { id: 'passage', image: 'passage.jpg' },
+  { id: 'gallery-a', image: 'gallery.jpg' },
+  { id: 'gallery-d', image: 'gallery-d.jpg' },
+  { id: 'theatre', image: 'theatre.jpg' },
+  { id: 'workshop', image: 'workshop.jpg', wide: true },
+  { id: 'courtyard', image: 'courtyard.jpg', wide: true },
 ]
 
 interface Feature {
-  id: string
-  title: string
-  body: string
+  id: 'tour' | 'studio' | 'info' | 'examine' | 'inspect' | 'light' | 'theatre' | 'photo'
   image: string
   /** Second image, revealed diagonally (used for the time-of-day pair). */
-  pair?: { image: string; labels: [string, string] }
+  pair?: { image: string; labels: ['time.golden', 'time.night'] }
   large?: boolean
-  link?: { href: string; label: string }
+  link?: { href: string; label: 'home.exp.tour' | 'home.exp.studio' }
 }
 
+/** Their titles and texts are `home.feature.<id>` in i18n/more/home.ts. */
 const FEATURES: Feature[] = [
-  {
-    id: 'tour',
-    title: 'A guided tour, room by room',
-    body: 'A narrated walk through every space. The caption card tells you what you are looking at — pause, skip or step off the route whenever you like. Curators can also lead live tours for groups.',
-    image: 'f-tour.jpg',
-    large: true,
-    link: { href: '/gallery?autostart&tour', label: 'Start the guided tour' },
-  },
-  {
-    id: 'studio',
-    title: 'Print a cloth of your own',
-    body: 'At the studio table in the Craft Workshop, choose a carved block and a natural dye, press it onto cloth, and hang your print on the Visitors’ Wall.',
-    image: 'f-studio.jpg',
-    large: true,
-    link: { href: '/gallery#object=print-studio', label: 'Go to the studio' },
-  },
-  {
-    id: 'info',
-    title: 'Every object, explained',
-    body: 'Select a textile, a block or a film for its story, the technique behind it and the workshop that made it.',
-    image: 'f-info.jpg',
-  },
-  {
-    id: 'examine',
-    title: 'Examine closely',
-    body: 'Deep-zoom into the hero textiles to see the weave, the ink and the hand of the printer.',
-    image: 'f-examine.jpg',
-  },
-  {
-    id: 'inspect',
-    title: 'Blocks in three dimensions',
-    body: 'Lift a carved block from its plinth and turn it in your hands to read the carving.',
-    image: 'f-inspect.jpg',
-  },
-  {
-    id: 'light',
-    title: 'Light that changes',
-    body: 'Morning, midday, golden hour, dusk and night — the roof lights follow the sun across the galleries.',
-    image: 'f-golden.jpg',
-    pair: { image: 'f-night.jpg', labels: ['Golden hour', 'Night'] },
-  },
-  {
-    id: 'theatre',
-    title: 'An immersive theatre',
-    body: 'Films of the craft on a curved screen, with surround sound through your headphones.',
-    image: 'f-theatre.jpg',
-  },
-  {
-    id: 'photo',
-    title: 'Photo mode',
-    body: 'Hide the interface, frame a view and save a still to keep or share.',
-    image: 'f-photo.jpg',
-  },
-]
-
-const STEPS: { title: string; body: string }[] = [
-  { title: 'Open the gallery', body: 'It runs in any modern browser — Chrome, Edge, Safari or Firefox. Nothing to install.' },
-  { title: 'Walk at eye level', body: 'Drag to look and use W A S D or the arrow keys to walk — or click the floor to stroll there. On a phone, use the on-screen joystick.' },
-  { title: 'Find your way', body: 'The floor plan (M) takes you to any room in one step, and H shows every control.' },
-  { title: 'Bring a headset', body: 'On a VR headset the whole museum opens in immersive mode, at true scale.' },
-]
-
-const ACCESS: string[] = [
-  'An accessible text-only guide to every room and work',
-  'Reduced motion, high contrast and large text settings',
-  'Full keyboard control and screen-reader labels',
-  'Narrated tour captions, read aloud in your language',
+  { id: 'tour', image: 'f-tour.jpg', large: true, link: { href: '/gallery?autostart&tour', label: 'home.exp.tour' } },
+  { id: 'studio', image: 'f-studio.jpg', large: true, link: { href: '/gallery#object=print-studio', label: 'home.exp.studio' } },
+  { id: 'info', image: 'f-info.jpg' },
+  { id: 'examine', image: 'f-examine.jpg' },
+  { id: 'inspect', image: 'f-inspect.jpg' },
+  { id: 'light', image: 'f-golden.jpg', pair: { image: 'f-night.jpg', labels: ['time.golden', 'time.night'] } },
+  { id: 'theatre', image: 'f-theatre.jpg' },
+  { id: 'photo', image: 'f-photo.jpg' },
 ]
 
 function SectionHead({ num, eyebrow, title, lede, id }: { num: string; eyebrow: string; title: string; lede?: string; id: string }) {
@@ -146,9 +90,7 @@ function SectionHead({ num, eyebrow, title, lede, id }: { num: string; eyebrow: 
   )
 }
 
-type SearchParams = Promise<Record<string, string | string[] | undefined>>
-
-export default async function LandingPage({ searchParams }: { searchParams: SearchParams }) {
+export default async function LandingPage({ searchParams }: { searchParams: Search }) {
   // Legacy deep links (`/?autostart…`) and museum-only params go straight to the gallery.
   const sp = await searchParams
   if (Object.keys(sp).some((k) => GALLERY_PARAMS.includes(k))) {
@@ -161,68 +103,86 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
     redirect(`/gallery${q ? `?${q}` : ''}`)
   }
 
-  const t = EXHIBITION_TITLE
+  const speech = await spoken(searchParams)
+  const { lang, to } = speech
+  const p = speech.part(home)
+  const n = (v: number) => numberIn(lang, v)
+  const two = (v: number) => numberIn(lang, v, { minimumIntegerDigits: 2 })
+  const title = loc(EXHIBITION_TITLE, 'title', lang)
   const heroVideo = img('hero.webm')
   // Poster: the film's first frame, else the hero still, else any captured room (never the
   // share card — it has the title baked in). Nothing captured → a quiet dark gradient.
   const heroPoster = (heroVideo && img('hero-film.jpg')) || img('hero.jpg') || img('court.jpg') || img('atrium.jpg')
   const closing = img('courtyard.jpg') ?? img('hero.jpg') ?? img('court.jpg')
-  const year = new Date().getFullYear()
+  const year = figuresIn(lang, String(new Date().getFullYear()))
 
   return (
-    <div className="lp" id="top">
+    <div className="lp" id="top" lang={speech.tag} dir={speech.dir}>
+      <PageLang tag={speech.tag} dir={speech.dir} />
       <a className="lp-skip" href="#main">
-        Skip to content
+        {p('home.skip')}
       </a>
-      <LandingNav links={NAV} />
+      <LandingNav
+        lang={lang}
+        links={NAV.map((id) => ({ href: `#${id}`, label: p(`home.nav.${id}`), num: two(NAV.indexOf(id) + 1) }))}
+        to={{ gallery: to('/gallery'), tour: to('/gallery?autostart&tour'), guide: to('/guide') }}
+        words={{ brand: p('home.brand'), sections: p('home.sections'), open: p('home.menu.open'), close: p('home.menu.close'), enter: p('home.enter.short'), enterMenu: p('home.enter.menu'), tour: speech.t('entry.tour'), guide: p('home.guide'), logoDc: speech.t('entry.logoDc'), logoIit: p('home.iit'), language: speech.t('lang.label') }}
+      />
 
       <main id="main">
         {/* ─────────────────────────────── Hero */}
         <section className="lp-hero" aria-labelledby="lp-title">
-          <HeroMedia poster={heroPoster} video={heroVideo} alt="Inside the virtual museum: the Craft Court, with carved blocks in a vitrine before a madder-red wall" />
+          <HeroMedia poster={heroPoster} video={heroVideo} alt={p('home.hero.alt')} />
           <div className="lp-hero__scrim" aria-hidden="true" />
           <div className="lp-hero__inner lp-wrap">
             <div className="lp-hero__text">
-              <p className="lp-hero__kicker">{t.kicker}</p>
+              <p className="lp-hero__kicker">{loc(EXHIBITION_TITLE, 'kicker', lang)}</p>
               <h1 id="lp-title" className="lp-hero__title">
-                {t.title}
+                {title}
               </h1>
-              <p className="lp-hero__sub">Carved wood, natural dye and cloth — walk through the craft of printing by hand, in your browser.</p>
+              <p className="lp-hero__sub">{p('home.hero')}</p>
               <div className="lp-cta">
-                <a className="lp-btn lp-btn--primary lp-btn--lg" href="/gallery">
-                  Enter the virtual gallery
+                <a className="lp-btn lp-btn--primary lp-btn--lg" href={to('/gallery')}>
+                  {p('home.enter')}
                   <svg className="lp-btn__arrow" viewBox="0 0 20 20" aria-hidden="true">
                     <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
                   </svg>
                 </a>
-                <a className="lp-btn lp-btn--glass lp-btn--lg" href="/gallery?autostart&tour">
+                <a className="lp-btn lp-btn--glass lp-btn--lg" href={to('/gallery?autostart&tour')}>
                   <svg className="lp-btn__play" viewBox="0 0 20 20" aria-hidden="true">
                     <circle cx="10" cy="10" r="8.25" />
                     <path d="M8.3 6.9v6.2l5-3.1z" />
                   </svg>
-                  Take the guided tour
+                  {speech.t('entry.tour')}
                 </a>
               </div>
             </div>
             <dl className="lp-hero__facts">
               <div>
-                <dt>Spaces</dt>
-                <dd>Eight to explore</dd>
+                <dt>{p('home.nav.spaces')}</dt>
+                <dd>{p('home.facts.spaces')}</dd>
               </div>
               <div>
-                <dt>Languages</dt>
+                <dt>{p('home.facts.languages')}</dt>
                 <dd>
-                  English · <span lang="hi">हिन्दी</span> · <span lang="bn">বাংলা</span>
+                  {LANGS.length > 4
+                    ? p('home.facts.count', { n: LANGS.length - 1 })
+                    : LANGS.map((l, i) => (
+                        <span key={l.id}>
+                          {i > 0 && ' · '}
+                          <span lang={l.tag}>{l.native}</span>
+                        </span>
+                      ))}
                 </dd>
               </div>
               <div>
-                <dt>Admission</dt>
-                <dd>Free, in the browser</dd>
+                <dt>{p('home.facts.admission')}</dt>
+                <dd>{p('home.facts.free')}</dd>
               </div>
             </dl>
           </div>
           <a className="lp-scroll" href="#about">
-            <span>Scroll</span>
+            <span>{p('home.scroll')}</span>
             <span className="lp-scroll__line" aria-hidden="true" />
           </a>
         </section>
@@ -232,52 +192,52 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
           <div className="lp-wrap lp-intro__grid">
             <div data-reveal>
               <p className="lp-eyebrow">
-                <span>01</span>The exhibition
+                <span>{two(1)}</span>
+                {p('home.nav.about')}
               </p>
               <h2 id="about" className="lp-h2 lp-intro__title">
-                Every pattern begins as a block of carved wood.
+                {p('home.intro.title')}
               </h2>
             </div>
             <div className="lp-intro__body" data-reveal>
-              <p className="lp-intro__lead">{t.intro}</p>
+              <p className="lp-intro__lead">{loc(EXHIBITION_TITLE, 'intro', lang)}</p>
               <p>
-                In hand block printing a design is cut in relief into seasoned wood, inked with natural dye and pressed onto cloth, one impression at a time, until the repeat covers the length. This virtual exhibition gathers the textiles, the blocks and
-                the workshop together in one walkable museum.
+                {p('home.intro.text')}
               </p>
               <ul className="lp-intro__facts">
                 <li>
-                  <strong>8</strong>
-                  <span>spaces to walk through</span>
+                  <strong>{n(SPACES.length)}</strong>
+                  <span>{p('home.intro.spaces')}</span>
                 </li>
                 <li>
-                  <strong>3</strong>
-                  <span>interface languages</span>
+                  <strong>{n(LANGS.length)}</strong>
+                  <span>{p('home.intro.languages')}</span>
                 </li>
                 <li>
-                  <strong>0</strong>
-                  <span>downloads or sign-up needed</span>
+                  <strong>{n(0)}</strong>
+                  <span>{p('home.intro.none')}</span>
                 </li>
               </ul>
             </div>
           </div>
         </section>
 
-        <ExhibitionList />
+        <ExhibitionList also={p('home.expo.also')} main={p('home.expo.main')} lang={lang} />
 
         {/* ─────────────────────────────── 02 Spaces */}
         <section className="lp-section lp-spaces" aria-labelledby="spaces">
           <div className="lp-wrap">
-            <SectionHead id="spaces" num="02" eyebrow="Explore the spaces" title="A museum you can walk through" lede="From the daylit atrium to the dye-garden courtyard, each room holds a part of the story. Choose one to begin there." />
+            <SectionHead id="spaces" num={two(2)} eyebrow={p('home.spaces.eyebrow')} title={p('home.spaces.title')} lede={p('home.spaces.text')} />
             <ul className="lp-spaces__grid">
               {SPACES.map((s, i) => (
                 <li key={s.id} className={s.wide ? 'is-wide' : undefined} data-reveal>
-                  <a className="lp-space" href={`/gallery#zone=${s.id}`}>
-                    <Shot src={img(s.image)} alt="" label={s.name} className="lp-space__img" />
+                  <a className="lp-space" href={to(`/gallery#zone=${s.id}`)}>
+                    <Shot src={img(s.image)} alt="" label={p(`home.space.${s.id}`)} className="lp-space__img" />
                     <span className="lp-space__meta">
-                      <span className="lp-space__num">{String(i + 1).padStart(2, '0')}</span>
-                      <span className="lp-space__name">{s.name}</span>
+                      <span className="lp-space__num">{two(i + 1)}</span>
+                      <span className="lp-space__name">{p(`home.space.${s.id}`)}</span>
                     </span>
-                    <span className="lp-space__line">{s.line}</span>
+                    <span className="lp-space__line">{p(`home.space.${s.id}.text`)}</span>
                   </a>
                 </li>
               ))}
@@ -288,29 +248,30 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
         {/* ─────────────────────────────── 03 Experience */}
         <section className="lp-section lp-exp" aria-labelledby="experience">
           <div className="lp-wrap">
-            <SectionHead id="experience" num="03" eyebrow="The experience" title="More than looking" lede="Every screenshot below is the museum itself — the tours, tools and rooms you will find inside." />
+            <SectionHead id="experience" num={two(3)} eyebrow={p('home.exp.eyebrow')} title={p('home.exp.title')} lede={p('home.exp.text')} />
             <ul className="lp-exp__grid">
               {FEATURES.map((f) => {
                 const a = img(f.image)
                 const b = f.pair ? img(f.pair.image) : null
+                const name = p(`home.feature.${f.id}`)
                 return (
                   <li key={f.id} className={`lp-feature${f.large ? ' is-large' : ''}`} data-reveal>
                     {f.pair && a && b ? (
                       <span className="lp-shot lp-feature__img lp-pair">
-                        <img src={a} alt={`${f.title}: ${f.pair.labels[0]}`} loading="lazy" decoding="async" />
-                        <img className="lp-pair__b" src={b} alt={`${f.title}: ${f.pair.labels[1]}`} loading="lazy" decoding="async" />
-                        <span className="lp-pair__label lp-pair__label--a">{f.pair.labels[0]}</span>
-                        <span className="lp-pair__label lp-pair__label--b">{f.pair.labels[1]}</span>
+                        <img src={a} alt={`${name}: ${speech.t(f.pair.labels[0])}`} loading="lazy" decoding="async" />
+                        <img className="lp-pair__b" src={b} alt={`${name}: ${speech.t(f.pair.labels[1])}`} loading="lazy" decoding="async" />
+                        <span className="lp-pair__label lp-pair__label--a">{speech.t(f.pair.labels[0])}</span>
+                        <span className="lp-pair__label lp-pair__label--b">{speech.t(f.pair.labels[1])}</span>
                       </span>
                     ) : (
-                      <Shot src={a} alt={`${f.title} — in the virtual museum`} label={f.title} className="lp-feature__img" />
+                      <Shot src={a} alt={p('home.exp.alt', { title: name })} label={name} className="lp-feature__img" />
                     )}
                     <div className="lp-feature__text">
-                      <h3>{f.title}</h3>
-                      <p>{f.body}</p>
+                      <h3>{name}</h3>
+                      <p>{p(`home.feature.${f.id}.text`)}</p>
                       {f.link && (
-                        <a className="lp-link" href={f.link.href}>
-                          {f.link.label}
+                        <a className="lp-link" href={to(f.link.href)}>
+                          {p(f.link.label)}
                           <svg viewBox="0 0 20 20" aria-hidden="true">
                             <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
                           </svg>
@@ -328,24 +289,25 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
         <section className="lp-section lp-visit" aria-labelledby="visit">
           <div className="lp-wrap lp-split">
             <div className="lp-split__media" data-reveal>
-              <Shot src={img('f-walk.jpg')} alt="Walking through Gallery A, with the floor plan open in the corner" label="Walking the galleries" className="lp-split__img" />
+              <Shot src={img('f-walk.jpg')} alt={p('home.visit.alt')} label={p('home.visit.label')} className="lp-split__img" />
             </div>
             <div className="lp-split__text" data-reveal>
               <p className="lp-eyebrow">
-                <span>04</span>Plan your visit
+                <span>{two(4)}</span>
+                {p('home.visit.eyebrow')}
               </p>
               <h2 id="visit" className="lp-h2">
-                Walk it like a museum
+                {p('home.visit.title')}
               </h2>
               <ol className="lp-steps">
-                {STEPS.map((s) => (
-                  <li key={s.title}>
-                    <h3>{s.title}</h3>
-                    <p>{s.body}</p>
+                {([1, 2, 3, 4] as const).map((i) => (
+                  <li key={i} data-n={two(i)}>
+                    <h3>{p(`home.step.${i}`)}</h3>
+                    <p>{p(`home.step.${i}.text`)}</p>
                   </li>
                 ))}
               </ol>
-              <p className="lp-small">Best on a desktop or laptop, with headphones. Tablets and phones work too — turn them sideways for the widest view.</p>
+              <p className="lp-small">{p('home.visit.best')}</p>
             </div>
           </div>
         </section>
@@ -354,28 +316,31 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
         <section className="lp-section lp-access" aria-labelledby="access">
           <div className="lp-wrap lp-split lp-split--flip">
             <div className="lp-split__media" data-reveal>
-              <Shot src={img('f-hindi.jpg')} alt="The museum interface in Hindi, with a textile’s information panel open" label="The museum in Hindi" className="lp-split__img" />
+              <Shot src={img('f-hindi.jpg')} alt={p('home.access.alt')} label={p('home.access.label')} className="lp-split__img" />
             </div>
             <div className="lp-split__text" data-reveal>
               <p className="lp-eyebrow">
-                <span>05</span>Accessibility &amp; languages
+                <span>{two(5)}</span>
+                {p('home.access.eyebrow')}
               </p>
               <h2 id="access" className="lp-h2">
-                Open to everyone
+                {p('home.access.title')}
               </h2>
-              <p className="lp-langs" aria-label="Available languages">
-                <span lang="en">English</span>
-                <span lang="hi">हिन्दी</span>
-                <span lang="bn">বাংলা</span>
+              <p className="lp-langs" aria-label={p('home.access.languages')}>
+                {LANGS.map((l) => (
+                  <span key={l.id} className="ui-native" lang={l.tag} dir={l.dir}>
+                    {l.native}
+                  </span>
+                ))}
               </p>
-              <p className="lp-body">The whole museum — labels, captions, tour narration and controls — switches language at any time, from the entry screen or the toolbar.</p>
+              <p className="lp-body">{p('home.access.text')}</p>
               <ul className="lp-checks">
-                {ACCESS.map((a) => (
-                  <li key={a}>{a}</li>
+                {([1, 2, 3, 4] as const).map((i) => (
+                  <li key={i}>{p(`home.access.${i}`)}</li>
                 ))}
               </ul>
-              <a className="lp-link" href="/guide">
-                Open the accessible text guide
+              <a className="lp-link" href={to('/guide')}>
+                {p('home.access.guide')}
                 <svg viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
                 </svg>
@@ -388,17 +353,17 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
         <section className="lp-partners" aria-labelledby="lp-partners">
           <div className="lp-wrap" data-reveal>
             <h2 id="lp-partners" className="lp-eyebrow lp-eyebrow--center">
-              Presented by
+              {speech.t('partners.presented')}
             </h2>
             <ul className="lp-partners__logos">
               <li>
-                <img src="/brand/dc-handicrafts.png" width={642} height={240} alt="DC Handicrafts — Indian Handicrafts, continuing tradition" loading="lazy" />
-                <span>DC Handicrafts</span>
+                <img src="/brand/dc-handicrafts.png" width={642} height={240} alt={speech.t('entry.logoDc')} loading="lazy" />
+                <span lang="en">DC Handicrafts</span>
               </li>
               <li aria-hidden="true" className="lp-partners__rule" />
               <li>
-                <img src="/brand/iit-kharagpur.svg" width={268} height={300} alt="Indian Institute of Technology Kharagpur" loading="lazy" />
-                <span>IIT Kharagpur</span>
+                <img src="/brand/iit-kharagpur.svg" width={268} height={300} alt={speech.t('entry.logoIit')} loading="lazy" />
+                <span>{p('home.iit')}</span>
               </li>
             </ul>
           </div>
@@ -409,19 +374,19 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
           {closing && <img className="lp-closing__img" src={closing} alt="" loading="lazy" decoding="async" />}
           <div className="lp-closing__scrim" aria-hidden="true" />
           <div className="lp-wrap lp-closing__inner" data-reveal>
-            <p className="lp-hero__kicker">The galleries are open</p>
+            <p className="lp-hero__kicker">{p('home.open')}</p>
             <h2 id="lp-closing" className="lp-closing__title">
-              Step inside
+              {p('home.step.inside')}
             </h2>
             <div className="lp-cta lp-cta--center">
-              <a className="lp-btn lp-btn--primary lp-btn--lg" href="/gallery">
-                Enter the virtual gallery
+              <a className="lp-btn lp-btn--primary lp-btn--lg" href={to('/gallery')}>
+                {p('home.enter')}
                 <svg className="lp-btn__arrow" viewBox="0 0 20 20" aria-hidden="true">
                   <path d="M4 10h11M11 5.5 15.5 10 11 14.5" />
                 </svg>
               </a>
-              <a className="lp-btn lp-btn--glass lp-btn--lg" href="/gallery?autostart&tour">
-                Take the guided tour
+              <a className="lp-btn lp-btn--glass lp-btn--lg" href={to('/gallery?autostart&tour')}>
+                {speech.t('entry.tour')}
               </a>
             </div>
           </div>
@@ -431,25 +396,25 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot__grid">
           <div className="lp-foot__brand">
-            <p className="lp-foot__title">Hand Block Printing</p>
-            <p>A virtual exhibition, presented by DC Handicrafts and IIT Kharagpur.</p>
+            <p className="lp-foot__title">{speech.t('site.name')}</p>
+            <p>{p('home.foot.line')}</p>
           </div>
-          <nav className="lp-foot__col" aria-label="Visit">
-            <p className="lp-foot__label">Visit</p>
-            <a href="/gallery">Virtual gallery</a>
-            <a href="/gallery?autostart&tour">Guided tour</a>
-            <a href="/guide">Accessible text guide</a>
+          <nav className="lp-foot__col" aria-label={p('home.nav.visit')}>
+            <p className="lp-foot__label">{p('home.nav.visit')}</p>
+            <a href={to('/gallery')}>{p('home.foot.gallery')}</a>
+            <a href={to('/gallery?autostart&tour')}>{speech.t('tour.label')}</a>
+            <a href={to('/guide')}>{p('home.guide')}</a>
           </nav>
-          <nav className="lp-foot__col" aria-label="About">
-            <p className="lp-foot__label">Exhibition</p>
-            <a href="#about">About</a>
-            <a href="#spaces">Spaces</a>
-            <a href="/admin">Curators</a>
+          <nav className="lp-foot__col" aria-label={p('home.foot.about')}>
+            <p className="lp-foot__label">{p('home.foot.exhibition')}</p>
+            <a href="#about">{p('home.foot.about')}</a>
+            <a href="#spaces">{p('home.nav.spaces')}</a>
+            <a href="/admin">{p('home.foot.curators')}</a>
           </nav>
         </div>
         <div className="lp-wrap lp-foot__base">
-          <span>© {year} Hand Block Printing — A Virtual Exhibition</span>
-          <a href="#top">Back to top ↑</a>
+          <span>{p('home.copyright', { year })}</span>
+          <a href="#top">{p('home.top')} ↑</a>
         </div>
       </footer>
     </div>

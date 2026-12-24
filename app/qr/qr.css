@@ -5,7 +5,7 @@
   padding: 32px 20px 48px;
   background: #efe9df;
   color: #2b2621;
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--font-ui);
 }
 .qr-tools {
   display: flex;
@@ -24,7 +24,7 @@
   border-radius: 6px;
   background: #fbf8f2;
   color: #2b2621;
-  font: 500 14px/1 Inter, system-ui, sans-serif;
+  font: 500 14px/1 var(--font-ui);
   text-decoration: none;
   cursor: pointer;
 }
@@ -64,7 +64,7 @@
 }
 .qr-label__title {
   margin: 1.5mm 0 2mm;
-  font: 500 15pt/1.1 'Cormorant Garamond', Georgia, serif;
+  font: 500 15pt/1.1 var(--font-display);
 }
 .qr-page--large .qr-label__title {
   font-size: 26pt;

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type ComponentType } from 'react'
+import { en, type DictKey } from '../src/museum/i18n/en'
 
 const RELOAD_FLAG = 'museum.bootReload'
 
@@ -15,15 +16,16 @@ const isChunkError = (e: unknown) => /ChunkLoadError|Loading chunk|Failed to fet
  */
 export function MuseumClient({ exhibition }: { exhibition?: string } = {}) {
   const [App, setApp] = useState<ComponentType | null>(null)
-  const [failed, setFailed] = useState(false)
+  const [failed, setFailed] = useState<((key: DictKey) => string) | null>(null)
 
   useEffect(() => {
     let alive = true
     void import('../src/museum/utils/errorReporter').then((m) => m.installErrorReporting()).catch(() => {})
     ;(async () => {
       try {
+        const { ready } = await import('../src/museum/i18n')
         const { loadContent } = await import('../src/museum/content/content')
-        await loadContent(exhibition)
+        await Promise.all([ready, loadContent(exhibition)])
         const mod = await import('../src/App')
         try {
           sessionStorage.removeItem(RELOAD_FLAG)
@@ -43,7 +45,9 @@ export function MuseumClient({ exhibition }: { exhibition?: string } = {}) {
         } catch {
           /* storage blocked */
         }
-        if (alive) setFailed(true)
+        // in the visitor's language if that much of the museum arrived, else in English
+        const say = await import('../src/museum/i18n').then((m) => (key: DictKey) => m.tr(key)).catch(() => (key: DictKey) => en[key])
+        if (alive) setFailed(() => say)
       }
     })()
     return () => {
@@ -57,12 +61,12 @@ export function MuseumClient({ exhibition }: { exhibition?: string } = {}) {
       <div id="root">
         <div className="ui-nogl" role="alert">
           <div className="ui-nogl__inner">
-            <div className="ui-kicker">A Virtual Exhibition</div>
-            <h1 className="ui-nogl__title">The museum could not load</h1>
-            <p>Something went wrong while loading the gallery. Check your connection and try again.</p>
+            <div className="ui-kicker">{failed('site.kicker')}</div>
+            <h1 className="ui-nogl__title">{failed('stopped.boot')}</h1>
+            <p>{failed('stopped.bootText')}</p>
             <p>
               <button type="button" className="ui-btn ui-btn--ghost" onClick={() => window.location.reload()}>
-                Reload
+                {failed('update.now')}
               </button>
             </p>
           </div>

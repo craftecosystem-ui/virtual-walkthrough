@@ -6,9 +6,10 @@ import type { ExhibitConfig } from '../../src/museum/config/exhibits'
 import type { InfographicConfig } from '../../src/museum/config/infographics'
 import type { SceneObjectConfig } from '../../src/museum/config/objects'
 import type { VideoConfig } from '../../src/museum/config/videos'
-import { bcp47, isLang, LANGS, loc, translate, type DictKey, type Lang } from '../../src/museum/i18n/core'
+import { bcp47, isLang, languageOf, LANGS, loadWords, loc, translate, type DictKey, type Lang } from '../../src/museum/i18n/core'
 import { groupByRoom, loadGuideContent, roomCount, type GuideContent, type RoomItems } from './guideData'
 import { PrintButton } from './PrintButton'
+import { PageLang } from '../PageLang'
 import './guide.css'
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>
@@ -22,8 +23,9 @@ const langOf = (v: string | string[] | undefined): Lang => {
 
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
   const lang = langOf((await searchParams).lang)
+  await loadWords(lang)
   return {
-    title: `${translate(lang, 'guide.title')} — Hand Block Printing`,
+    title: `${translate(lang, 'guide.title')} — ${translate(lang, 'site.name')}`,
     description: translate(lang, 'guide.lede'),
     alternates: { languages: Object.fromEntries(LANGS.map((l) => [l.bcp47, `/guide?lang=${l.value}`])) },
   }
@@ -148,8 +150,7 @@ function InfographicItem({ g, ctx }: { g: InfographicConfig; ctx: Ctx }) {
   const { lang, t } = ctx
   const title = str(loc(g, 'title', lang)) ?? g.id
   const kicker = str(loc(g, 'kicker', lang))
-  const localSteps = lang !== 'en' ? g.i18n?.[lang]?.steps : undefined
-  const steps = (Array.isArray(localSteps) && localSteps.length ? localSteps : Array.isArray(g.steps) ? g.steps : []).filter((s) => typeof s === 'string' && s.trim())
+  const steps = (loc(g, 'steps', lang) ?? []).filter((s) => typeof s === 'string' && s.trim())
   const alt = str((g as { alt?: unknown }).alt)
   const hid = `${itemId('panel', g.id)}-h`
   return (
@@ -272,30 +273,31 @@ function makeCtx(lang: Lang, content: GuideContent): Ctx {
 
 export default async function GuidePage({ searchParams }: { searchParams: SearchParams }) {
   const lang = langOf((await searchParams).lang)
+  await loadWords(lang)
   await connection() // content can change at any time: always render at request time
   const content = await loadGuideContent()
   const ctx = makeCtx(lang, content)
   const { t } = ctx
   const rooms = groupByRoom(content)
   const ex = content.exhibition
-  const title = str(loc(ex, 'title', lang)) ?? 'Hand Block Printing'
+  const title = str(loc(ex, 'title', lang)) ?? t('site.name')
   const kicker = str(loc(ex, 'kicker', lang))
   const subtitle = str(loc(ex, 'subtitle', lang))
   const intro = str(loc(ex, 'intro', lang))
-  // the welcome heading falls back to the dictionary word (not the English title) in hi / bn
-  const welcomeTitle = (lang === 'en' ? str(content.welcome?.title) : str(content.welcome?.i18n?.[lang]?.title)) ?? t('guide.welcome')
+  const welcomeTitle = str(loc(content.welcome, 'title', lang)) ?? t('guide.welcome')
   const welcomeBody = str(loc(content.welcome, 'body', lang))
-  const museumHref = lang === 'en' ? '/' : `/?lang=${lang}`
+  const museumHref = lang === 'en' ? '/' : `/gallery?lang=${lang}`
 
   return (
-    <div className="guide-root" lang={bcp47(lang)}>
+    <div className="guide-root" lang={bcp47(lang)} dir={languageOf(lang).dir}>
+      <PageLang tag={bcp47(lang)} dir={languageOf(lang).dir} />
       <a className="guide-skip" href="#main">
         {translate(lang, 'guide.skip')}
       </a>
       <header className="guide-header">
         <div className="guide-bar">
           <a className="guide-back" href={museumHref}>
-            <span aria-hidden="true">← </span>
+            <span className="ui-onward" aria-hidden="true">←</span>{' '}
             {t('guide.back')}
           </a>
           <nav className="guide-langs" aria-label={t('lang.choose')}>

@@ -2,6 +2,11 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { hasRole } from '@/server/auth'
 import { makerForPage, pageUser } from '@/server/pages'
+import { inWords } from '../../../src/museum/i18n/core'
+import { rich } from '../../../src/museum/i18n/rich'
+import { pages } from '../../../src/museum/i18n/more/pages'
+import { spoken, type Search } from '../../../src/museum/i18n/page'
+import { PageLang } from '../../PageLang'
 import '../../../src/museum/ui/standalone.css'
 
 /**
@@ -11,7 +16,7 @@ import '../../../src/museum/ui/standalone.css'
  */
 export const dynamic = 'force-dynamic'
 
-type Props = { params: Promise<{ id: string }> }
+type Props = { params: Promise<{ id: string }>; searchParams: Search }
 
 const safeUrl = (u: string) => (/^https?:\/\//i.test(u.trim()) ? u.trim() : '')
 const safeImg = (u: string) => (/^(https?:\/\/|\/)[^\s]*$/i.test(u.trim()) ? u.trim() : '')
@@ -29,54 +34,58 @@ async function load(id: string) {
   }
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
+  const s = await spoken(searchParams)
   const data = await load((await params).id)
-  if (!data) return { title: 'Maker not found — Virtual Museum' }
+  if (!data) return { title: `${s.part(pages)('maker.missing')} — ${s.t('site.short')}` }
   const m = data.maker
   return {
-    title: `${m.name} — Meet the maker`,
+    title: `${m.name} — ${s.t('maker.meet')}`,
     description: m.bio.slice(0, 160) || undefined,
     ...(m.placeholder ? { robots: { index: false, follow: false } } : {}),
   }
 }
 
-export default async function MakerPage({ params }: Props) {
+export default async function MakerPage({ params, searchParams }: Props) {
+  const s = await spoken(searchParams)
+  const p = s.part(pages)
   const data = await load((await params).id)
   if (!data) notFound()
   const { maker: m, works } = data
   const portrait = safeImg(m.portrait)
   const links = [
-    { label: 'Visit the maker', href: safeUrl(m.website), primary: true },
-    { label: 'Commission a piece', href: safeUrl(m.commissionUrl), primary: false },
-    { label: 'Buy (fair trade)', href: safeUrl(m.shopUrl), primary: false },
+    { label: s.t('maker.visit'), href: safeUrl(m.website), primary: true },
+    { label: p('maker.commission.piece'), href: safeUrl(m.commissionUrl), primary: false },
+    { label: s.t('maker.buy'), href: safeUrl(m.shopUrl), primary: false },
   ].filter((l) => l.href)
   const facts: [string, string][] = [
-    ['Craft', m.craft],
-    ['Cluster / region', m.cluster],
-    ['Contact', m.contact],
+    [p('maker.craft'), m.craft],
+    [p('maker.place'), m.cluster],
+    [p('maker.contact'), m.contact],
   ].filter((f): f is [string, string] => !!f[1])
 
   return (
-    <main className="sp-root">
+    <main className="sp-root" lang={s.tag} dir={s.dir}>
+      <PageLang tag={s.tag} dir={s.dir} />
       <article className="sp-wrap" aria-labelledby="maker-name">
-        <nav className="sp-nav" aria-label="Museum">
-          <a href="/gallery">← Back to the museum</a>
+        <nav className="sp-nav" aria-label={p('page.museum')}>
+          <a href={s.to('/gallery')}><span className="ui-onward" aria-hidden="true">←</span> {p('page.back')}</a>
         </nav>
 
         <div className="sp-head">
           {portrait ? (
             // Plain <img>: portraits come from the media library / S3 (any origin).
-            <img className="sp-portrait" src={portrait} alt={`Portrait of ${m.name}`} width={144} height={144} />
+            <img className="sp-portrait" src={portrait} alt={s.t('maker.portrait', { name: m.name })} width={144} height={144} />
           ) : (
             <div className="sp-portrait sp-portrait--empty" aria-hidden="true">?</div>
           )}
           <div>
-            <div className="sp-kicker">Meet the maker</div>
+            <div className="sp-kicker">{s.t('maker.meet')}</div>
             <h1 className="sp-title" id="maker-name">{m.name}</h1>
             {m.placeholder ? (
-              <span className="sp-badge">Hidden from visitors</span>
+              <span className="sp-badge" lang="en">Hidden from visitors</span>
             ) : m.verified ? (
-              <span className="sp-badge sp-badge--ok">Verified by the workshop</span>
+              <span className="sp-badge sp-badge--ok">{s.t('maker.verified')}</span>
             ) : null}
           </div>
         </div>
@@ -99,7 +108,7 @@ export default async function MakerPage({ params }: Props) {
             {links.map((l) => (
               <a key={l.label} className={`sp-btn${l.primary ? ' sp-btn--primary' : ''}`} href={l.href} target="_blank" rel="noopener noreferrer">
                 {l.label}
-                <span className="visually-hidden"> (opens in a new tab)</span> ↗
+                <span className="visually-hidden"> {p('maker.tab')}</span> ↗
               </a>
             ))}
           </div>
@@ -107,15 +116,18 @@ export default async function MakerPage({ params }: Props) {
 
         {works.length > 0 && (
           <section aria-labelledby="maker-works">
-            <h2 id="maker-works" className="sp-kicker" style={{ marginTop: 32 }}>In the museum</h2>
+            <h2 id="maker-works" className="sp-kicker" style={{ marginTop: 32 }}>{p('maker.works')}</h2>
             <ul className="sp-list">
               {works.map((w) => (
                 <li key={`${w.exhibition.slug}/${w.collection}/${w.id}`}>
-                  {w.title}{' '}
-                  <span style={{ color: 'var(--muted)' }}>
-                    — {w.collection === 'exhibits' ? 'hand block' : 'textile'} in{' '}
-                    <a className="sp-link" href={w.exhibition.isDefault ? '/gallery' : `/gallery/${encodeURIComponent(w.exhibition.slug)}`}>{w.exhibition.title}</a>
-                  </span>
+                  {rich(p(w.collection === 'artworks' ? 'maker.work' : 'maker.piece'), {
+                    title: inWords(s.lang, w.title),
+                    exhibition: (
+                      <a className="sp-link" href={s.to(w.exhibition.isDefault ? '/gallery' : `/gallery/${encodeURIComponent(w.exhibition.slug)}`)}>
+                        {inWords(s.lang, w.exhibition.title)}
+                      </a>
+                    ),
+                  })}
                 </li>
               ))}
             </ul>
@@ -123,8 +135,7 @@ export default async function MakerPage({ params }: Props) {
         )}
 
         <p className="sp-note">
-          Purchases and commissions happen directly with the maker or their cooperative; the museum takes no commission.
-          Profiles are supplied and approved by the workshop.
+          {p('maker.note')}
         </p>
       </article>
     </main>
