@@ -1,6 +1,6 @@
 /** The letters of the twenty-two languages: on the page (fonts.css), on a canvas (paint.ts) and as files; and the menu that lists them all. */
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { LANGUAGES, OTHERS } from '../../src/museum/i18n/languages'
 import { OWN, lined } from '../../src/museum/i18n/paint'
@@ -68,4 +68,26 @@ test('English inside a line from right to left keeps its order', () => {
   assert.equal(lined('Bagru print.', 'ur'), '\u2068Bagru print.\u2069')
   assert.equal(lined('مٹی', 'ur'), 'مٹی')
   assert.equal(lined('Bagru print.', 'hi'), 'Bagru print.')
+})
+
+/** Every rule of the visitor's stylesheets that says in which letters something is set: file, selector, family. */
+const families = ['src', 'app'].flatMap((dir) =>
+  readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((f) => f.endsWith('.css') && !/(^|[\\/])admin[\\/]/.test(f))
+    .flatMap((f) =>
+      [...readFileSync(`${dir}/${f}`, 'utf8').replace(/\/\*[^]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) =>
+        [...body.matchAll(/(?:^|[;\s])font(?:-family)?:\s*([^;]+)/g)].map((m) => ({ file: f, selector: selector.trim(), family: m[1] })),
+      ),
+    ),
+)
+
+test('the names of the languages need one small file, in whatever language the page is', () => {
+  // `--font-ui` and `--font-display` bring the letters of the language an element is marked with: over a list of all names they would fetch every script there is
+  const own = /\.(?:ui-tongues__own|ui-native|ui-langpick__btn|lp-tongue__now)(?![\w-])(?! (?:svg|small))|\.guide-langs a/
+  const rules = families.filter((r) => r.selector.split(/,(?![^(]*\))/).some((s) => own.test(s)))
+  for (const name of ['ui-tongues__own', 'ui-native', 'ui-langpick__btn', 'lp-tongue__now', 'guide-langs']) assert.ok(rules.some((r) => r.selector.includes(name)), `no rule sets the letters of ${name}`)
+  for (const r of rules) {
+    assert.match(r.family, /Inter'?, 'Cloth Names', /, `${r.file}: ${r.selector}`)
+    assert.doesNotMatch(r.family, /--font-(?:ui|display)|--own-/, `${r.file}: ${r.selector}`)
+  }
 })

@@ -20,6 +20,8 @@ html:not(:lang(en)) .ui-favs__title { line-height: 1.6; }
 html:not(:lang(en)) .ui-drawer .ui-favs__title { white-space: normal; overflow-wrap: anywhere; line-height: 1.45; padding-block: .15em; }
 @media (max-width: 640px) { .ui-lang .ui-tongues { max-height: max(200px, calc(100dvh - 392px)); } .ui-entry .ui-entry__lang.ui-langpick { inset-inline: 0; margin: auto; width: fit-content; transform: none; } .ui-entry__lang .ui-langpick__list { inset-inline-end: auto; left: 50%; translate: -50% 0; } }
 @media (max-width: 640px) and (min-height: 441px) { .ui-entry { padding-bottom: calc(96px + var(--safe-b)); } }
+/* the button stands clear of the last line under it */
+@media (max-width: 640px) and (min-height: 561px) { .ui-entry { padding-bottom: calc(104px + var(--safe-b)); } .ui-entry .ui-entry__lang.ui-langpick { bottom: calc(48px + var(--safe-b)); } }
 @media (max-height: 440px) { .ui-entry .ui-entry__lang.ui-langpick { margin: 0; inset-inline: auto calc(var(--edge) + var(--safe-r)); } .ui-tongues { max-height: calc(100dvh - 90px); } }
 /* the folded buttons of a phone: the list hangs from their panel, not from one of them */
 @media (max-width: 600px) { .ui-hud__fold .ui-quality { position: static; } }

@@ -170,7 +170,7 @@ export default async function LandingPage({ searchParams }: { searchParams: Sear
                     : LANGS.map((l, i) => (
                         <span key={l.id}>
                           {i > 0 && ' · '}
-                          <span lang={l.tag}>{l.native}</span>
+                          <span className="ui-native" lang={l.tag} dir={l.dir}>{l.native}</span>
                         </span>
                       ))}
                 </dd>

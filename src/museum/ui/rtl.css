@@ -32,10 +32,6 @@ html[dir='rtl'] :is(input[type='email'], input[type='password'], input[type='url
   text-align: right;
 }
 
-html[dir='rtl'] .ui-hud__title {
-  background: radial-gradient(ellipse 120% 100% at 70% 50%, rgba(26, 14, 10, 0.34), rgba(26, 14, 10, 0.12) 62%, rgba(26, 14, 10, 0) 100%);
-}
-
 /* turns round */
 [dir='rtl'][lang] .ui-onward {
   display: inline-block;
@@ -67,7 +63,7 @@ html[dir='rtl'] .ui-tour__transport .ui-icon-btn:not(.ui-tour__play, [aria-press
 }
 
 /* Urdu and Kashmiri: Nastaliq for the headings that have room for it, the plain hand where a line is low */
-html:is(:lang(ur), :lang(ks)) :is(.ui-hud__name, .ui-favs__title, .ui-prompt__title, .ui-map__label, .ui-daydial__time, .ui-tongues__own) {
+html:is(:lang(ur), :lang(ks)) :is(.ui-hud__name, .ui-favs__title, .ui-prompt__title, .ui-map__label, .ui-daydial__time) {
   font-family: var(--font-ui);
 }
 html:is(:lang(ur), :lang(ks)) :is(.ui-entry__title, .ui-entry__subtitle, .ui-info__title, .ui-drawer__title, .ui-tour__title, .ui-arrival__title, .ui-arrival__sub, .ui-help__title, .ui-pass__title, .ui-trail-done__title, .ui-nogl__title, .live-panel__title, .cs-title, .cs-dialog h3, .dz-head h2, .inspect-title) {

@@ -360,7 +360,10 @@ button {
   inset-inline-start: calc(var(--edge) + var(--safe-l));
   padding: 10px 16px 11px;
   max-width: calc(100vw - 2 * var(--edge) - 260px);
-  text-shadow: 0 0 18px rgba(245, 241, 232, 0.9);
+  /* a pale wash without an edge: the walls behind are patterned */
+  border-radius: 12px;
+  background: rgba(245, 241, 232, 0.62);
+  box-shadow: 0 0 14px 6px rgba(245, 241, 232, 0.62);
 }
 
 .ui-hud__name {
@@ -381,7 +384,7 @@ button {
   font-weight: 500;
   letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: #4f463d;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1159,7 +1162,8 @@ button {
 .ui-hint {
   position: fixed;
   left: 50%;
-  top: calc(var(--edge) + var(--safe-t) + 8px);
+  /* under the tool bar and the name, which reach towards the middle */
+  top: calc(var(--edge) + var(--safe-t) + 72px);
   transform: translate(-50%, -6px);
   display: flex;
   align-items: center;

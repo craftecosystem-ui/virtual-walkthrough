@@ -15,6 +15,7 @@ import { zoneName } from '../i18n/content'
 import { translate, type Lang } from '../i18n/core'
 import { airy, brush, cutIn, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
+import { signRows } from './signLines'
 
 function canvas(w: number, h: number) {
   const cv = document.createElement('canvas')
@@ -42,6 +43,14 @@ function fit(ctx: CanvasRenderingContext2D, text: string, weight: number, px: nu
   }
   return s
 }
+
+/** The names of a sign, all in one size (signLines.ts), and how far two lines of one name stand apart. */
+function rowsOf(ctx: CanvasRenderingContext2D, lines: SignLine[], lang: Lang, px: number, family: string, room: number) {
+  ctx.font = `500 100px ${family}`
+  const names = lines.map((l) => ({ full: zoneName(l.zone, lang), short: zoneName(l.zone, lang, true) }))
+  return signRows(names, (s) => ctx.measureText(s).width / 100, room, px)
+}
+const leading = (lang: Lang) => 1.1 * airy(lang)
 
 /** Relative arrow angle (radians, 0 = straight ahead / up, +π/2 = right) for a destination seen from a sign. */
 export function arrowAngle(facing: Compass, dir: Compass) {
@@ -90,7 +99,6 @@ export async function plaqueTexture(line: SignLine, lang: Lang, w: number, h: nu
     ctx.fillStyle = `rgba(110,95,70,${r() * 0.05})`
     ctx.fillRect(r() * W, r() * H, 2, 2)
   }
-  const name = zoneName(line.zone, lang)
   const en = lang === 'en' ? '' : zoneName(line.zone, 'en')
   const { from, bar } = brush(ctx, lang)
   ctx.textAlign = 'start'
@@ -99,16 +107,18 @@ export async function plaqueTexture(line: SignLine, lang: Lang, w: number, h: nu
   // brass rule + name
   ctx.fillStyle = '#9a7434'
   bar(pad, H * (lang === 'en' ? 0.22 : 0.14), W * 0.12, Math.max(2, H * 0.018), W)
-  const size = fit(ctx, name, 500, (H * 0.3) / airy(lang), SERIF, W - pad * 2)
+  const [{ lines, size }] = rowsOf(ctx, [line], lang, (H * 0.3) / airy(lang), SERIF, W - pad * 2)
+  const gap = size * leading(lang)
   ctx.fillStyle = '#2e2a26'
   ctx.font = `500 ${size}px ${SERIF}`
-  ctx.fillText(name, from(pad, W), en ? H * 0.58 : H * 0.66)
+  const base = (en ? H * 0.58 : H * 0.66) - (lines.length > 1 ? gap * 0.75 : 0)
+  lines.forEach((l, i) => ctx.fillText(l, from(pad, W), base + i * gap))
   if (en) {
     const es = fit(ctx, en.toUpperCase(), 500, H * 0.1, SANS, W - pad * 2)
     ctx.font = `500 ${es}px ${SANS}`
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${(es * 0.18).toFixed(2)}px`
     ctx.fillStyle = 'rgba(46,42,38,0.66)'
-    ctx.fillText(en.toUpperCase(), from(pad, W), H * 0.86)
+    ctx.fillText(en.toUpperCase(), from(pad, W), H * (lines.length > 1 ? 0.9 : 0.86))
   }
   return finish(cv)
 }
@@ -142,22 +152,27 @@ export async function totemTexture(lines: SignLine[], facing: Compass, lang: Lan
   bar(pad, H * 0.1, W * 0.16, Math.max(2, W * 0.008), W)
   const top = H * 0.16
   const rowH = Math.min(H * 0.13, (H * 0.8) / Math.max(1, lines.length))
+  const aS = rowH * 0.46
+  const tx = pad + aS * 1.35
+  const rows = rowsOf(ctx, lines, lang, (rowH * 0.34) / airy(lang), SERIF, W - tx - pad * 0.6)
   lines.forEach((ln, i) => {
     const y = top + rowH * (i + 0.5)
-    const aS = rowH * 0.46
     if (ln.dir) arrow(ctx, from(pad + aS * 0.5, W), y - aS * 0.05, aS, arrowAngle(facing, ln.dir), brass)
-    const tx = pad + aS * 1.35
-    const name = zoneName(ln.zone, lang)
-    const size = fit(ctx, name, 500, (rowH * 0.34) / airy(lang), SERIF, W - tx - pad * 0.6)
+    const { lines: words, size } = rows[i]
+    const gap = size * leading(lang)
+    const alone = words.length === 1
+    // two lines stand around the middle of the row, one a little above its English
+    const first = y + size * (lang === 'en' && !alone ? 0.3 : 0.1) - (alone ? 0 : gap * (lang === 'en' ? 0.5 : 0.75))
+    const last = first + (words.length - 1) * gap
     ctx.fillStyle = '#efe3c8'
     ctx.font = `500 ${size}px ${SERIF}`
-    ctx.fillText(name, from(tx, W), y + size * 0.1)
+    words.forEach((w, j) => ctx.fillText(w, from(tx, W), first + j * gap))
     if (lang !== 'en') {
       const en = zoneName(ln.zone, 'en')
       const es = fit(ctx, en, 400, rowH * 0.15, SANS, W - tx - pad * 0.6)
       ctx.font = `400 ${es}px ${SANS}`
       ctx.fillStyle = 'rgba(239,227,200,0.62)'
-      ctx.fillText(en, from(tx, W), y + size * 0.1 + es * (airy(lang) > 1.5 ? 2.3 : 1.7))
+      ctx.fillText(en, from(tx, W), last + es * (airy(lang) > 1.5 ? 2.3 : 1.7))
     }
     // hairline between rows
     ctx.fillStyle = 'rgba(210,174,106,0.22)'
