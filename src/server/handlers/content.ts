@@ -1,4 +1,5 @@
 import 'server-only'
+import { seenThrough } from '../sutradhar'
 import { type Actor, audit } from '../audit'
 import { hasRole } from '../auth'
 import { API_VERSION } from '../config'
@@ -22,7 +23,6 @@ import {
   type Item,
 } from '../contentStore'
 import { type Call, route } from '../http'
-import { seenThrough } from '../sutradhar'
 import { fail, HttpError, ID_RE, isItemKind, isRecord, ITEM_KINDS } from '../util'
 
 const EXHIBITION_KEYS = ['kicker', 'title', 'subtitle', 'intro'] as const
