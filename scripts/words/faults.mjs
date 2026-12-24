@@ -19,7 +19,7 @@ export const long = (s) => [...seg.segment(s)].length
 export function faults(en, t, l) {
   if (typeof t !== 'string' || !t.trim()) return ['empty']
   const out = [], bare = t.replace(MARK, ' ')
-  if (t !== t.trim() || / {2}/.test(t)) out.push('a space too many')
+  if (t !== t.trim() || (/ {2}/.test(t) && !/ {2}/.test(en))) out.push('a space too many')
   if (marks(t) !== marks(en)) out.push(`placeholders ${marks(en) || 'none'} became ${marks(t) || 'none'}`)
   let own = 0; const alien = new Set(), latin = bare.match(/\p{Script=Latin}+/gu) ?? []
   for (const c of bare) if (/[\p{L}\p{M}]/u.test(c)) { if (BLOCK[l.script].test(c)) own++; else if (!/\p{Script=Latin}|\p{Script=Inherited}/u.test(c)) alien.add(c) }
