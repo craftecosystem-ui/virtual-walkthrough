@@ -28,7 +28,7 @@ const FIRST: Partial<Record<AltLang, Partial<Record<Part, Flat>>>> = {
 }
 const file = (f: string) => (fs.existsSync(f) ? (JSON.parse(fs.readFileSync(f, 'utf8')) as Partial<Record<Part, Flat>>) : null)
 /** Shown before all their words were here: until the rest is taken in, that part of the museum speaks English to them. A language that lacks nothing leaves this list. */
-const EARLY: readonly AltLang[] = ['hi', 'bn']
+const EARLY: readonly AltLang[] = []
 
 /** Bengali that was here before the rule for its figures, and stays until a reader goes through it. */
 const KEPT: Partial<Record<AltLang, readonly string[]>> = { bn: ['Along the east wall of the court runs a sacred heirloom cloth 4.9 metres long'] }
