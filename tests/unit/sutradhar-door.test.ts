@@ -52,6 +52,8 @@ test('with it /sutradhar and all below go to the one deployment, and nothing els
 test('its pages keep their own headers, every other page has this site’s', () => {
   const r = on.read, was = off.read
   for (const p of ['/sutradhar', '/sutradhar/stone', '/sutradhar/api/v1/me']) for (const h of r.headers) assert.equal(getPathMatch(h.source, opts)(p), false, `${h.source} on ${p}`)
+  // this site switches the microphone off, and makers record in Sutradhar
+  const mute = r.headers.filter((h) => h.headers.some((x) => x.key === 'Permissions-Policy' && x.value.includes('microphone=()'))); assert.equal(mute.length, 1); assert.equal(getPathMatch(mute[0].source, opts)('/sutradhar/hand-block/stories'), false); assert.ok(getPathMatch(mute[0].source, opts)('/gallery'))
   for (const p of ['/', '/gallery', '/admin', '/admin/x/y', '/sutradhars', '/api/content', '/sw.js', '/a/sutradhar']) assert.ok(getPathMatch(security(r), opts)(p), p)
   assert.deepEqual(r.headers.map((h) => h.headers), was.headers.map((h) => h.headers)); assert.deepEqual(r.headers.slice(1), was.headers.slice(1))
   assert.deepEqual(r.robots.rules[0].disallow, [...was.robots.rules[0].disallow, '/sutradhar'])

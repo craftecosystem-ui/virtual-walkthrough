@@ -4,8 +4,8 @@
  */
 import { MUSEUM } from '../config/museum'
 
-/** Record → field → the least and the most. `walking`: metres a second, and the height of the eyes in metres. */
-export const DECLARED: Record<string, Record<string, readonly [number, number]>> = { walking: { speed: [0.6, 2.5], run: [1, 5], eye: [1.1, 1.9] } }
+/** Record → field → the least and the most. `walking`: metres a second. (Not the height of the eyes: some modules have copied it before this runs.) */
+export const DECLARED: Record<string, Record<string, readonly [number, number]>> = { walking: { speed: [0.6, 2.5], run: [1, 5] } }
 export type Values = Record<string, Record<string, number>>
 
 export function cleanValues(raw: Record<string, unknown>): Values | undefined {
@@ -20,13 +20,12 @@ export function cleanValues(raw: Record<string, unknown>): Values | undefined {
   }
   return Object.keys(out).length ? out : undefined
 }
-/** Before the scene is imported (content.ts), so whatever copies one of these numbers copies the new one. */
+/** Before the scene is imported (content.ts). Whatever walks reads these on every step. */
 export function applyValues(values: unknown) {
   if (!values || typeof values !== 'object') return
   const w = cleanValues(values as Record<string, unknown>)?.walking
   if (!w) return
-  const v = MUSEUM.visitor as { walkSpeed: number; briskSpeed: number; eyeHeight: number }
+  const v = MUSEUM.visitor as { walkSpeed: number; briskSpeed: number }
   if (w.speed) v.walkSpeed = w.speed
   if (w.run) v.briskSpeed = Math.max(w.run, v.walkSpeed)
-  if (w.eye) v.eyeHeight = w.eye
 }

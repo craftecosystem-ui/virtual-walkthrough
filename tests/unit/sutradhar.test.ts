@@ -156,13 +156,13 @@ it('reads the values it declares, and is as it was built without them', async ()
   const was = await get()
   process.env.SUTRADHAR_VALUES = '1'
   assert.deepEqual(await get(), was)
-  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'museum', 'walking', '{"id":"walking","speed":2,"run":99,"eye":"high"}'])
+  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'museum', 'walking', '{"id":"walking","speed":2,"run":99,"eye":1.4}'])
   await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'museum', 'other', '{"speed":2}'])
-  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', ['elsewhere', 'museum', 'walking', '{"eye":1.5}'])
+  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', ['elsewhere', 'museum', 'walking', '{"run":1.5}'])
   assert.deepEqual(await get(), { ...was, values: { walking: { speed: 2 } } })
   process.env.SUTRADHAR_PREVIEW_SECRET = SECRET
-  await change('walking', 'walking', 'eye', 1.4, { exhibition: null })
-  assert.deepEqual((await get(good())).values, { walking: { speed: 2, eye: 1.4 } })
+  await change('walking', 'walking', 'run', 3, { exhibition: null })
+  assert.deepEqual((await get(good())).values, { walking: { speed: 2, run: 3 } })
   await db.run('ALTER TABLE sd_values RENAME TO sd_away')
   const say = console.error
   console.error = () => {}
@@ -175,10 +175,10 @@ it('reads the values it declares, and is as it was built without them', async ()
 
   const v = { ...MUSEUM.visitor }
   applyValues(undefined)
-  applyValues({ walking: { speed: 'fast', eye: -1 }, other: 1 })
+  applyValues({ walking: { speed: 'fast', run: -1 }, other: 1 })
   assert.deepEqual(MUSEUM.visitor, v)
-  applyValues({ walking: { speed: 2, eye: 1.4 } })
-  assert.deepEqual(MUSEUM.visitor, { ...v, walkSpeed: 2, eyeHeight: 1.4 })
+  applyValues({ walking: { speed: 2, run: 3 } })
+  assert.deepEqual(MUSEUM.visitor, { ...v, walkSpeed: 2, briskSpeed: 3 })
   Object.assign(MUSEUM.visitor, v)
   assert.equal(cleanValues({ walking: null }), undefined)
 })
