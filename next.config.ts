@@ -1,7 +1,16 @@
 import type { NextConfig } from 'next'
 
+/**
+ * Sutradhar, the museums' common office, under /sutradhar of this site when SUTRADHAR_URL names its deployment: https://<host> and
+ * nothing behind it. Read when the site is built. Without it nothing here changes and /sutradhar does not exist.
+ */
+const office = process.env.SUTRADHAR_URL || null
+if (office && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/.test(office)) throw new Error('SUTRADHAR_URL must be https://<host>, with nothing behind it.')
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // What the pages know of it: that it is there, not where (src/museum/office.ts).
+  ...(office ? { env: { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } } : {}),
   // The floating dev badge overlaps the museum minimap.
   devIndicators: false,
   // three's example modules ship untranspiled ESM.
@@ -19,7 +28,7 @@ const nextConfig: NextConfig = {
   // otherwise /deepzoom/* is proxied, which keeps it same-origin for OpenSeadragon.
   async rewrites() {
     const origin = process.env.DEEPZOOM_ORIGIN ?? 'https://d3rtt6mxyznwx8.cloudfront.net'
-    return { beforeFiles: [], afterFiles: [], fallback: [{ source: '/deepzoom/:path*', destination: `${origin}/deepzoom/:path*` }] }
+    return { beforeFiles: office ? [{ source: '/sutradhar/:path*', destination: `${office}/sutradhar/:path*` }] : [], afterFiles: [], fallback: [{ source: '/deepzoom/:path*', destination: `${origin}/deepzoom/:path*` }] }
   },
   async headers() {
     const security = [
@@ -32,14 +41,15 @@ const nextConfig: NextConfig = {
       { key: 'Permissions-Policy', value: 'xr-spatial-tracking=(self), camera=(self), microphone=(), geolocation=()' },
     ]
     // Sutradhar may frame the gallery (and nothing else) when its exact address is named at build time: src/museum/sutradhar/switches.ts
-    const office = process.env.NEXT_PUBLIC_SUTRADHAR_ORIGIN ?? ''
-    const framed = /^(https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?|http:\/\/localhost(:\d+)?)$/.test(office)
+    const viewer = process.env.NEXT_PUBLIC_SUTRADHAR_ORIGIN ?? ''
+    const framed = /^(https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?|http:\/\/localhost(:\d+)?)$/.test(viewer)
     const immutable = [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }]
     return [
-      { source: '/:path*', headers: security },
+      // Sutradhar sends its own, which are stricter: this site's must not take their place
+      { source: office ? '/((?!sutradhar(?:/|$)).*)' : '/:path*', headers: security },
       { source: '/admin/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }, { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }] },
       // browsers that know frame-ancestors do not look at X-Frame-Options
-      ...(framed ? [{ source: '/gallery/:path*', headers: [{ key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${office}` }] }] : []),
+      ...(framed ? [{ source: '/gallery/:path*', headers: [{ key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${viewer}` }] }] : []),
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }, { key: 'Service-Worker-Allowed', value: '/' }] },
       { source: '/deepzoom/:path*', headers: immutable },
       { source: '/models/:path*', headers: immutable },

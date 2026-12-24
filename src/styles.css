@@ -1661,6 +1661,9 @@ button {
   gap: 10px;
 }
 
+a.ui-account__opt {
+  text-decoration: none;
+}
 .ui-account__opt svg {
   width: 16px;
   height: 16px;

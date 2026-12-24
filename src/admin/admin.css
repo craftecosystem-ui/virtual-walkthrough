@@ -373,6 +373,7 @@
 .topbar-title .crumb { font-size: 0.6875rem; letter-spacing: 0.12em; text-transform: uppercase; color: rgb(var(--ink-500)); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar-title .here { font: 700 0.9375rem/1.25rem var(--font-display); color: rgb(var(--ink-900)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .adm-topbar .topbar-menu { display: none; }
+.topbar-office { flex: none; white-space: nowrap; }
 .palette-trigger {
   display: inline-flex; align-items: center; gap: 8px; height: 38px; min-width: 240px; padding: 0 8px 0 12px; border-radius: 9999px;
   border: 1px solid rgb(var(--line-200)); background: rgb(var(--surface-50)); color: rgb(var(--ink-500)); font-size: 0.875rem;
@@ -1192,6 +1193,7 @@ a.ui-stat:active { transform: scale(0.995); }
   .adm { display: block; }
   .adm-mobile-only { display: revert !important; }
   .adm-topbar .topbar-menu { display: inline-grid; }
+  .topbar-office { display: none; } /* it is in the account's menu too */
   .adm-topbar { margin: 12px 12px 0; padding-left: 6px; }
   .palette-trigger { min-width: 0; width: 40px; padding: 0; justify-content: center; }
   .palette-trigger .label, .palette-trigger .keys { display: none; }

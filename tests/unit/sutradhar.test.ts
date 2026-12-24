@@ -22,11 +22,12 @@ const { SITE } = await import('../../src/site')
 const { services } = await import('../../src/server/services')
 const { publicContent } = await import('../../src/server/handlers/content')
 const { MUSEUM } = await import('../../src/museum/config/museum')
-const { switchesOf } = await import('../../src/museum/sutradhar/switches')
+const { officeAround, switchesOf } = await import('../../src/museum/sutradhar/switches')
 const { applyValues, cleanValues } = await import('../../src/museum/sutradhar/values')
 const page = await import('../../src/museum/sutradhar/page')
 const config = (await import('../../next.config')).default
 
+type View = import('../../src/museum/sutradhar/page').View
 type Rec = Record<string, unknown>
 type Doc = Rec & { artworks: Rec[]; objects: Rec[]; artisans: Rec[]; exhibition: Rec; welcome: Rec; tour?: Rec[]; exhibitionMeta: Rec; preview?: string; values?: Rec }
 const SECRET = 'a-secret-only-for-this-test-0123456789'
@@ -78,6 +79,15 @@ it('is not there unless it is configured, whatever the address says and the tabl
   assert.equal(switchesOf(ORIGIN, '', true), null)
   assert.equal(switchesOf(ORIGIN, '?review', false), null)
   assert.deepEqual(switchesOf(ORIGIN, '?review&preview=t', true), { origin: ORIGIN, review: true, preview: 't' })
+  // Sutradhar under this site's own address, and nothing else that may stand round the page
+  const here = { origin: 'https://m.org' }
+  const round = (parent: unknown, office: string | null = '/sutradhar') => officeAround({ parent, location: here } as never, office)
+  assert.equal(round({ location: { ...here, pathname: '/sutradhar/clay/review' } }), true)
+  assert.equal(round({ location: { ...here, pathname: '/sutradhar/clay/review' } }, null), false)
+  assert.equal(round({ location: { ...here, pathname: '/admin' } }), false)
+  assert.equal(round({ location: { origin: 'https://other.org', pathname: '/sutradhar' } }), false)
+  assert.equal(round({ get location() { throw new Error('another address') } }), false)
+  assert.deepEqual(switchesOf(undefined, '?review', true, here.origin), { origin: here.origin, review: true, preview: null })
 })
 
 it('lets only Sutradhar frame the gallery, and only when its address is named', async () => {
@@ -213,7 +223,7 @@ it('tells its place, look and picture to Sutradhar alone', async () => {
     ask({})
     await settle()
     const [m, to] = said[1]
-    const at = m.at as page.View
+    const at = m.at as View
     assert.equal(to, ORIGIN)
     assert.equal(m.id, '7')
     assert.ok(at.room, 'the start lies in a room')

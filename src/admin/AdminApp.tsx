@@ -19,6 +19,7 @@
  */
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { googleSignedOut } from '../museum/api/google'
+import { OFFICE } from '../museum/office'
 import { SITE } from '../site'
 import { api, ApiError, can, ROLE_LABEL, type Overview, type Role, type User } from './api'
 import { CommandPalette, type PaletteRoute } from './CommandPalette'
@@ -578,6 +579,7 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
             <span className="label">Search or jump to…</span>
             <span className="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></span>
           </button>
+          {OFFICE && <a className="btn topbar-office" href={OFFICE}>Open in Sutradhar</a>}
           <div className="user-card">
             <button ref={userBtnRef} type="button" className="user-btn" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} aria-controls="adm-account" aria-label={`Account: ${name}, ${ROLE_LABEL[user.role]}`}>
               <span className={`avatar role-${user.role}`} aria-hidden="true">{initials(name)}</span>
@@ -618,6 +620,11 @@ function Shell({ user, onLogout }: { user: User; onLogout: () => void }) {
                 <a href="/gallery" target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>
                   <Icon name="external" /><span className="grow">Open the museum</span>
                 </a>
+                {OFFICE && (
+                  <a href={OFFICE} onClick={() => setMenuOpen(false)}>
+                    <Icon name="external" /><span className="grow">Open in Sutradhar</span>
+                  </a>
+                )}
                 <button type="button" className="danger-text" onClick={onLogout}>
                   <Icon name="logout" /><span className="grow">Sign out</span>
                 </button>

@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLang, useT } from '../i18n'
 import type { DictKey } from '../i18n/en'
 import { itemTitle } from '../i18n/content'
+import { OFFICE, openInSutradhar } from '../office'
 import { useMuseum, type SelectionKind } from '../state/store'
 import { signOut, toggleFavorite } from '../api/social'
 import { goToItem } from '../tour/navigate'
@@ -33,6 +34,8 @@ export function AccountMenu() {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const t = useT()
+  const lang = useLang()
+  const office = OFFICE && user && user.role !== 'visitor' ? openInSutradhar(lang) : null
 
   useEffect(() => {
     if (!open) return
@@ -104,6 +107,13 @@ export function AccountMenu() {
               <IconBook /> {t('social.guestbook')}
             </span>
           </button>
+          {office && (
+            <a role="menuitem" className="ui-quality__opt ui-account__opt" href={OFFICE!} lang={office.lang}>
+              <span>
+                <IconArrowRight /> {office.words}
+              </span>
+            </a>
+          )}
           <div className="ui-account__rule" />
           {user ? (
             <button type="button" role="menuitem" className="ui-quality__opt ui-account__opt" onClick={pick(() => void signOut())}>
