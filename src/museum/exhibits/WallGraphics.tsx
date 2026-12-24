@@ -4,6 +4,7 @@
  */
 import type { ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
+import { useLang } from '../i18n'
 import { EXHIBITION_TITLE, INFOGRAPHICS, type InfographicConfig } from '../config/infographics'
 import { surfacePoint } from '../config/layout'
 import { LIGHTING } from '../config/lighting'
@@ -25,12 +26,13 @@ import { wasDrag } from '../navigation/tap'
  */
 const REVEAL_TITLE = { left: -MUSEUM.revealWall.width / 2 + 0.1, width: 3.0 }
 export function RevealWallTitle() {
+  const lang = useLang()
   const rw = MUSEUM.revealWall
   const w = REVEAL_TITLE.width
   const cx = rw.offsetX + REVEAL_TITLE.left + w / 2
   const h = 2.3
   const cy = 1.78
-  const tex = useAsyncTexture(() => createTitleWallTexture(w, h, { bottomY: cy - h / 2 }), [EXHIBITION_TITLE.title])
+  const tex = useAsyncTexture(() => createTitleWallTexture(w, h, lang, { bottomY: cy - h / 2 }), [EXHIBITION_TITLE.title, lang])
   const p = surfacePoint('reveal-south', cx, cy, 0.002)
   const spots = useMemo(
     () =>
@@ -59,10 +61,11 @@ export function RevealWallTitle() {
 }
 
 function InfographicPanel({ cfg }: { cfg: InfographicConfig }) {
+  const lang = useLang()
   const m = useMaterials()
   const select = useMuseum((s) => s.select)
   const cy = cfg.placement.centerHeight ?? MUSEUM.display.artworkCenterHeight
-  const tex = useAsyncTexture(() => createInfographicTexture(cfg, cfg.width, cfg.height), [cfg])
+  const tex = useAsyncTexture(() => createInfographicTexture(cfg, cfg.width, cfg.height, lang), [cfg, lang])
   const p = useMemo(() => surfacePoint(cfg.placement.surface, cfg.placement.at, cy, 0.001), [cfg.placement.surface, cfg.placement.at, cy])
   const depth = 0.012
 

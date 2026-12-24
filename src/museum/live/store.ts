@@ -4,6 +4,7 @@
  *  • `peers` (mutable Map) — per-frame avatar data written by the realtime session and read by
  *    the R3F PresenceLayer on rAF (never React state).
  */
+import { tr } from '../i18n'
 import { create } from 'zustand'
 
 export type LiveStatus = 'off' | 'connecting' | 'online' | 'reconnecting' | 'unavailable'
@@ -107,6 +108,12 @@ export const useLive = create<LiveState>((set) => ({
   toast: null,
   set: (p) => set(p),
 }))
+
+/** A visitor without an account is called "Visitor 7" on the wire; everyone reads it in their own language. */
+export const shownName = (name: string) => {
+  const n = /^Visitor (\d+)$/.exec(name)?.[1]
+  return n ? tr('live.visitor', { n: Number(n) }) : name
+}
 
 let toastSeq = 0
 export function liveToast(text: string) {

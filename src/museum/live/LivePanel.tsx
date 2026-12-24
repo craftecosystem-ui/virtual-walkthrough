@@ -4,7 +4,8 @@
  * Everything renders nothing while live presence is unavailable.
  */
 import { useEffect, useRef, useState } from 'react'
-import { useT } from '../i18n'
+import { rich, useLang, useT } from '../i18n'
+import { itemTitle } from '../i18n/content'
 import { useMuseum } from '../state/store'
 import { liveConfigured } from './config'
 import {
@@ -20,7 +21,7 @@ import {
   startLive,
   stopHosting,
 } from './session'
-import { liveToast, useLive } from './store'
+import { liveToast, shownName, useLive } from './store'
 import './live.css'
 
 const STAFF = new Set(['curator', 'admin', 'master'])
@@ -47,6 +48,7 @@ export function LiveHudButton() {
       className={`ui-icon-btn${hosting ? ' live-hud-on' : ''}`}
       aria-label={hosting ? 'End live tour' : 'Start live tour'}
       data-tip={hosting ? 'End live tour' : 'Start live tour'}
+      lang="en"
       aria-pressed={!!hosting}
       disabled={starting}
       onClick={async () => {
@@ -65,6 +67,7 @@ export function LiveHudButton() {
 }
 
 function Invitation() {
+  const tx = useT()
   const tours = useLive((s) => s.tours)
   const dismissed = useLive((s) => s.dismissed)
   const joined = useLive((s) => s.joined)
@@ -76,19 +79,20 @@ function Invitation() {
     <div className="live-invite ui-panel ui-interactive" role="status">
       <span className="live-dot" aria-hidden="true" />
       <span className="live-invite__text">
-        Live tour by <strong>{t.name}</strong>
+        {rich(tx('live.by'), { name: <strong>{shownName(t.name)}</strong> })}
       </span>
       <button type="button" className="ui-btn live-btn" onClick={() => joinTour(t.tourId)}>
-        Join
+        {tx('live.joinTour')}
       </button>
       <button type="button" className="ui-btn ui-btn--ghost live-btn" onClick={() => dismissInvite(t.tourId)}>
-        Not now
+        {tx('live.notNow')}
       </button>
     </div>
   )
 }
 
 function Toasts() {
+  const tx = useT()
   const toast = useLive((s) => s.toast)
   const [shown, setShown] = useState<typeof toast>(null)
   useEffect(() => {
@@ -100,7 +104,7 @@ function Toasts() {
   const status = useLive((s) => s.status)
   return (
     <div className="live-toasts" aria-live="polite">
-      {status === 'reconnecting' && <div className="live-toast ui-panel">Reconnecting to the live gallery…</div>}
+      {status === 'reconnecting' && <div className="live-toast ui-panel">{tx('live.reconnecting')}</div>}
       {shown && (
         <div key={shown.id} className="live-toast ui-panel">
           {shown.text}
@@ -111,6 +115,7 @@ function Toasts() {
 }
 
 function Chat({ hostingTour }: { hostingTour: boolean }) {
+  const t = useT()
   const chat = useLive((s) => s.chat)
   const muted = useLive((s) => s.muted)
   const selfMuted = useLive((s) => s.selfMuted)
@@ -130,17 +135,17 @@ function Chat({ hostingTour }: { hostingTour: boolean }) {
   }
   return (
     <div className="live-chat">
-      <ol className="live-chat__list" ref={list} aria-label="Tour chat">
-        {chat.length === 0 && <li className="live-chat__empty">No messages yet.</li>}
+      <ol className="live-chat__list" ref={list} aria-label={t('live.chat')}>
+        {chat.length === 0 && <li className="live-chat__empty">{t('live.chat.empty')}</li>}
         {chat.map((m) => (
           <li key={`${m.from}:${m.mid}`} className={`live-chat__msg${m.docent ? ' is-docent' : ''}${m.from === selfId ? ' is-self' : ''}`}>
             <span className="live-chat__name">
-              {m.name}
-              {m.docent && <em> · docent</em>}
+              {shownName(m.name)}
+              {m.docent && <em> · {t('live.docent')}</em>}
             </span>
             <span className="live-chat__text">{m.text}</span>
             {hostingTour && !m.docent && m.from !== selfId && (
-              <button type="button" className="live-link" onClick={() => muteVisitor(m.from, !muted.includes(m.from))}>
+              <button type="button" className="live-link" lang="en" onClick={() => muteVisitor(m.from, !muted.includes(m.from))}>
                 {muted.includes(m.from) ? 'Unmute' : 'Mute'}
               </button>
             )}
@@ -153,13 +158,13 @@ function Chat({ hostingTour }: { hostingTour: boolean }) {
           value={text}
           maxLength={240}
           disabled={selfMuted && !hostingTour}
-          placeholder={selfMuted && !hostingTour ? 'Chat muted by the docent' : 'Ask the docent…'}
-          aria-label="Chat message"
+          placeholder={selfMuted && !hostingTour ? t('live.chat.muted') : t('live.chat.ask')}
+          aria-label={t('live.chat.message')}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.stopPropagation()}
         />
         <button type="submit" className="ui-btn live-btn" disabled={!text.trim() || (selfMuted && !hostingTour)}>
-          Send
+          {t('live.send')}
         </button>
       </form>
       {err && <p className="live-chat__err">{err}</p>}
@@ -168,6 +173,8 @@ function Chat({ hostingTour }: { hostingTour: boolean }) {
 }
 
 function TourPanel() {
+  const t = useT()
+  const lang = useLang()
   const joined = useLive((s) => s.joined)
   const hosting = useLive((s) => s.hosting)
   const tours = useLive((s) => s.tours)
@@ -184,25 +191,25 @@ function TourPanel() {
   const tour = joined ? tours[joined] : null
 
   return (
-    <section className={`live-panel ui-panel ui-interactive${open ? '' : ' is-collapsed'}`} aria-label="Live tour">
+    <section className={`live-panel ui-panel ui-interactive${open ? '' : ' is-collapsed'}`} aria-label={t('live.tour')}>
       <header className="live-panel__head">
         <span className="live-dot" aria-hidden="true" />
         <div className="live-panel__title">
           {hosting ? (
             <>
-              <strong>You are hosting a live tour</strong>
-              <small>
+              <strong lang="en">You are hosting a live tour</strong>
+              <small lang="en">
                 {followers} {followers === 1 ? 'visitor' : 'visitors'} following
               </small>
             </>
           ) : (
             <>
-              <strong>Live tour · {tour?.name ?? 'Docent'}</strong>
-              <small>{tour?.lost ? 'Docent reconnecting…' : following ? 'Following the docent' : 'Exploring on your own'}</small>
+              <strong>{t('live.tour')} · {tour?.name ? shownName(tour.name) : t('live.docent')}</strong>
+              <small>{tour?.lost ? t('live.docentLost') : following ? t('live.following') : t('live.onYourOwn')}</small>
             </>
           )}
         </div>
-        <button type="button" className="ui-icon-btn live-collapse" aria-expanded={open} aria-label={open ? 'Collapse tour panel' : 'Expand tour panel'} onClick={() => set({ chatOpen: !open })}>
+        <button type="button" className="ui-icon-btn live-collapse" aria-expanded={open} aria-label={open ? t('live.collapse') : t('live.expand')} onClick={() => set({ chatOpen: !open })}>
           <span aria-hidden="true">{open ? '–' : '+'}</span>
         </button>
       </header>
@@ -212,10 +219,10 @@ function TourPanel() {
           {joined && focus && focus.title && (
             <div className="live-focus">
               <span>
-                Docent is showing <strong>{focus.title}</strong>
+                {rich(t('live.showing'), { title: <strong>{itemTitle(focus.kind as never, focus.id, lang, focus.title)}</strong> })}
               </span>
               <button type="button" className="live-link" onClick={() => select({ kind: focus.kind as never, id: focus.id })}>
-                View
+                {t('live.view')}
               </button>
             </div>
           )}
@@ -223,22 +230,23 @@ function TourPanel() {
           <div className="live-actions">
             {joined && !following && (
               <button type="button" className="ui-btn live-btn" onClick={() => setFollowing(true)}>
-                Rejoin docent
+                {t('live.rejoin')}
               </button>
             )}
             {joined && (
               <button type="button" className={`ui-btn ui-btn--ghost live-btn${hand ? ' is-on' : ''}`} aria-pressed={hand} onClick={() => setHandRaised(!hand)}>
-                {hand ? 'Lower hand' : '✋ Raise hand'}
+                {hand ? t('live.handDown') : `✋ ${t('live.handUp')}`}
               </button>
             )}
             {joined && (
               <button type="button" className="ui-btn ui-btn--ghost live-btn" onClick={() => leaveTour()}>
-                Leave
+                {t('live.leave')}
               </button>
             )}
             {hosting && (
               <button
                 type="button"
+                lang="en"
                 className="ui-btn ui-btn--ghost live-btn"
                 onClick={async () => {
                   await stopHosting()
@@ -251,7 +259,7 @@ function TourPanel() {
           </div>
 
           {hosting && hands.length > 0 && (
-            <ul className="live-hands" aria-label="Raised hands">
+            <ul className="live-hands" lang="en" aria-label="Raised hands">
               {hands.map((h) => (
                 <li key={h.id}>
                   <span>✋ {h.name}</span>

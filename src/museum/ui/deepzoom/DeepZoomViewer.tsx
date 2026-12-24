@@ -20,6 +20,7 @@ import { resolveFrame } from '../../config/frames'
 import { computeArtworkLayout } from '../../exhibits/frameMath'
 import { track } from '../../analytics/tracker'
 import { visitor } from '../../state/visitor'
+import { loc, tr, useLang, useT } from '../../i18n'
 import { closeExamine, examineSource, useExamine, type ExamineSource } from './deepZoomStore'
 import './DeepZoomViewer.css'
 
@@ -51,7 +52,7 @@ function pauseMuseum() {
 }
 
 const NICE_CM = [0.1, 0.2, 0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500]
-const fmtLen = (cm: number) => (cm < 1 ? `${Math.round(cm * 10)} mm` : cm >= 100 ? `${cm / 100} m` : `${cm} cm`)
+const fmtLen = (cm: number) => (cm < 1 ? tr('unit.mm', { n: Math.round(cm * 10) }) : cm >= 100 ? tr('unit.m', { n: cm / 100 }) : tr('unit.cm', { n: cm }))
 
 function tileSourceFor(src: ExamineSource): string | OpenSeadragon.TileSourceOptions {
   if (src.kind === 'dzi') return src.url
@@ -59,6 +60,9 @@ function tileSourceFor(src: ExamineSource): string | OpenSeadragon.TileSourceOpt
 }
 
 function ExamineView({ art }: { art: ArtworkConfig }) {
+  const t = useT()
+  const lang = useLang()
+  const title = loc(art, 'title', lang) ?? art.title
   const rootRef = useRef<HTMLDivElement>(null)
   const hostRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
@@ -69,7 +73,7 @@ function ExamineView({ art }: { art: ArtworkConfig }) {
   const barLabelRef = useRef<HTMLSpanElement>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
   const [usingFallback, setUsingFallback] = useState(false)
-  const [scaleNote, setScaleNote] = useState<string | null>(null)
+  const [scaleNote, setScaleNote] = useState<'hung' | null>(null)
   const [fullscreen, setFullscreen] = useState(false)
   const [hint, setHint] = useState(true)
   const [closing, setClosing] = useState(false)
@@ -168,7 +172,7 @@ function ExamineView({ art }: { art: ArtworkConfig }) {
           const item = v.world.getItemAt(0)
           const size = item?.getContentSize()
           if (size) {
-            setScaleNote(art.physicalWidth ? null : physicalWidthFor(art, size.x, size.y) ? 'Scale as hung in the gallery' : null)
+            setScaleNote(art.physicalWidth ? null : physicalWidthFor(art, size.x, size.y) ? 'hung' : null)
           }
           update()
         })
@@ -286,7 +290,7 @@ function ExamineView({ art }: { art: ArtworkConfig }) {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [close, zoomBy, reset, toggleFullscreen, pan])
 
-  const facts = [art.technique, art.material, art.region].filter((x): x is string => !!x && !!x.trim())
+  const facts = [loc(art, 'technique', lang), loc(art, 'material', lang), loc(art, 'region', lang)].filter((x): x is string => !!x && !!x.trim())
   const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled
 
   return (
@@ -295,17 +299,17 @@ function ExamineView({ art }: { art: ArtworkConfig }) {
       className={`dz-root${closing ? ' is-closing' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label={`Examine closely: ${art.title}`}
+      aria-label={t('look.of', { title })}
     >
       <div ref={hostRef} className="dz-stage" />
 
       <header className="dz-head">
         <div className="dz-head__text">
-          <div className="dz-kicker">Examine closely</div>
-          <h2 className="dz-title">{art.title}</h2>
+          <div className="dz-kicker">{t('info.examine')}</div>
+          <h2 className="dz-title">{title}</h2>
           {facts.length > 0 && <div className="dz-facts">{facts.join(' · ')}</div>}
         </div>
-        <button ref={closeRef} type="button" className="dz-icon-btn dz-close" aria-label="Close (Esc)" title="Close (Esc)" onClick={close}>
+        <button ref={closeRef} type="button" className="dz-icon-btn dz-close" aria-label={t('info.close')} title={t('info.close')} onClick={close}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 6l12 12M18 6L6 18" />
           </svg>
@@ -315,45 +319,45 @@ function ExamineView({ art }: { art: ArtworkConfig }) {
       {status === 'loading' && (
         <div className="dz-status" role="status">
           <span className="dz-spinner" aria-hidden="true" />
-          Preparing the high-resolution view…
+          {t('look.preparing')}
         </div>
       )}
       {status === 'error' && (
         <div className="dz-status dz-status--error" role="alert">
-          The high-resolution image could not be loaded.
+          {t('look.failed')}
           <button type="button" className="dz-text-btn" onClick={close}>
-            Return to the gallery
+            {t('look.back')}
           </button>
         </div>
       )}
 
       <div className={`dz-hint${hint && status === 'ready' ? ' is-on' : ''}`} aria-hidden="true">
-        Scroll or pinch to zoom · drag to move · double-click to look closer
+        {t('look.hint')}
       </div>
 
       <div className="dz-scale" aria-hidden={scaleNote === null && !art.physicalWidth}>
         <div ref={barRef} className="dz-scale__bar" hidden>
           <span ref={barLabelRef} className="dz-scale__label" />
         </div>
-        {scaleNote && <div className="dz-scale__note">{scaleNote}</div>}
+        {scaleNote && <div className="dz-scale__note">{t('look.scale')}</div>}
       </div>
 
-      <div className="dz-toolbar" role="toolbar" aria-label="Zoom controls">
-        <button type="button" className="dz-icon-btn" onClick={() => zoomBy(1 / 1.6)} aria-label="Zoom out (−)" title="Zoom out (−)">
+      <div className="dz-toolbar" role="toolbar" aria-label={t('look.zoom')}>
+        <button type="button" className="dz-icon-btn" onClick={() => zoomBy(1 / 1.6)} aria-label={t('look.out')} title={t('look.out')}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12h14" />
           </svg>
         </button>
-        <span ref={zoomRef} className="dz-zoom" aria-live="off" title="Magnification relative to the image's own pixels">
+        <span ref={zoomRef} className="dz-zoom" aria-live="off" title={t('look.magnification')}>
           —
         </span>
-        <button type="button" className="dz-icon-btn" onClick={() => zoomBy(1.6)} aria-label="Zoom in (+)" title="Zoom in (+)">
+        <button type="button" className="dz-icon-btn" onClick={() => zoomBy(1.6)} aria-label={t('look.in')} title={t('look.in')}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M5 12h14M12 5v14" />
           </svg>
         </button>
         <span className="dz-sep" aria-hidden="true" />
-        <button type="button" className="dz-icon-btn" onClick={reset} aria-label="Reset view (0)" title="Reset view (0)">
+        <button type="button" className="dz-icon-btn" onClick={reset} aria-label={t('look.reset')} title={t('look.reset')}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3" />
             <path d="M4.5 4.5v3.8h3.8" />
@@ -364,8 +368,8 @@ function ExamineView({ art }: { art: ArtworkConfig }) {
             type="button"
             className="dz-icon-btn"
             onClick={toggleFullscreen}
-            aria-label={fullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}
-            title={fullscreen ? 'Exit full screen (F)' : 'Full screen (F)'}
+            aria-label={t(fullscreen ? 'look.fullExit' : 'look.full')}
+            title={t(fullscreen ? 'look.fullExit' : 'look.full')}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true">
               {fullscreen ? <path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" /> : <path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />}
@@ -374,7 +378,7 @@ function ExamineView({ art }: { art: ArtworkConfig }) {
         )}
       </div>
 
-      {usingFallback && status === 'ready' && <div className="dz-fallback">The most detailed view isn’t available right now — showing the standard image.</div>}
+      {usingFallback && status === 'ready' && <div className="dz-fallback">{t('look.standard')}</div>}
     </div>
   )
 }

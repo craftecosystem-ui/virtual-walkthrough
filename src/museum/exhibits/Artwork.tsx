@@ -22,6 +22,7 @@ import { coverAngle, TrackSpot } from '../lighting/TrackLight'
 import { mountFor } from '../lighting/tracks'
 import { createMeterBoxGeometry } from '../materials/geometry'
 import { useMaterials, type MaterialKey } from '../materials/materials'
+import { loc, useLang } from '../i18n'
 import { createLabelTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
 import { useMuseum } from '../state/store'
@@ -134,18 +135,20 @@ export function ArtworkFrame({ layout, frame, texture, full, hovered }: { layout
 function WallLabel({ config, position }: { config: ArtworkConfig; position: Vec3 }) {
   const w = 0.2
   const h = 0.12
+  const lang = useLang()
   const tex = useAsyncTexture(
     () =>
       createLabelTexture(
         [
-          { text: config.title, style: 'title' },
-          { text: config.tradition, style: 'meta' },
-          { text: config.artisan ?? config.region ?? '', style: 'body' },
+          { text: loc(config, 'title', lang) ?? '', style: 'title' },
+          { text: loc(config, 'tradition', lang) ?? '', style: 'meta' },
+          { text: loc(config, 'artisan', lang) ?? loc(config, 'region', lang) ?? '', style: 'body' },
         ],
         w,
         h,
+        lang,
       ),
-    [config.title, config.tradition, config.artisan, config.region],
+    [config, lang],
   )
   if (!tex) return null
   return (

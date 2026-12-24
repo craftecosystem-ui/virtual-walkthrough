@@ -1,4 +1,6 @@
 /** Client for the Visitors' Wall API (docs/API.md → "Visitor prints"). */
+import { isSaid } from '../api/said'
+import { tr } from '../i18n'
 import { getSessionId } from '../analytics/tracker'
 
 export interface WallPrint {
@@ -31,15 +33,15 @@ const blobToDataUrl = (b: Blob) =>
   })
 
 export async function submitPrint(png: Blob, displayName: string, summary: { motif: string; meta: Record<string, unknown> }) {
-  if (png.size > PRINT_MAX_BYTES) throw new Error('The print is larger than 2 MB')
+  if (png.size > PRINT_MAX_BYTES) throw new Error(tr('print.tooLarge'))
   const res = await fetch('/api/prints', {
     method: 'POST',
     credentials: 'include',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ image: await blobToDataUrl(png), sessionId: getSessionId(), displayName, motif: summary.motif, meta: summary.meta }),
   })
-  const data = (await res.json().catch(() => null)) as { error?: string; id?: string } | null
-  if (!res.ok) throw new Error(data?.error ?? 'The Visitors’ Wall couldn’t take your print just now. Please try again.')
+  const data = (await res.json().catch(() => null)) as { key?: unknown; id?: string } | null
+  if (!res.ok) throw new Error(isSaid(data?.key) ? tr(data.key) : tr('print.sendError'))
   return data as { id: string; status: 'pending'; createdAt: string }
 }
 

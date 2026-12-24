@@ -1,13 +1,14 @@
 /**
- * What a content item still lacks: the placeholder flag, required media, alt text, Hindi / Bengali
+ * What a content item still lacks: the placeholder flag, required media, alt text,
  * translations, a maker profile, a placement inside its wall, and references that point nowhere.
  * Used by the content list filters and the checklist page; pure (no React).
  */
+import { isLanguage, OTHERS, type AltLang } from '../../../museum/i18n/languages'
 import type { ContentCollection } from '../../../museum/content/types'
 import { FIELDS, LANGS, getPath, surfaceRange, type FieldDef } from '../../fields'
 import { isBlank } from './model'
 
-export type IssueCode = 'placeholder' | 'media' | 'alt' | 'hi' | 'bn' | 'maker' | 'maker-missing' | 'placement' | 'related'
+export type IssueCode = 'placeholder' | 'media' | 'alt' | AltLang | 'maker' | 'maker-missing' | 'placement' | 'related'
 /** Who can close the gap: the workshop sends content, the curator fixes the record. */
 export type IssueOwner = 'workshop' | 'curator'
 
@@ -24,13 +25,14 @@ export const ISSUE_LABEL: Record<IssueCode, string> = {
   placeholder: 'Needs content',
   media: 'Missing media',
   alt: 'Missing alt text',
-  hi: 'Missing Hindi',
-  bn: 'Missing Bengali',
+  ...(Object.fromEntries(OTHERS.map((l) => [l.id, `Missing ${l.name}`])) as Record<AltLang, string>),
   maker: 'No maker profile',
   'maker-missing': 'Maker not found',
   placement: 'Placement out of range',
   related: 'Related item not found',
 }
+/** Those that can turn up now: no language that is not offered yet. */
+export const ISSUE_CODES = (Object.keys(ISSUE_LABEL) as IssueCode[]).filter((c) => !isLanguage(c) || LANGS.some((l) => l.id === c))
 
 /** Ids that references are checked against; `null` = not loaded (references are then not checked). */
 export interface RefSets {
@@ -42,7 +44,7 @@ export interface RefSets {
 const has = (fields: FieldDef[], path: string) => fields.some((f) => f.path === path)
 
 /** Translation fields of one language whose English text is filled but whose translation is not. */
-export function missingTranslations(c: ContentCollection, item: Record<string, unknown>, lang: 'hi' | 'bn'): { missing: FieldDef[]; total: number } {
+export function missingTranslations(c: ContentCollection, item: Record<string, unknown>, lang: AltLang): { missing: FieldDef[]; total: number } {
   const prefix = `i18n.${lang}.`
   const fields = FIELDS[c].filter((f) => f.path.startsWith(prefix))
   const needed = fields.filter((f) => !isBlank(getPath(item, f.path.slice(prefix.length))))

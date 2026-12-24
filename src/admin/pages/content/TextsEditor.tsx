@@ -1,16 +1,16 @@
 /**
  * The exhibition's own texts: the gallery introduction (kicker, title, subtitle, intro) and the
- * welcome, with optional Hindi / Bengali. The API stores them separately, so a save sends only the
+ * welcome, with optional translations. The API stores them separately, so a save sends only the
  * part that changed; if one part saves and the other fails, the page says exactly which.
  */
 import { useEffect, useState } from 'react'
 import type { ExhibitionText, MuseumContent } from '../../../museum/content/types'
 import { api } from '../../api'
+import type { AltLang as Lang } from '../../../museum/i18n/languages'
 import { LANGS } from '../../fields'
 import { Button, EmptyState, Field, Input, Skeleton, Textarea, errMsg, useToast, useUnsavedGuard } from '../../ui'
 
 type Welcome = MuseumContent['welcome']
-type Lang = 'hi' | 'bn'
 
 /** Immutable update of `i18n[lang][field]` (an empty string removes the override). */
 function withText<F extends string>(i18n: Partial<Record<Lang, Partial<Record<F, string>>>> | undefined, lang: Lang, field: F, value: string) {

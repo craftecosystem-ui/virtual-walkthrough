@@ -14,6 +14,7 @@ import { TrackSpot } from '../lighting/TrackLight'
 import { mountFor } from '../lighting/tracks'
 import { createMeterBoxGeometry } from '../materials/geometry'
 import { useMaterials } from '../materials/materials'
+import { loc, translate, useLang } from '../i18n'
 import { createLabelTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
 import { useMuseum } from '../state/store'
@@ -41,17 +42,19 @@ function DisplayTable() {
 }
 
 function TableLabel({ exhibit }: { exhibit: ExhibitConfig }) {
+  const lang = useLang()
   const tex = useAsyncTexture(
     () =>
       createLabelTexture(
         [
-          { text: exhibit.title, style: 'title' },
-          { text: 'Click to inspect in 3D', style: 'meta' },
+          { text: loc(exhibit, 'title', lang) ?? '', style: 'title' },
+          { text: translate(lang, 'exhibit.open'), style: 'meta' },
         ],
         0.16,
         0.07,
+        lang,
       ),
-    [exhibit.title],
+    [exhibit, lang],
   )
   if (!tex) return null
   return (

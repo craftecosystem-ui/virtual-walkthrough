@@ -1,125 +1,84 @@
-/** Language switchers: HUD popover (`LanguageMenu`) and a compact segmented control (`LanguageSwitch`). */
+/** The visitor's language: a button of the toolbar (`LanguageMenu`), and one with its name on the entry screen and in the settings (`LanguageSwitch`). */
 import { useEffect, useRef, useState } from 'react'
-import { LANGS, setLang, useLang, useT, type Lang } from '../i18n'
+import { languageOf, useLang, useT } from '../i18n'
+import { IconGlobe, Tongues } from './Tongues'
 
-function IconLanguage() {
-  return (
-    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M3.5 12h17M12 3.5c2.4 2.6 3.6 5.4 3.6 8.5s-1.2 5.9-3.6 8.5c-2.4-2.6-3.6-5.4-3.6-8.5S9.6 6.1 12 3.5z" />
-    </svg>
-  )
-}
-
-export function LanguageMenu() {
-  const lang = useLang()
-  const t = useT()
+function usePopover() {
   const [open, setOpen] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const current = LANGS.find((l) => l.value === lang)
-
+  const root = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
     const onDown = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+      if (!root.current?.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation()
-        setOpen(false)
-        rootRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
-      }
+      if (e.key !== 'Escape') return
+      e.stopPropagation()
+      setOpen(false)
+      root.current?.querySelector('button')?.focus()
     }
     window.addEventListener('pointerdown', onDown, true)
     window.addEventListener('keydown', onKey, true)
-    // Focus the checked option for keyboard users.
-    rootRef.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus({ preventScroll: true })
     return () => {
       window.removeEventListener('pointerdown', onDown, true)
       window.removeEventListener('keydown', onKey, true)
     }
   }, [open])
+  const picked = () => {
+    setOpen(false)
+    root.current?.querySelector('button')?.focus({ preventScroll: true })
+  }
+  return { open, setOpen, root, picked }
+}
 
+export function LanguageMenu() {
+  const { open, setOpen, root, picked } = usePopover()
+  const t = useT()
+  const now = languageOf(useLang()).native
   return (
-    <div className="ui-quality ui-lang" ref={rootRef}>
+    <div className="ui-quality ui-lang" ref={root}>
       <button
         type="button"
         className="ui-icon-btn"
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`${t('lang.label')}: ${current?.native ?? lang}`}
-        data-tip={open ? undefined : `${t('hud.languageTip')} · ${current?.native ?? ''}`}
+        aria-label={`${t('lang.label')}: ${now}`}
+        data-tip={open ? undefined : `${t('hud.languageTip')} · ${now}`}
         onClick={() => setOpen((v) => !v)}
       >
-        <IconLanguage />
+        <IconGlobe />
       </button>
       {open && (
-        <div
-          className="ui-quality__menu ui-panel"
-          role="menu"
-          aria-label={t('lang.choose')}
-          onKeyDown={(e) => {
-            if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
-            e.preventDefault()
-            const items = [...(rootRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])]
-            const i = items.indexOf(document.activeElement as HTMLButtonElement)
-            items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus()
-          }}
-        >
+        <div className="ui-quality__menu ui-panel">
           <div className="ui-kicker ui-quality__menu-title">{t('lang.label')}</div>
-          {LANGS.map((l) => (
-            <button
-              key={l.value}
-              type="button"
-              role="menuitemradio"
-              aria-checked={lang === l.value}
-              className="ui-quality__opt"
-              lang={l.bcp47}
-              onClick={() => {
-                setLang(l.value)
-                setOpen(false)
-              }}
-            >
-              <span>{l.native}</span>
-              {l.value !== 'en' && <small lang="en">{l.english}</small>}
-            </button>
-          ))}
+          <Tongues onPick={picked} />
         </div>
       )}
     </div>
   )
 }
 
-/** Segmented control (entry screen, help settings). */
-export function LanguageSwitch({ className = '' }: { className?: string }) {
-  const lang = useLang()
+/** The language by its own name on a button that opens the list: on the entry screen, and `within` the settings, where the list pushes the rest down. */
+export function LanguageSwitch({ className = '', within }: { className?: string; within?: boolean }) {
+  const { open, setOpen, root, picked } = usePopover()
   const t = useT()
+  const l = languageOf(useLang())
   return (
-    <div className={`ui-langswitch ${className}`} role="radiogroup" aria-label={t('lang.choose')}>
-      {LANGS.map((l) => (
-        <button
-          key={l.value}
-          type="button"
-          role="radio"
-          aria-checked={lang === l.value}
-          lang={l.bcp47}
-          className={`ui-langswitch__opt${lang === l.value ? ' is-on' : ''}`}
-          onClick={() => setLang(l.value as Lang)}
-          onKeyDown={(e) => {
-            if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return
-            e.preventDefault()
-            e.stopPropagation()
-            const i = LANGS.findIndex((x) => x.value === lang)
-            const next = LANGS[(i + (e.key === 'ArrowRight' ? 1 : -1) + LANGS.length) % LANGS.length]
-            setLang(next.value)
-            const sib = (e.currentTarget.parentElement?.children[LANGS.indexOf(next)] as HTMLElement | undefined)
-            sib?.focus()
-          }}
-          tabIndex={lang === l.value ? 0 : -1}
-        >
+    <div className={`ui-langpick${within ? ' ui-langpick--in' : ''} ${className}`} ref={root}>
+      <button type="button" className="ui-langpick__btn" aria-haspopup="menu" aria-expanded={open} aria-label={`${t('lang.label')}: ${l.native}`} onClick={() => setOpen((v) => !v)}>
+        <IconGlobe />
+        <span lang={l.tag} dir={l.dir}>
           {l.native}
-        </button>
-      ))}
+        </span>
+        <svg viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M2.5 4.5L6 8l3.5-3.5" />
+        </svg>
+      </button>
+      {open && (
+        <div className="ui-langpick__list ui-panel">
+          <Tongues onPick={picked} />
+        </div>
+      )}
     </div>
   )
 }

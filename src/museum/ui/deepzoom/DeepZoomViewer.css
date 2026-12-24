@@ -11,7 +11,7 @@
   z-index: 1100;
   background: radial-gradient(120% 90% at 50% 45%, #25201b 0%, var(--dz-ground) 70%);
   color: var(--dz-paper);
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-ui);
   animation: dz-in 280ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
   overscroll-behavior: contain;
   touch-action: none;
@@ -58,7 +58,7 @@
   backdrop-filter: blur(10px);
   border: 1px solid var(--dz-line);
   flex: 0 1 auto;
-  margin-right: auto;
+  margin-inline-end: auto;
 }
 .dz-kicker {
   font-size: 10.5px;
@@ -69,7 +69,7 @@
 }
 .dz-title {
   margin: 2px 0 0;
-  font: 600 26px/1.1 'Cormorant Garamond', 'Cormorant', Garamond, 'Times New Roman', serif;
+  font: 600 26px/1.1 var(--font-display);
   letter-spacing: 0.01em;
   overflow: hidden;
   text-overflow: ellipsis;

@@ -14,8 +14,10 @@ import { zoneAt } from '../config/layout'
 import { getItem } from '../interaction/registry'
 import { isZoneVisible } from '../navigation/zoneCulling'
 import { visitor } from '../state/visitor'
+import { getLang, tr } from '../i18n'
+import { brush, readIn } from '../i18n/paint'
 import { LIVE } from './config'
-import { DOCENT_COLOR, peerColor, peers, useLive, type Peer } from './store'
+import { DOCENT_COLOR, peerColor, peers, shownName, useLive, type Peer } from './store'
 
 const VERT = /* glsl */ `
 varying vec3 vN;
@@ -88,14 +90,16 @@ interface Slot {
 
 function drawTag(s: Slot, p: Peer) {
   const docent = !!p.docentOf
-  const key = `${p.name}|${p.hand}|${docent}`
+  const lang = getLang()
+  const key = `${p.name}|${p.hand}|${docent}|${lang}`
   if (key === s.tagKey) return
   s.tagKey = key
   const c = s.tagCanvas
   const ctx = c.getContext('2d')!
-  const label = `${p.hand ? '✋ ' : ''}${p.name}`
+  const label = `${p.hand ? '✋ ' : ''}${shownName(p.name)}`
+  brush(ctx, lang)
   ctx.clearRect(0, 0, c.width, c.height)
-  ctx.font = '600 44px Inter, system-ui, sans-serif'
+  ctx.font = `600 44px ${readIn(lang)}`
   const w = Math.min(c.width - 8, ctx.measureText(label).width + 56)
   const h = docent ? 104 : 72
   const x = (c.width - w) / 2
@@ -109,12 +113,12 @@ function drawTag(s: Slot, p: Peer) {
     ctx.lineWidth = 3
     ctx.stroke()
     ctx.fillStyle = '#f2c46d'
-    ctx.font = '600 24px Inter, system-ui, sans-serif'
+    ctx.font = `600 24px ${readIn(lang)}`
     ctx.textAlign = 'center'
-    ctx.fillText('LIVE DOCENT', c.width / 2, y + 32)
+    ctx.fillText(tr('live.docentTag'), c.width / 2, y + 32, w - 24)
   }
   ctx.fillStyle = '#f7f1e6'
-  ctx.font = '600 44px Inter, system-ui, sans-serif'
+  ctx.font = `600 44px ${readIn(lang)}`
   ctx.textAlign = 'center'
   ctx.textBaseline = 'alphabetic'
   ctx.fillText(label, c.width / 2, y + h - 22, w - 40)

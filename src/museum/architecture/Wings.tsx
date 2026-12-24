@@ -14,6 +14,7 @@ import * as THREE from 'three'
 import { EXHIBITION_TITLE } from '../config/infographics'
 import { SIDE_ROOMS, surfacePoint } from '../config/layout'
 import { kelvinToHex, LIGHTING } from '../config/lighting'
+import { useLang } from '../i18n'
 import { MUSEUM, type Vec3 } from '../config/museum'
 import { withDevOverrides, QUALITY_PRESETS } from '../config/quality'
 import { SCENE_OBJECTS } from '../config/objects'
@@ -128,10 +129,11 @@ const WARM = kelvinToHex(3000, LIGHTING.track.chromaticAdaptation)
 /* ------------------------------------------------------------------ */
 
 function AtriumTitle() {
+  const lang = useLang()
   const w = 6.4
   const h = 3.6
   const cy = 3.4
-  const tex = useAsyncTexture(() => createTitleWallTexture(w, h, { bottomY: cy - h / 2 }), [EXHIBITION_TITLE.title])
+  const tex = useAsyncTexture(() => createTitleWallTexture(w, h, lang, { bottomY: cy - h / 2 }), [EXHIBITION_TITLE.title, lang])
   const p = surfacePoint('atrium-north-east', 5.6, cy, 0.002)
   return (
     <group>

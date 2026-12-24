@@ -3,6 +3,7 @@
  * Building-neutral: walls come from SURFACES, rooms from ZONES and new-item placements from what the
  * collection already uses, so this file is the same for every building.
  */
+import { OTHERS, type AltLang } from '../museum/i18n/languages'
 import type { ContentCollection } from '../museum/content/types'
 import { FRAME_STYLES } from '../museum/config/frames'
 import { SURFACES, ZONES } from '../museum/config/layout'
@@ -201,19 +202,12 @@ export const FIELDS: Record<ContentCollection, FieldDef[]> = {
 
 /* ---------------------- alt text + translations ---------------------- */
 
-const ALT_LANGS = [
-  ['hi', 'Hindi · हिन्दी'],
-  ['bn', 'Bengali · বাংলা'],
-] as const
-/** Translation languages of the content forms. */
-export const LANGS: readonly { id: 'hi' | 'bn'; name: string; short: string }[] = [
-  { id: 'hi', name: 'Hindi · हिन्दी', short: 'Hindi' },
-  { id: 'bn', name: 'Bengali · বাংলা', short: 'Bengali' },
-]
+/** Translation languages of the content forms: those a visitor can choose. What is stored in another one stays stored. */
+export const LANGS: readonly { id: AltLang; name: string; short: string }[] = OTHERS.filter((l) => l.shown).map((l) => ({ id: l.id, name: `${l.name} · ${l.native}`, short: l.name }))
 
 /** Optional per-language overrides stored under `i18n.<lang>.<field>` (the museum falls back to English). */
 function translations(fields: [path: string, label: string, type?: 'text' | 'textarea' | 'lines'][]): FieldDef[] {
-  return ALT_LANGS.flatMap(([lang, name]) =>
+  return LANGS.flatMap(({ id: lang, name }) =>
     fields.map(([path, label, type = 'text']): FieldDef => ({ path: `i18n.${lang}.${path}`, label: `${label} — ${name}`, type, group: 'Translations' })),
   )
 }

@@ -3,6 +3,7 @@
  * loading, when GOOGLE_CLIENT_ID is not configured on the server, or when GIS cannot load.
  * `onCredential` receives the ID token; POST it to /api/auth/google.
  */
+import { tr } from '../i18n'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { googleClientId, loadGis, type GisButtonOptions } from '../api/google'
 
@@ -38,10 +39,10 @@ export function GoogleSignInButton({
       let gis
       try {
         gis = await loadGis()
-      } catch (e) {
+      } catch {
         if (!alive) return
         setState('off')
-        cb.current.onError?.(e instanceof Error ? e.message : 'Could not load Google sign-in')
+        cb.current.onError?.(tr('said.google.load'))
         return
       }
       if (!alive || !host.current) return
@@ -49,7 +50,7 @@ export function GoogleSignInButton({
         client_id: clientId,
         callback: (r) => {
           if (r.credential) cb.current.onCredential(r.credential)
-          else cb.current.onError?.('Google sign-in was cancelled')
+          else cb.current.onError?.(tr('said.google.cancelled'))
         },
         ux_mode: 'popup',
         auto_select: false,

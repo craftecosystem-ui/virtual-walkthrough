@@ -227,7 +227,7 @@
 }
 
 .ui-progress__label {
-  text-align: left;
+  text-align: start;
 }
 
 .ui-progress__pct {
@@ -362,7 +362,7 @@
 }
 
 .ui-entry__tip-text {
-  text-align: left;
+  text-align: start;
   animation: ui-rise-sm 0.6s var(--ease) both;
 }
 
@@ -404,8 +404,8 @@
 .ui-entry__brand {
   position: absolute;
   top: calc(20px + var(--safe-t));
-  left: calc(24px + var(--safe-l));
-  right: calc(24px + var(--safe-r));
+  inset-inline-start: calc(24px + var(--safe-l));
+  inset-inline-end: calc(24px + var(--safe-r));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -451,8 +451,8 @@
   }
   .ui-entry__brand {
     top: calc(14px + var(--safe-t));
-    left: calc(16px + var(--safe-l));
-    right: calc(16px + var(--safe-r));
+    inset-inline-start: calc(16px + var(--safe-l));
+    inset-inline-end: calc(16px + var(--safe-r));
   }
   .ui-entry__logo--dc { height: 36px; }
   .ui-entry__logo--iit { height: 44px; }
@@ -504,7 +504,7 @@
   .ui-entry { padding-top: calc(28px + var(--safe-t)); padding-bottom: calc(16px + var(--safe-b)); }
   .ui-entry__subtitle,
   .ui-entry__hint { display: none; }
-  .ui-entry .ui-entry__lang { right: calc(var(--edge) + var(--safe-r)); bottom: calc(12px + var(--safe-b)); transform: none; }
+  .ui-entry .ui-entry__lang { inset-inline-end: calc(var(--edge) + var(--safe-r)); bottom: calc(12px + var(--safe-b)); transform: none; }
 }
 
 @media (max-height: 440px) and (max-width: 660px) {

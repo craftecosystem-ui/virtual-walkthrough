@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from 'react'
 import type { Selection } from '../state/store'
 import { copyText, deepLinkUrl, qrLabelPath } from './deepLink'
 import { QRCode } from './QRCode'
+import { useLang, useT } from '../i18n'
+import { linkIn } from '../i18n/link'
 import '../amenities/amenities.css'
 import { setting } from '../sutradhar/settings'
 
@@ -22,6 +24,8 @@ function IconShare() {
 }
 
 export function ShareButton({ selection, title, tabIndex }: { selection: Selection | null; title?: string; tabIndex?: number }) {
+  const t = useT()
+  const lang = useLang()
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState<'ok' | 'fail' | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -57,7 +61,7 @@ export function ShareButton({ selection, title, tabIndex }: { selection: Selecti
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> }
     if (nav.share && matchMedia('(pointer: coarse)').matches) {
       try {
-        await nav.share({ title: title ?? 'Hand Block Printing', url })
+        await nav.share({ title: title ?? t('site.name'), url })
         return
       } catch {
         /* cancelled — fall back to the popover */
@@ -67,14 +71,14 @@ export function ShareButton({ selection, title, tabIndex }: { selection: Selecti
   }
   return (
     <div className="ui-share" ref={rootRef}>
-      <button type="button" className="ui-icon-btn ui-share__btn" aria-label="Share this item" data-tip="Share" aria-expanded={open} tabIndex={tabIndex} onClick={() => void share()}>
+      <button type="button" className="ui-icon-btn ui-share__btn" aria-label={t('share.item')} data-tip={t('share.title')} aria-expanded={open} tabIndex={tabIndex} onClick={() => void share()}>
         <IconShare />
       </button>
       {open && (
-        <div className="ui-share__pop ui-panel" role="dialog" aria-label="Share this item">
-          <div className="ui-kicker">Share</div>
+        <div className="ui-share__pop ui-panel" role="dialog" aria-label={t('share.item')}>
+          <div className="ui-kicker">{t('share.title')}</div>
           <div className="ui-share__row">
-            <input className="ui-share__url" readOnly value={url} aria-label="Link to this item" onFocus={(e) => e.currentTarget.select()} />
+            <input className="ui-share__url" readOnly value={url} aria-label={t('share.link')} onFocus={(e) => e.currentTarget.select()} />
             <button
               type="button"
               className="ui-btn ui-share__copy"
@@ -84,19 +88,19 @@ export function ShareButton({ selection, title, tabIndex }: { selection: Selecti
                 window.setTimeout(() => setCopied(null), 2400)
               }}
             >
-              {copied === 'ok' ? 'Copied' : 'Copy'}
+              {copied === 'ok' ? t('share.copied') : t('share.copy')}
             </button>
           </div>
           <span className="ui-share__status" aria-live="polite">
-            {copied === 'fail' ? 'Copy failed — select the link and copy it manually.' : copied === 'ok' ? 'Link copied to the clipboard.' : ''}
+            {copied === 'fail' ? t('share.copyFailed') : copied === 'ok' ? t('share.linkCopied') : ''}
           </span>
           <div className="ui-share__qr">
-            <QRCode value={url} size={150} title={`QR code for ${title ?? 'this item'}`} />
+            <QRCode value={url} size={150} title={title ? t('share.codeFor', { title }) : t('share.code')} />
             <p>
-              Scan to open this {selection.kind === 'object' ? 'installation' : selection.kind} in the virtual museum.
+              {t('share.scan')}
               <br />
-              <a href={qrLabelPath(selection.kind, selection.id)} target="_blank" rel="noopener">
-                Printable QR label →
+              <a href={linkIn(lang)(qrLabelPath(selection.kind, selection.id))} target="_blank" rel="noopener">
+                {t('share.label')} <span className="ui-onward" aria-hidden="true">→</span>
               </a>
             </p>
           </div>

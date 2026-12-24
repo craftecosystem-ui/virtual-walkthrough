@@ -11,10 +11,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as
 import { SCENE_OBJECTS } from '../config/objects'
 import { drawMotif } from '../exhibits/motifs'
 import { pauseAllVideos } from '../media/VideoScreen'
+import { useLang, useT } from '../i18n'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { IconClose } from '../ui/icons'
-import { BLOCKS, BORDER_MOTIF, COLOURWAYS, DYES, getBlock, getDye, getGround, GROUNDS, type BlockId, type BlockLayer } from './palette'
+import { BLOCKS, BORDER_MOTIF, COLOURWAYS, DYES, getBlock, getDye, getGround, GROUNDS, nameOf, type BlockId, type BlockLayer } from './palette'
 import { cornerSize, DESIGN_H, DESIGN_W, drawGuides, placeBorder, pngAt, pngWithin, snapToGuide, type BorderSlot, type GuideMode } from './printEngine'
 import { PRINT_MAX_BYTES, submitPrint } from './printsApi'
 import { BLOCK_SIZES, CORNER_BLOCK, designCanvas, designSummary, useStudio, type BlockSize } from './studioStore'
@@ -25,21 +26,10 @@ export const openPrintStudio = () => useStudio.getState().setOpen(true)
 
 /** Hold time (ms) for a full-pressure impression. */
 const FULL_PRESS_MS = 900
-const LAYERS: { id: BlockLayer; label: string; hint: string }[] = [
-  { id: 'outline', label: 'Outline', hint: 'The fine line block' },
-  { id: 'fill', label: 'Filler', hint: 'The block that fills the outline' },
-  { id: 'all', label: 'Both', hint: 'Outline and filler in one impression' },
-]
-const GUIDES: { id: GuideMode; label: string }[] = [
-  { id: 'none', label: 'Free' },
-  { id: 'grid', label: 'Grid' },
-  { id: 'half-drop', label: 'Half-drop' },
-]
-const SIZES: { id: BlockSize; label: string }[] = [
-  { id: 'small', label: 'S' },
-  { id: 'medium', label: 'M' },
-  { id: 'large', label: 'L' },
-]
+/** Their names are `print.face.<id>`, `print.guide.<id>` and `print.size.<id>` in i18n/en.ts. */
+const LAYERS: BlockLayer[] = ['outline', 'fill', 'all']
+const GUIDES: GuideMode[] = ['none', 'grid', 'half-drop']
+const SIZES: BlockSize[] = ['small', 'medium', 'large']
 
 const pressureOf = (ms: number) => {
   const t = Math.max(0, Math.min(1, ms / FULL_PRESS_MS))
@@ -98,6 +88,7 @@ interface Press {
 }
 
 function Stage() {
+  const t = useT()
   const wrap = useRef<HTMLDivElement>(null)
   const cloth = useRef<HTMLCanvasElement>(null)
   const over = useRef<HTMLCanvasElement>(null)
@@ -291,12 +282,12 @@ function Stage() {
           onPointerUp={onUp}
           onPointerCancel={onCancel}
           onPointerLeave={onLeave}
-          aria-label="Cloth — click or tap to print; hold longer for a firmer impression"
+          aria-label={t('print.cloth')}
           role="img"
         />
         {stamped === 0 && useStudio.getState().ops.length === 0 && (
           <div className="ps-cloth-hint" aria-hidden="true">
-            Click or tap to print · hold longer to press harder
+            {t('print.hint')}
           </div>
         )}
       </div>
@@ -312,6 +303,7 @@ type SendState = { kind: 'idle' } | { kind: 'form' } | { kind: 'sending' } | { k
 
 function WallDialog({ state, setState }: { state: SendState; setState: (s: SendState) => void }) {
   const user = useMuseum((s) => s.user)
+  const t = useT()
   const [name, setName] = useState(user?.displayName ?? '')
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -333,11 +325,11 @@ function WallDialog({ state, setState }: { state: SendState; setState: (s: SendS
       <div className="ps-dialog" role="dialog" aria-modal="true" aria-labelledby="ps-dialog-title">
         {state.kind === 'done' ? (
           <>
-            <h2 id="ps-dialog-title">Thank you</h2>
-            <p>Your print has been sent to the Visitors’ Wall. It will appear in the workshop once a curator has reviewed it.</p>
+            <h2 id="ps-dialog-title">{t('print.thanks')}</h2>
+            <p>{t('print.sent')}</p>
             <div className="ps-dialog-actions">
               <button className="ps-btn primary" onClick={() => setState({ kind: 'idle' })}>
-                Back to the studio
+                {t('print.back')}
               </button>
             </div>
           </>
@@ -348,11 +340,11 @@ function WallDialog({ state, setState }: { state: SendState; setState: (s: SendS
               void send()
             }}
           >
-            <h2 id="ps-dialog-title">Hang it on the Visitors’ Wall</h2>
-            <p className="ps-muted">Your print joins other visitors’ cloths in the Craft Workshop Hall after review. Only the image and the name below are shown.</p>
+            <h2 id="ps-dialog-title">{t('print.hang')}</h2>
+            <p className="ps-muted">{t('print.joins')}</p>
             <label className="ps-field">
-              <span>Name on the label (optional)</span>
-              <input ref={input} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="Anonymous visitor" autoComplete="nickname" />
+              <span>{t('print.name')}</span>
+              <input ref={input} value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t('print.anonymous')} autoComplete="nickname" />
             </label>
             {state.kind === 'error' && (
               <p className="ps-error" role="alert">
@@ -361,10 +353,10 @@ function WallDialog({ state, setState }: { state: SendState; setState: (s: SendS
             )}
             <div className="ps-dialog-actions">
               <button type="button" className="ps-btn ghost" onClick={() => setState({ kind: 'idle' })} disabled={state.kind === 'sending'}>
-                Cancel
+                {t('print.cancel')}
               </button>
               <button type="submit" className="ps-btn primary" disabled={state.kind === 'sending'}>
-                {state.kind === 'sending' ? 'Sending…' : 'Send to the wall'}
+                {state.kind === 'sending' ? t('print.sending') : t('print.send')}
               </button>
             </div>
           </form>
@@ -390,6 +382,8 @@ function Swatch({ color, label, active, onClick }: { color: string; label: strin
 function StudioOverlay({ onClose }: { onClose: () => void }) {
   const s = useStudio()
   const online = useMuseum((m) => m.online)
+  const t = useT()
+  const lang = useLang()
   const [send, setSend] = useState<SendState>({ kind: 'idle' })
   const [closing, setClosing] = useState(false)
   const groundColor = getGround(s.ground).color
@@ -401,11 +395,11 @@ function StudioOverlay({ onClose }: { onClose: () => void }) {
     if (new URLSearchParams(window.location.search).has('static')) return setWallUp(false)
     let alive = true
     const ctrl = new AbortController()
-    const t = setTimeout(() => ctrl.abort(), 20000)
+    const timer = setTimeout(() => ctrl.abort(), 20000)
     fetch('/api/prints?limit=1', { signal: ctrl.signal, credentials: 'include' })
       .then((r) => alive && setWallUp(r.ok && (r.headers.get('content-type') ?? '').includes('json')))
       .catch(() => alive && setWallUp(false))
-      .finally(() => clearTimeout(t))
+      .finally(() => clearTimeout(timer))
     return () => {
       alive = false
       ctrl.abort()
@@ -435,8 +429,8 @@ function StudioOverlay({ onClose }: { onClose: () => void }) {
   // keyboard: the studio owns it while open (capture phase, before the museum's shortcuts)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null
-      const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)
+      const el = e.target as HTMLElement | null
+      const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)
       e.stopPropagation()
       if (typing && e.key !== 'Escape') return
       const st = useStudio.getState()
@@ -450,7 +444,7 @@ function StudioOverlay({ onClose }: { onClose: () => void }) {
         else st.undo()
       } else if (mod && (e.key === 'y' || e.key === 'Y')) st.redoOp()
       else if (!mod && (e.key === 'r' || e.key === 'R')) st.set({ turns: (st.turns + 1) % 4 })
-      else if (!mod && (e.key === 'g' || e.key === 'G')) st.set({ guides: GUIDES[(GUIDES.findIndex((g) => g.id === st.guides) + 1) % GUIDES.length].id })
+      else if (!mod && (e.key === 'g' || e.key === 'G')) st.set({ guides: GUIDES[(GUIDES.indexOf(st.guides) + 1) % GUIDES.length] })
       else return
       e.preventDefault()
     }
@@ -468,17 +462,16 @@ function StudioOverlay({ onClose }: { onClose: () => void }) {
   const tiles = useMemo(() => BLOCKS, [])
 
   return (
-    <div className={`ps-root${closing ? ' is-closing' : ''}`} role="dialog" aria-modal="true" aria-label="Print it yourself — block printing studio">
+    <div className={`ps-root${closing ? ' is-closing' : ''}`} role="dialog" aria-modal="true" aria-label={t('print.label')}>
       <header className="ps-head">
         <div className="ps-title">
-          <span className="ps-kicker">Craft Workshop Hall · Studio</span>
-          <h1>Print it yourself</h1>
+          <span className="ps-kicker">{t('print.kicker')}</span>
+          <h1>{t('print.title')}</h1>
         </div>
         <p className="ps-lede">
-          Choose a block and a dye, then press it onto the cloth. Hold longer for a firmer impression — every print comes out a little different, as it
-          does by hand.
+          {t('print.lede')}
         </p>
-        <button className="ps-close" onClick={close} aria-label="Close the studio">
+        <button className="ps-close" onClick={close} aria-label={t('print.close')}>
           <IconClose />
         </button>
       </header>
@@ -486,134 +479,134 @@ function StudioOverlay({ onClose }: { onClose: () => void }) {
       <div className="ps-body">
         <main className="ps-main">
           <Stage />
-          <div className="ps-toolbar" role="toolbar" aria-label="Print actions">
-            <button className="ps-btn" onClick={s.undo} disabled={empty && !s.cleared} title="Undo (Ctrl+Z)">
-              Undo
+          <div className="ps-toolbar" role="toolbar" aria-label={t('print.actions')}>
+            <button className="ps-btn" onClick={s.undo} disabled={empty && !s.cleared} title={t('print.undoTip')}>
+              {t('print.undo')}
             </button>
-            <button className="ps-btn" onClick={s.redoOp} disabled={!s.redo.length} title="Redo (Ctrl+Shift+Z)">
-              Redo
+            <button className="ps-btn" onClick={s.redoOp} disabled={!s.redo.length} title={t('print.redoTip')}>
+              {t('print.redo')}
             </button>
             <button className="ps-btn ghost" onClick={s.clear} disabled={empty}>
-              Clear cloth
+              {t('print.clear')}
             </button>
-            <span className="ps-ink" title="Ink on the block — it is re-inked automatically when it runs dry">
-              <span className="ps-ink-label">Ink</span>
+            <span className="ps-ink" title={t('print.inkTip')}>
+              <span className="ps-ink-label">{t('print.ink')}</span>
               <span className="ps-ink-bar">
                 <span style={{ width: `${loadPct}%`, background: dyeColor }} />
               </span>
               <button className="ps-link" onClick={s.reInk}>
-                Re-ink
+                {t('print.reInk')}
               </button>
             </span>
             <span className="ps-spacer" />
             <button className="ps-btn" onClick={() => void download()} disabled={empty}>
-              Download PNG
+              {t('print.download')}
             </button>
             <button
               className="ps-btn primary"
               onClick={() => setSend({ kind: 'form' })}
               disabled={empty || !canWall}
-              title={canWall ? undefined : 'The Visitors’ Wall isn’t available right now — you can still download your print'}
+              title={canWall ? undefined : t('print.noWallTip')}
             >
-              Hang it on the Visitors’ Wall
+              {t('print.hang')}
             </button>
           </div>
-          {wallUp === false && <p className="ps-offline">The Visitors’ Wall isn’t available right now, but you can download your print.</p>}
+          {wallUp === false && <p className="ps-offline">{t('print.noWall')}</p>}
         </main>
 
-        <aside className="ps-panel" aria-label="Studio tools">
+        <aside className="ps-panel" aria-label={t('print.tools')}>
           <section>
-            <h2>Block</h2>
+            <h2>{t('print.block')}</h2>
             <div className="ps-tiles">
               {tiles.map((b) => (
                 <button key={b.id} className={`ps-tile${s.block === b.id ? ' is-active' : ''}`} onClick={() => s.set({ block: b.id })} aria-pressed={s.block === b.id}>
                   <BlockPreview block={b.id} layer={s.layer} color={dyeColor} ground={groundColor} />
-                  <span>{b.name}</span>
+                  <span>{nameOf('block', b.id, lang)}</span>
                 </button>
               ))}
             </div>
-            <div className="ps-seg" role="group" aria-label="Block face">
+            <div className="ps-seg" role="group" aria-label={t('print.face')}>
               {LAYERS.map((l) => (
-                <button key={l.id} className={s.layer === l.id ? 'is-active' : ''} onClick={() => s.set({ layer: l.id })} title={l.hint} aria-pressed={s.layer === l.id}>
-                  {l.label}
+                <button key={l} className={s.layer === l ? 'is-active' : ''} onClick={() => s.set({ layer: l })} title={t(`print.face.${l}Tip`)} aria-pressed={s.layer === l}>
+                  {t(`print.face.${l}`)}
                 </button>
               ))}
             </div>
             <div className="ps-row">
-              <div className="ps-seg small" role="group" aria-label="Block size">
+              <div className="ps-seg small" role="group" aria-label={t('print.size')}>
                 {SIZES.map((z) => (
-                  <button key={z.id} className={s.size === z.id ? 'is-active' : ''} onClick={() => s.set({ size: z.id })} aria-pressed={s.size === z.id}>
-                    {z.label}
+                  <button key={z} className={s.size === z ? 'is-active' : ''} onClick={() => s.set({ size: z })} aria-pressed={s.size === z}>
+                    {t(`print.size.${z}`)}
                   </button>
                 ))}
               </div>
               {!isBorder && (
-                <button className="ps-btn small" onClick={() => s.set({ turns: (s.turns + 1) % 4 })} title="Turn the block (R)">
-                  Turn {s.turns * 90}°
+                <button className="ps-btn small" onClick={() => s.set({ turns: (s.turns + 1) % 4 })} title={t('print.turnTip')}>
+                  {t('print.turn', { n: s.turns * 90 })}
                 </button>
               )}
             </div>
             {isBorder && (
               <p className="ps-note">
-                The border block snaps to the nearest edge of the cloth.{' '}
+                {t('print.borderNote')}{' '}
                 <button className="ps-link" onClick={s.borderAllRound}>
-                  Print a border all round
+                  {t('print.borderAll')}
                 </button>
               </p>
             )}
           </section>
 
           <section>
-            <h2>Dye</h2>
+            <h2>{t('print.dye')}</h2>
             <div className="ps-swatches">
               {DYES.map((d) => (
-                <Swatch key={d.id} color={d.color} label={d.name} active={s.dye === d.id} onClick={() => s.setDye(d.id)} />
+                <Swatch key={d.id} color={d.color} label={nameOf('dye', d.id, lang)} active={s.dye === d.id} onClick={() => s.setDye(d.id)} />
               ))}
             </div>
-            <p className="ps-note">Colour names only.</p>
+            <p className="ps-note">{t('print.dyeNote')}</p>
           </section>
 
           <section>
-            <h2>Ground cloth</h2>
+            <h2>{t('print.ground')}</h2>
             <div className="ps-swatches">
               {GROUNDS.map((g) => (
-                <Swatch key={g.id} color={g.color} label={g.name} active={s.ground === g.id} onClick={() => s.setGround(g.id)} />
+                <Swatch key={g.id} color={g.color} label={nameOf('ground', g.id, lang)} active={s.ground === g.id} onClick={() => s.setGround(g.id)} />
               ))}
             </div>
           </section>
 
           <section>
-            <h2>Colourways</h2>
+            <h2>{t('print.ways')}</h2>
             <div className="ps-chips">
               {COLOURWAYS.map((c) => (
-                <button key={c.id} className="ps-chip" onClick={() => s.applyColourway(c.id)} title={`Ground: ${getGround(c.ground).name} · outline ${getDye(c.outline).name}, filler ${getDye(c.fill).name}`}>
+                <button key={c.id} className="ps-chip" onClick={() => s.applyColourway(c.id)} title={t('print.wayTip', { ground: nameOf('ground', c.ground, lang), outline: nameOf('dye', c.outline, lang), fill: nameOf('dye', c.fill, lang) })}>
                   <span className="ps-chip-dots">
                     <i style={{ background: getGround(c.ground).color }} />
                     <i style={{ background: getDye(c.outline).color }} />
                     <i style={{ background: getDye(c.fill).color }} />
                   </span>
-                  {c.name}
+                  {nameOf('way', c.id, lang)}
                 </button>
               ))}
             </div>
-            <p className="ps-note">A colourway sets the ground and the outline dye. Print the outlines, then switch to the filler face and its dye.</p>
+            <p className="ps-note">{t('print.waysNote')}</p>
           </section>
 
           <section>
-            <h2>Repeat guide</h2>
-            <div className="ps-seg" role="group" aria-label="Repeat guide">
+            <h2>{t('print.guide')}</h2>
+            <div className="ps-seg" role="group" aria-label={t('print.guide')}>
               {GUIDES.map((g) => (
-                <button key={g.id} className={s.guides === g.id ? 'is-active' : ''} onClick={() => s.set({ guides: g.id })} aria-pressed={s.guides === g.id}>
-                  {g.label}
+                <button key={g} className={s.guides === g ? 'is-active' : ''} onClick={() => s.set({ guides: g })} aria-pressed={s.guides === g}>
+                  {t(`print.guide.${g}`)}
                 </button>
               ))}
             </div>
             <label className="ps-check">
               <input type="checkbox" checked={s.snap} onChange={(e) => s.set({ snap: e.target.checked })} />
-              Snap impressions to the guide
+              {t('print.snap')}
             </label>
           </section>
-          <p className="ps-foot">The blocks are designs made for this museum, not copies of documented traditional blocks.</p>
+          <p className="ps-foot">{t('print.foot')}</p>
         </aside>
       </div>
       <WallDialog state={send} setState={setSend} />

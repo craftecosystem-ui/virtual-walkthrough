@@ -1296,3 +1296,8 @@ a.ui-stat:active { transform: scale(0.995); }
   .tab.active, .ui-tab[aria-selected='true'] { outline: 2px solid Highlight; }
   .nav-item.active { outline: 2px solid Highlight; }
 }
+
+/* fields for Kashmiri, Sindhi and Urdu */
+:is(input, textarea):is([lang='ks'], [lang='sd'], [lang='ur']) {
+  direction: rtl;
+}

@@ -8,6 +8,8 @@
  * GET /api/health once (short timeout, retried with longer ones only when it times out); when it fails, `isOnline()` stays false and every
  * social feature hides itself. `?static` in the URL forces static mode.
  */
+import { tr } from '../i18n'
+import { isSaid, type SaidKey } from './said'
 import type { ContentCollection, ExhibitionText, MuseumContent } from '../content/types'
 import { CURRENT_EXHIBITION } from '../content/exhibition'
 
@@ -101,10 +103,13 @@ export interface MediaRecord {
 
 export class ApiError extends Error {
   readonly status: number
-  constructor(status: number, message: string) {
+  /** What the visitor reads, by its key (i18n/en.ts, `said.*`). Without one the message is for the staff and the log. */
+  readonly key?: SaidKey
+  constructor(status: number, message: string, key?: SaidKey) {
     super(message)
     this.name = 'ApiError'
     this.status = status
+    this.key = key
   }
 }
 
@@ -132,17 +137,17 @@ async function request<T>(method: Method, path: string, body?: unknown, timeoutM
         body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
       })
     } catch {
-      throw new ApiError(0, ctrl.signal.aborted ? 'The museum took too long to answer. Please try again.' : 'Couldn’t connect to the museum. Check your connection and try again.')
+      throw new ApiError(0, ctrl.signal.aborted ? 'timed out' : 'no connection', ctrl.signal.aborted ? 'said.slow' : 'said.noConnection')
     }
     const type = res.headers.get('content-type') ?? ''
     const data: unknown = type.includes('json') ? await res.json().catch(() => null) : null
     if (!res.ok) {
-      const msg = data && typeof data === 'object' && 'error' in data ? String((data as { error: unknown }).error) : 'Something went wrong. Please try again.'
-      throw new ApiError(res.status, msg)
+      const { error, key } = (data && typeof data === 'object' ? data : {}) as { error?: unknown; key?: unknown }
+      throw new ApiError(res.status, String(error ?? res.status), isSaid(key) ? key : undefined)
     }
     if (method === 'GET' && !type.includes('json')) {
       // e.g. the static host answered with index.html — treat as unavailable
-      throw new ApiError(res.status || 0, 'Something went wrong. Please try again.')
+      throw new ApiError(res.status || 0, 'not JSON')
     }
     return data as T
   } finally {
@@ -269,11 +274,8 @@ export const api = {
   },
 }
 
-/** Human-readable message for any thrown value. */
+/** What the visitor reads for any thrown value, in the visitor's language. */
 export function errorMessage(e: unknown) {
-  if (e instanceof ApiError) {
-    if (e.status === 429) return 'You are posting a little quickly — please wait a moment.'
-    return e.message
-  }
-  return 'Something went wrong. Please try again.'
+  if (e instanceof ApiError) return tr(e.key ?? (e.status === 429 ? 'said.posting' : 'said.wrong'))
+  return tr('said.wrong')
 }

@@ -13,7 +13,7 @@
   -webkit-backdrop-filter: blur(10px) saturate(0.9);
   backdrop-filter: blur(10px) saturate(0.9);
   color: var(--inspect-ink);
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: var(--font-ui);
   animation: inspect-fade-in 320ms ease-out both;
   overscroll-behavior: contain;
 }
@@ -35,7 +35,7 @@
   position: relative;
   min-height: 0;
   margin: clamp(12px, 2.4vw, 32px);
-  margin-right: 0;
+  margin-inline-end: 0;
   border-radius: 6px;
   overflow: hidden;
   background:
@@ -59,7 +59,7 @@
 .inspect-toolbar {
   position: absolute;
   top: 14px;
-  left: 14px;
+  inset-inline-start: 14px;
   display: flex;
   gap: 8px;
 }
@@ -69,7 +69,7 @@
   border: 1px solid rgba(43, 38, 33, 0.18);
   background: rgba(245, 241, 232, 0.86);
   color: var(--inspect-ink);
-  font: 500 12.5px/1 'Inter', system-ui, sans-serif;
+  font: 500 12.5px/1 var(--font-ui);
   letter-spacing: 0.04em;
   padding: 9px 14px;
   border-radius: 999px;
@@ -117,7 +117,7 @@
 .inspect-close {
   position: absolute;
   top: 14px;
-  right: 14px;
+  inset-inline-end: 14px;
 }
 
 .inspect-eyebrow {
@@ -130,7 +130,7 @@
 
 .inspect-title {
   margin: 0 0 14px;
-  font-family: 'Cormorant Garamond', 'Cormorant', Georgia, serif;
+  font-family: var(--font-display);
   font-weight: 500;
   font-size: clamp(28px, 3vw, 38px);
   line-height: 1.05;
@@ -193,7 +193,7 @@
   color: rgba(43, 38, 33, 0.55);
 }
 .inspect-related-title {
-  font-family: 'Cormorant Garamond', 'Cormorant', Georgia, serif;
+  font-family: var(--font-display);
   font-size: 21px;
   color: var(--inspect-ink);
 }

@@ -4,6 +4,7 @@
  * one navigates there and the museum boots with that exhibition's content.
  */
 import { useEffect, useState } from 'react'
+import { useT } from '../i18n'
 import { CURRENT_EXHIBITION } from '../content/exhibition'
 import './ExhibitionPicker.css'
 
@@ -26,6 +27,7 @@ function loadExhibitions(): Promise<PublicExhibition[]> {
 }
 
 export function ExhibitionPicker({ disabled = false }: { disabled?: boolean }) {
+  const t = useT()
   const [list, setList] = useState<PublicExhibition[]>([])
   useEffect(() => {
     if (new URLSearchParams(window.location.search).has('static')) return
@@ -38,8 +40,8 @@ export function ExhibitionPicker({ disabled = false }: { disabled?: boolean }) {
   if (list.length < 2) return null
   const current = CURRENT_EXHIBITION.id
   return (
-    <nav className="ui-expick" aria-label="Exhibitions">
-      <div className="ui-expick__label">Exhibitions</div>
+    <nav className="ui-expick" aria-label={t('expo.title')}>
+      <div className="ui-expick__label">{t('expo.title')}</div>
       <ul className="ui-expick__list">
         {list.map((e) => {
           const here = e.id === current

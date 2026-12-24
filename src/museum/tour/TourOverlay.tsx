@@ -1,9 +1,10 @@
 /** Guided-tour caption card + controls (bottom centre; top on phones). */
-import { useEffect } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import { TOUR_STOPS } from '../config/tour'
 import { useMuseum } from '../state/store'
 import { IconClose, IconInfo, IconNarration, IconNext, IconPause, IconPlay, IconPrev } from '../ui/icons'
-import { narrationSupported, tour, useTour } from './engine'
+import { onVoices } from '../ui/voice'
+import { canNarrate, tour, useTour } from './engine'
 import { usePhoto } from '../ui/PhotoMode'
 import { useLang, useT } from '../i18n'
 import { tourField } from '../i18n/tourText'
@@ -23,6 +24,7 @@ export function TourOverlay() {
   const panelOpen = useMuseum((s) => !!s.selection)
   const t = useT()
   const lang = useLang()
+  const voiced = useSyncExternalStore(onVoices, () => canNarrate(lang), () => false)
 
   // Leaving the museum view (e.g. hot reload back to entry) ends the tour.
   useEffect(() => {
@@ -128,7 +130,7 @@ export function TourOverlay() {
               <button type="button" className="ui-icon-btn" aria-label={t('tour.next')} data-tip={t('tour.nextTip')} disabled={index >= total - 1} onClick={() => tour.next()}>
                 <IconNext />
               </button>
-              {narrationSupported() && (
+              {voiced && (
                 <button
                   type="button"
                   className="ui-icon-btn"

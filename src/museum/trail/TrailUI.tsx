@@ -12,6 +12,10 @@ import { TRAIL } from '../config/amenities'
 import { drawMotif } from '../exhibits/motifs'
 import { useMuseum } from '../state/store'
 import { TRAIL_TOTAL, useTrail } from './trail'
+import { dayIn, format, getLang, numberIn, rich, tr, useLang, useT } from '../i18n'
+import { zoneName } from '../i18n/content'
+import { airy, brush, cutIn, readIn, space } from '../i18n/paint'
+import { ensureWallFonts } from '../materials/wallGraphics'
 import '../amenities/amenities.css'
 import { setting } from '../sutradhar/settings'
 
@@ -27,6 +31,8 @@ function IconMotif() {
 /* ------------------------------------------------------------------ */
 
 export function TrailButton() {
+  const t = useT()
+  const lang = useLang()
   const active = useTrail((s) => s.active)
   const found = useTrail((s) => s.found)
   const [open, setOpen] = useState(false)
@@ -40,7 +46,7 @@ export function TrailButton() {
     return () => window.removeEventListener('pointerdown', onDown, true)
   }, [open])
   if (!active) return null
-  const rooms = [...new Set(TRAIL.map((m) => m.place))]
+  const rooms = [...new Set(TRAIL.map((m) => m.zone))]
   return (
     <div className="ui-quality ui-trail" ref={rootRef}>
       <button
@@ -48,27 +54,27 @@ export function TrailButton() {
         className="ui-trail__btn"
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`Find the motifs trail: ${found.length} of ${TRAIL_TOTAL} found`}
-        data-tip={open ? undefined : 'Find the motifs'}
+        aria-label={t('trail.progress', { n: found.length, all: TRAIL_TOTAL })}
+        data-tip={open ? undefined : t('trail.title')}
         onClick={() => setOpen((v) => !v)}
       >
         <IconMotif />
         <span className="ui-trail__count">
-          {found.length}/{TRAIL_TOTAL}
+          {format('{n}/{all}', { n: found.length, all: TRAIL_TOTAL }, lang)}
         </span>
       </button>
       {open && (
-        <div className="ui-quality__menu ui-panel ui-trail__menu" role="dialog" aria-label="Find the motifs">
-          <div className="ui-kicker ui-quality__menu-title">Find the motifs</div>
-          <p className="ui-trail__lede">Eight small brass medallions are hidden around the museum, low on walls and columns. Click one when you spot it.</p>
+        <div className="ui-quality__menu ui-panel ui-trail__menu" role="dialog" aria-label={t('trail.title')}>
+          <div className="ui-kicker ui-quality__menu-title">{t('trail.title')}</div>
+          <p className="ui-trail__lede">{t('trail.lead')}</p>
           <ul className="ui-trail__rooms">
             {rooms.map((room) => {
-              const ms = TRAIL.filter((m) => m.place === room)
+              const ms = TRAIL.filter((m) => m.zone === room)
               const n = ms.filter((m) => found.includes(m.id)).length
               return (
                 <li key={room} className={n === ms.length ? 'is-done' : undefined}>
-                  <span>{room}</span>
-                  <span>{n === ms.length ? '✓' : `${n}/${ms.length}`}</span>
+                  <span>{zoneName(room, lang, room.startsWith('gallery-'))}</span>
+                  <span>{n === ms.length ? '✓' : format('{n}/{all}', { n, all: ms.length }, lang)}</span>
                 </li>
               )
             })}
@@ -76,11 +82,11 @@ export function TrailButton() {
           <div className="ui-trail__actions">
             {found.length === TRAIL_TOTAL && (
               <button type="button" className="ui-btn" onClick={() => useTrail.getState().setCelebrate(true)}>
-                Certificate
+                {t('trail.certificate')}
               </button>
             )}
             <button type="button" className="ui-btn ui-btn--ghost" onClick={() => useTrail.getState().reset()}>
-              Start again
+              {t('trail.again')}
             </button>
             <button
               type="button"
@@ -90,7 +96,7 @@ export function TrailButton() {
                 setOpen(false)
               }}
             >
-              Hide trail
+              {t('trail.hide')}
             </button>
           </div>
         </div>
@@ -102,16 +108,17 @@ export function TrailButton() {
 /* ------------------------------------------------------------------ */
 
 export function TrailStartCard() {
+  const t = useT()
   const active = useTrail((s) => s.active)
   const found = useTrail((s) => s.found.length)
   if (!setting('visit', 'trail')) return null
   return (
     <section className="ui-trail-card" aria-labelledby="ui-trail-card-title">
       <h3 className="ui-kicker" id="ui-trail-card-title">
-        For families & schools
+        {t('trail.families')}
       </h3>
       <p>
-        <strong>Find the motifs</strong> — eight small brass medallions, each stamped with a printing motif, are hidden around the museum. Spot them all to earn a certificate.
+        <strong>{t('trail.title')}</strong> — {t('trail.about')}
       </p>
       <button
         type="button"
@@ -126,13 +133,14 @@ export function TrailStartCard() {
           }
         }}
       >
-        {active ? `Hide the trail (${found}/${TRAIL_TOTAL} found)` : found ? `Resume the trail (${found}/${TRAIL_TOTAL})` : 'Start the trail'}
+        {active ? t('trail.hideCount', { n: found, all: TRAIL_TOTAL }) : found ? t('trail.resume', { n: found, all: TRAIL_TOTAL }) : t('trail.start')}
       </button>
     </section>
   )
 }
 
 export function TrailEntryLink({ onStart, disabled }: { onStart: () => void; disabled?: boolean }) {
+  const t = useT()
   if (!setting('visit', 'trail')) return null
   return (
     <button
@@ -144,7 +152,7 @@ export function TrailEntryLink({ onStart, disabled }: { onStart: () => void; dis
         onStart()
       }}
     >
-      Families & schools: find the motifs →
+      {t('trail.entry')} <span className="ui-onward" aria-hidden="true">→</span>
     </button>
   )
 }
@@ -153,15 +161,10 @@ export function TrailEntryLink({ onStart, disabled }: { onStart: () => void; dis
 /* Certificate                                                         */
 /* ------------------------------------------------------------------ */
 
-const SERIF = '"Cormorant Garamond", Georgia, serif'
-const SANS = 'Inter, "Helvetica Neue", Arial, sans-serif'
-
 export async function drawCertificate(name: string, date: Date): Promise<HTMLCanvasElement> {
-  try {
-    await Promise.all([document.fonts.load(`400 64px "Cormorant Garamond"`), document.fonts.load(`500 32px Inter`)])
-  } catch {
-    /* fonts optional */
-  }
+  const lang = getLang()
+  await ensureWallFonts(lang)
+  const SERIF = cutIn(lang), SANS = readIn(lang), slope = lang === 'en' ? 'italic ' : '', tall = airy(lang)
   const W = 1754
   const H = 1240 // A4 landscape at 150 dpi
   const cv = document.createElement('canvas')
@@ -183,47 +186,42 @@ export async function drawCertificate(name: string, date: Date): Promise<HTMLCan
     [W - 84, H - 84],
   ])
     drawMotif(g, 'rosette', x, y, 70, '#8a4a33')
+  brush(g, lang)
   g.textAlign = 'center'
   g.fillStyle = '#8a4a33'
   g.font = `500 26px ${SANS}`
-  const c = g as CanvasRenderingContext2D & { letterSpacing?: string }
-  if ('letterSpacing' in c) c.letterSpacing = '8px'
-  g.fillText('HAND BLOCK PRINTING — VIRTUAL MUSEUM', W / 2, 250)
-  if ('letterSpacing' in c) c.letterSpacing = '0px'
+  space(g, 8)
+  g.fillText(tr('trail.cert.museum').toUpperCase(), W / 2, 250, 1500)
+  space(g, 0)
   g.fillStyle = '#2e2a26'
-  g.font = `400 116px ${SERIF}`
-  g.fillText('Find the Motifs', W / 2, 390)
-  g.font = `italic 400 44px ${SERIF}`
+  g.font = `400 ${Math.round(116 / tall)}px ${SERIF}`
+  g.fillText(tr('trail.title'), W / 2, 390, 1500)
+  g.font = `${slope}400 ${Math.round(44 / Math.sqrt(tall))}px ${SERIF}`
   g.fillStyle = 'rgba(46,42,38,0.8)'
-  g.fillText('This certifies that', W / 2, 500)
-  g.font = `500 84px ${SERIF}`
+  g.fillText(tr('trail.cert.this'), W / 2, 500, 1500)
+  g.font = `500 ${Math.round(84 / tall)}px ${SERIF}`
   g.fillStyle = '#2e2a26'
-  g.fillText(name.trim() || 'A keen-eyed explorer', W / 2, 610)
+  g.fillText(name.trim() || tr('trail.cert.nobody'), W / 2, 610, 1500)
   g.fillStyle = '#8a4a33'
-  g.fillRect(W / 2 - 260, 640, 520, 2)
+  g.fillRect(W / 2 - 260, tall > 1.5 ? 662 : 640, 520, 2)
   g.font = `400 34px ${SANS}`
   g.fillStyle = 'rgba(46,42,38,0.85)'
-  g.fillText(`found all ${TRAIL_TOTAL} hidden motifs on the museum trail.`, W / 2, 720)
+  g.fillText(tr('trail.cert.found', { n: TRAIL_TOTAL }), W / 2, 720, 1500)
   // the eight motifs, stamped in a row
   const n = TRAIL.length
   const pitch = 150
   const x0 = W / 2 - ((n - 1) * pitch) / 2
   TRAIL.forEach((m, i) => drawMotif(g, m.motif, x0 + i * pitch, 850, 96, m.ink, { alpha: 0.92 }))
-  let dateText = date.toDateString()
-  try {
-    dateText = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'long', year: 'numeric' }).format(date)
-  } catch {
-    /* default */
-  }
   g.font = `400 28px ${SANS}`
   g.fillStyle = 'rgba(46,42,38,0.7)'
-  g.fillText(dateText, W / 2, 1010)
+  g.fillText(dayIn(getLang(), date), W / 2, 1010)
   g.font = `400 22px ${SANS}`
-  g.fillText('A keepsake from the virtual exhibition. The motifs are designs made for this museum.', W / 2, 1080)
+  g.fillText(tr('trail.cert.note'), W / 2, 1080, 1500)
   return cv
 }
 
 function CompletionCard() {
+  const t = useT()
   const celebrate = useTrail((s) => s.celebrate)
   const completedAt = useTrail((s) => s.completedAt)
   const [name, setName] = useState('')
@@ -268,21 +266,21 @@ function CompletionCard() {
             <MotifStamp key={m.id} motif={m.motif} ink={m.ink} />
           ))}
         </div>
-        <div className="ui-kicker">Trail complete</div>
+        <div className="ui-kicker">{t('trail.complete')}</div>
         <h2 id="ui-trail-done-title" className="ui-trail-done__title">
-          You found all {TRAIL_TOTAL} motifs
+          {t('trail.all', { n: TRAIL_TOTAL })}
         </h2>
-        <p>Well spotted. Add a name if you like, and download a certificate to keep or print.</p>
+        <p>{t('trail.done')}</p>
         <label className="ui-trail-done__label">
-          Name on the certificate (optional)
-          <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder="e.g. Class 5B" />
+          {t('trail.name')}
+          <input value={name} maxLength={40} onChange={(e) => setName(e.target.value)} placeholder={t('trail.name.example')} />
         </label>
         <div className="ui-trail-done__actions">
           <button type="button" className="ui-btn" disabled={busy} onClick={() => void download()}>
-            Download certificate (PNG)
+            {t('trail.download')}
           </button>
           <button type="button" className="ui-btn ui-btn--ghost" onClick={() => useTrail.getState().setCelebrate(false)}>
-            Close
+            {t('inspect.closeWord')}
           </button>
         </div>
       </div>
@@ -303,6 +301,8 @@ function MotifStamp({ motif, ink }: { motif: (typeof TRAIL)[number]['motif']; in
 }
 
 function FoundToast() {
+  const t = useT()
+  const lang = useLang()
   const last = useTrail((s) => s.lastFound)
   const count = useTrail((s) => s.found.length)
   const m = last ? TRAIL.find((x) => x.id === last) : undefined
@@ -312,8 +312,7 @@ function FoundToast() {
         <>
           <MotifStamp motif={m.motif} ink={m.ink} />
           <span>
-            <strong>Motif found</strong> — {count} of {TRAIL_TOTAL}
-            {count < TRAIL_TOTAL ? ' · keep looking' : ''}
+            {rich(t(count < TRAIL_TOTAL ? 'trail.found.more' : 'trail.found'), { found: <strong>{t('trail.motif')}</strong>, n: numberIn(lang, count), all: numberIn(lang, TRAIL_TOTAL) })}
           </span>
         </>
       )}

@@ -327,20 +327,18 @@ export interface TrailMedallion {
   position: Vec3
   facing: Compass
   zone: ZoneId
-  /** Where it is, for the progress card once found. */
-  place: string
 }
 
 export const TRAIL_SIZE = 0.15
 export const TRAIL: TrailMedallion[] = [
-  { id: 'm1', motif: 'rosette', ink: '#8a3b2b', position: [-2.6, 1.05, 12.0 + 0.18 + 0.006], facing: 'S', zone: 'atrium', place: 'Grand Atrium' },
-  { id: 'm2', motif: 'teardrop', ink: '#2c3f6b', position: [-4.8, 0.95, DIV + 0.03], facing: 'S', zone: 'reception', place: 'Reception' },
-  { id: 'm3', motif: 'star-lattice', ink: '#b7862f', position: [9.35, 1.2, SHOP.maxZ - 0.006], facing: 'N', zone: 'shop', place: 'Museum Shop' },
-  { id: 'm4', motif: 'leaf-trail', ink: '#3b5a3a', position: [-9.45, 1.0, LIB.minZ + 0.006], facing: 'S', zone: 'library', place: 'Reading Room & Library' },
-  { id: 'm5', motif: 'diamond', ink: '#8a3b2b', position: [-MUSEUM.passage.clearWidth / 2 + 0.006, 0.72, -9.0], facing: 'E', zone: 'passage', place: 'Central Passage' },
-  { id: 'm6', motif: 'rosette', ink: '#c9a35a', position: [-12.6, 1.0, -2.3 - 0.006], facing: 'N', zone: 'gallery-d', place: 'Gallery D' },
-  { id: 'm7', motif: 'star-lattice', ink: '#2a2522', position: [MUSEUM.wings.workshop.maxX - 0.02, 1.2, 6.1], facing: 'W', zone: 'workshop', place: 'Craft Workshop Hall' },
-  { id: 'm8', motif: 'teardrop', ink: '#7c2419', position: [MUSEUM.wings.courtyard.maxX - 0.035, 1.3, -31.6], facing: 'W', zone: 'courtyard', place: 'Dye Garden Courtyard' },
+  { id: 'm1', motif: 'rosette', ink: '#8a3b2b', position: [-2.6, 1.05, 12.0 + 0.18 + 0.006], facing: 'S', zone: 'atrium' },
+  { id: 'm2', motif: 'teardrop', ink: '#2c3f6b', position: [-4.8, 0.95, DIV + 0.03], facing: 'S', zone: 'reception' },
+  { id: 'm3', motif: 'star-lattice', ink: '#b7862f', position: [9.35, 1.2, SHOP.maxZ - 0.006], facing: 'N', zone: 'shop' },
+  { id: 'm4', motif: 'leaf-trail', ink: '#3b5a3a', position: [-9.45, 1.0, LIB.minZ + 0.006], facing: 'S', zone: 'library' },
+  { id: 'm5', motif: 'diamond', ink: '#8a3b2b', position: [-MUSEUM.passage.clearWidth / 2 + 0.006, 0.72, -9.0], facing: 'E', zone: 'passage' },
+  { id: 'm6', motif: 'rosette', ink: '#c9a35a', position: [-12.6, 1.0, -2.3 - 0.006], facing: 'N', zone: 'gallery-d' },
+  { id: 'm7', motif: 'star-lattice', ink: '#2a2522', position: [MUSEUM.wings.workshop.maxX - 0.02, 1.2, 6.1], facing: 'W', zone: 'workshop' },
+  { id: 'm8', motif: 'teardrop', ink: '#7c2419', position: [MUSEUM.wings.courtyard.maxX - 0.035, 1.3, -31.6], facing: 'W', zone: 'courtyard' },
 ]
 
 /** Unit outward normal [x, z] of a compass facing. */

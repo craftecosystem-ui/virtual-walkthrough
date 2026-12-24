@@ -18,14 +18,14 @@ const CSS = `
   text-align: center; color: #f5f1e8; opacity: 0; transition: opacity 1400ms ease;
   text-shadow: 0 2px 24px rgba(0,0,0,.45); }
 .ui-arrival__card.is-shown { opacity: 1; }
-.ui-arrival__kicker { font: 500 12px/1.4 Inter, system-ui, sans-serif; letter-spacing: .32em; text-transform: uppercase; opacity: .85; }
-.ui-arrival__title { font: 500 clamp(34px, 6vw, 72px)/1.05 'Cormorant Garamond', Cormorant, Garamond, 'Times New Roman', serif;
+.ui-arrival__kicker { font: 500 12px/1.4 var(--font-ui); letter-spacing: .32em; text-transform: uppercase; opacity: .85; }
+.ui-arrival__title { font: 500 clamp(34px, 6vw, 72px)/1.05 var(--font-display);
   margin: 14px 0 12px; letter-spacing: .01em; }
 .ui-arrival__rule { width: 42px; height: 1.5px; background: #c49a6c; margin: 0 auto 12px; }
-.ui-arrival__sub { font: 400 15px/1.4 'Cormorant Garamond', Cormorant, Garamond, serif; font-style: italic; opacity: .9; }
-.ui-arrival__skip { position: absolute; right: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(5.5vh - 16px);
+.ui-arrival__sub { font: 400 15px/1.4 var(--font-display); font-style: italic; opacity: .9; }
+.ui-arrival__skip { position: absolute; inset-inline-end: max(20px, env(safe-area-inset-right, 0px)); bottom: calc(5.5vh - 16px);
   pointer-events: auto; background: transparent; border: 1px solid rgba(245,241,232,.35); color: #f5f1e8;
-  font: 500 12px/1 Inter, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase;
+  font: 500 12px/1 var(--font-ui); letter-spacing: .14em; text-transform: uppercase;
   padding: 10px 16px; border-radius: 999px; cursor: pointer; opacity: 0; transition: opacity 600ms ease 900ms, background 200ms; }
 .ui-arrival.is-on .ui-arrival__skip { opacity: .85; }
 .ui-arrival__skip:hover, .ui-arrival__skip:focus-visible { background: rgba(245,241,232,.12); opacity: 1; outline: none; }

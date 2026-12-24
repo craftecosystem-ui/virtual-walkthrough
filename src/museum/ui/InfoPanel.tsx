@@ -8,7 +8,8 @@ import { VIDEOS } from '../config/videos'
 import { toggleFavorite } from '../api/social'
 import { CommentThread } from './Comments'
 import { IconClose, IconCube, IconHeart, IconPause, IconPlay } from './icons'
-import { loc, useLang, useT, type Lang, type T } from '../i18n'
+import { inWords, loc, useLang, useT, type Lang, type T, numberIn } from '../i18n'
+import { recordIn } from '../i18n/record'
 import { openExamine } from './deepzoom/deepZoomStore'
 import { MakerCard } from './MakerCard'
 import { ItemLinks } from './ItemLinks'
@@ -92,13 +93,13 @@ function resolve(sel: Selection, t: T = (k) => k, lang: Lang = 'en'): ViewModel 
         ...fact(t('info.region'), L(a, 'region')),
         ...fact(t('info.material'), L(a, 'material')),
         ...fact(t('info.technique'), L(a, 'technique')),
-        ...fact(t('info.year'), a.year),
+        ...fact(t('info.year'), a.year && inWords(lang, a.year)),
       ],
       paragraphs: [
         ...(L(a, 'description') ? [{ text: L(a, 'description')! }] : []),
         ...(L(a, 'context') ? [{ heading: t('info.context'), text: L(a, 'context')! }] : []),
       ],
-      metadata: a.metadata ? Object.entries(a.metadata) : undefined,
+      metadata: a.metadata ? recordIn(lang, a.metadata) : undefined,
       image: a.image,
       inspectId: block?.id,
       inspectLabel: t('info.inspectBlock'),
@@ -161,7 +162,7 @@ function resolve(sel: Selection, t: T = (k) => k, lang: Lang = 'en'): ViewModel 
     title: L(g, 'title') ?? g.title,
     facts: [],
     paragraphs: L(g, 'body') ? [{ text: L(g, 'body')! }] : [],
-    steps: (lang !== 'en' && g.i18n?.[lang]?.steps?.length ? g.i18n[lang]!.steps : undefined) ?? g.steps,
+    steps: loc(g, 'steps', lang),
   }
 }
 
@@ -278,8 +279,8 @@ export function InfoPanel() {
               <>
                 <div className="ui-kicker ui-info__section">{t('info.stages')}</div>
                 <ol className="ui-info__steps">
-                  {vm.steps.map((s) => (
-                    <li key={s}>{s}</li>
+                  {vm.steps.map((s, i) => (
+                    <li key={s} data-n={numberIn(lang, i + 1)}>{s}</li>
                   ))}
                 </ol>
               </>
@@ -298,7 +299,7 @@ export function InfoPanel() {
 
             {vm.related && (
               <button type="button" className="ui-info__link" tabIndex={open ? 0 : -1} onClick={() => select(vm.related!.selection)}>
-                {vm.related.label} →
+                {vm.related.label} <span className="ui-onward" aria-hidden="true">→</span>
               </button>
             )}
 

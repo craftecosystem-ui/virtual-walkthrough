@@ -1,0 +1,25 @@
+/* every language by its own name, with the English one beside it (Tongues.tsx) */
+.ui-tongues { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; max-height: min(440px, calc(100dvh - 190px)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ui-tongues__one { appearance: none; border: 0; background: transparent; color: var(--ink); border-radius: var(--radius-sm); min-height: 44px; padding: 4px 10px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; text-align: start; cursor: pointer; min-width: 0; text-decoration: none; }
+.ui-tongues__one:hover { background: rgba(43, 38, 33, .06); } .ui-tongues__one[aria-checked='true'] { color: var(--accent); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.ui-tongues__one:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ui-tongues__own { font: 500 15px/1.45 'Inter', 'Cloth Names', var(--font-indic-sans), system-ui, sans-serif; } .ui-tongues__one small { font: 400 11px/1.3 'Inter', system-ui, sans-serif; color: var(--muted); }
+.ui-tongues__draft { margin: 6px 4px 2px; padding: 8px 6px 0; border-top: 1px solid var(--hairline); font-size: 11.5px; line-height: 1.5; color: var(--muted); }
+.ui-lang .ui-quality__menu { width: min(344px, calc(100vw - 2 * var(--edge))); box-sizing: border-box; }
+.ui-lang .ui-tongues, .ui-langpick .ui-tongues { direction: ltr; }
+
+/* the button on the door and in the settings */
+.ui-langpick { pointer-events: auto; } .ui-langpick:not(.ui-entry__lang) { position: relative; }
+.ui-langpick__btn { appearance: none; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--hairline-strong); border-radius: 999px; background: rgba(251, 247, 240, .7); color: var(--ink); cursor: pointer; font: 500 14px/1.45 'Inter', 'Cloth Names', var(--font-indic-sans), system-ui, sans-serif; }
+.ui-langpick__btn:hover, .ui-langpick__btn[aria-expanded='true'] { border-color: var(--ink); } .ui-langpick__btn svg { width: 17px; height: 17px; flex: none; } .ui-langpick__btn svg:last-child { width: 11px; height: 11px; }
+.ui-langpick__list { position: absolute; z-index: 3; inset-inline-end: 0; bottom: calc(100% + 8px); width: min(344px, calc(100vw - 2 * var(--edge))); box-sizing: border-box; padding: 8px; background: var(--panel-solid); text-align: start; animation: ui-drop .22s var(--ease) both; }
+.ui-a11y__row--lang { flex-wrap: wrap; } .ui-langpick--in:has(.ui-langpick__list) { flex: 1 1 100%; } .ui-langpick--in .ui-langpick__list { position: static; width: 100%; margin-top: 10px; animation: none; } .ui-langpick--in .ui-tongues { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); max-height: none; }
+.ui-entry .ui-tongues__draft { margin: 8px auto 0; padding: 0; border: 0; max-width: 46ch; font-size: 11.5px; } .ui-entry .ui-langpick__list .ui-tongues__draft { margin: 6px 4px 2px; padding: 8px 6px 0; border-top: 1px solid var(--hairline); max-width: none; }
+/* letters that hang below the line are not cut by a name's own box */
+html:not(:lang(en)) .ui-favs__title { line-height: 1.6; }
+html:not(:lang(en)) .ui-drawer .ui-favs__title { white-space: normal; overflow-wrap: anywhere; line-height: 1.45; padding-block: .15em; }
+@media (max-width: 640px) { .ui-lang .ui-tongues { max-height: max(200px, calc(100dvh - 392px)); } .ui-entry .ui-entry__lang.ui-langpick { inset-inline: 0; margin: auto; width: fit-content; transform: none; } .ui-entry__lang .ui-langpick__list { inset-inline-end: auto; left: 50%; translate: -50% 0; } }
+@media (max-width: 640px) and (min-height: 441px) { .ui-entry { padding-bottom: calc(96px + var(--safe-b)); } }
+@media (max-height: 440px) { .ui-entry .ui-entry__lang.ui-langpick { margin: 0; inset-inline: auto calc(var(--edge) + var(--safe-r)); } .ui-tongues { max-height: calc(100dvh - 90px); } }
+/* the folded buttons of a phone: the list hangs from their panel, not from one of them */
+@media (max-width: 600px) { .ui-hud__fold .ui-quality { position: static; } }

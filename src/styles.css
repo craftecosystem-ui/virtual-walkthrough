@@ -284,8 +284,8 @@ button {
     transition-delay: 0.35s;
   }
   .ui-hud__actions .ui-icon-btn[data-tip]:last-child::after {
-    left: auto;
-    right: 0;
+    inset-inline-start: auto;
+    inset-inline-end: 0;
     transform: translate(0, -3px);
   }
   .ui-hud__actions .ui-icon-btn[data-tip]:last-child:hover::after {
@@ -357,7 +357,7 @@ button {
 .ui-hud__title {
   position: absolute;
   top: calc(var(--edge) + var(--safe-t));
-  left: calc(var(--edge) + var(--safe-l));
+  inset-inline-start: calc(var(--edge) + var(--safe-l));
   padding: 10px 16px 11px;
   max-width: calc(100vw - 2 * var(--edge) - 260px);
   text-shadow: 0 0 18px rgba(245, 241, 232, 0.9);
@@ -404,7 +404,7 @@ button {
 .ui-hud__actions {
   position: absolute;
   top: calc(var(--edge) + var(--safe-t));
-  right: calc(var(--edge) + var(--safe-r));
+  inset-inline-end: calc(var(--edge) + var(--safe-r));
   display: flex;
   align-items: center;
   gap: 2px;
@@ -428,7 +428,8 @@ button {
   align-items: center;
   gap: 7px;
   height: 38px;
-  padding: 0 10px 0 9px;
+  padding-block: 0;
+  padding-inline: 9px 10px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -460,7 +461,7 @@ button {
 .ui-quality__menu {
   position: absolute;
   top: calc(100% + 8px);
-  right: 0;
+  inset-inline-end: 0;
   min-width: 190px;
   margin: 0;
   padding: 6px;
@@ -485,7 +486,7 @@ button {
   background: transparent;
   cursor: pointer;
   font-size: 13px;
-  text-align: left;
+  text-align: start;
   color: var(--ink);
 }
 
@@ -558,7 +559,7 @@ button {
 .ui-info {
   position: fixed;
   top: calc(var(--edge) + var(--safe-t) + 64px);
-  right: calc(var(--edge) + var(--safe-r));
+  inset-inline-end: calc(var(--edge) + var(--safe-r));
   bottom: calc(var(--edge) + var(--safe-b));
   width: min(400px, calc(100vw - 2 * var(--edge)));
   display: flex;
@@ -592,13 +593,14 @@ button {
 
 .ui-info__head {
   position: relative;
-  padding: 22px 56px 0 24px;
+  padding-block: 22px 0;
+  padding-inline: 24px 56px;
 }
 
 .ui-info__close {
   position: absolute;
   top: 12px;
-  right: 12px;
+  inset-inline-end: 12px;
 }
 
 .ui-info__title {
@@ -615,7 +617,8 @@ button {
   align-items: center;
   gap: 6px;
   margin-top: 12px;
-  padding: 3px 9px 3px 8px;
+  padding-block: 3px;
+  padding-inline: 8px 9px;
   border: 1px dashed rgba(138, 90, 59, 0.55);
   border-radius: 999px;
   font-size: 10px;
@@ -721,11 +724,9 @@ button {
   margin: 6px 0 16px;
   padding: 0;
   list-style: none;
-  counter-reset: step;
 }
 
 .ui-info__steps li {
-  counter-increment: step;
   padding: 4px 10px;
   border: 1px solid var(--hairline-strong);
   border-radius: 999px;
@@ -733,10 +734,10 @@ button {
 }
 
 .ui-info__steps li::before {
-  content: counter(step) ' ';
+  content: attr(data-n) ' ';
   color: var(--accent);
   font-weight: 600;
-  margin-right: 4px;
+  margin-inline-end: 4px;
 }
 
 .ui-info__link {
@@ -775,8 +776,8 @@ button {
   .ui-info {
     z-index: 6;
     top: auto;
-    left: calc(var(--safe-l) + 8px);
-    right: calc(var(--safe-r) + 8px);
+    inset-inline-start: calc(var(--safe-l) + 8px);
+    inset-inline-end: calc(var(--safe-r) + 8px);
     bottom: 0;
     width: auto;
     max-height: min(64vh, 64dvh);
@@ -798,7 +799,8 @@ button {
     background: rgba(43, 38, 33, 0.18);
   }
   .ui-info__head {
-    padding: 10px 56px 0 20px;
+    padding-block: 10px 0;
+    padding-inline: 20px 56px;
   }
   .ui-info__close {
     top: 8px;
@@ -830,7 +832,7 @@ button {
 
 .ui-map {
   position: fixed;
-  left: calc(var(--edge) + var(--safe-l));
+  inset-inline-start: calc(var(--edge) + var(--safe-l));
   bottom: calc(var(--edge) + var(--safe-b));
   z-index: 2;
   transition: opacity 0.4s var(--ease);
@@ -846,13 +848,15 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 0 0 6px 2px;
+  margin-block: 0 6px;
+  margin-inline: 2px 0;
 }
 
 .ui-map__head .ui-icon-btn {
   width: 26px;
   height: 26px;
-  margin: -4px -4px -4px 0;
+  margin-block: -4px;
+  margin-inline: 0 -4px;
 }
 
 .ui-map__head .ui-icon-btn svg {
@@ -985,7 +989,8 @@ button {
   align-items: center;
   gap: 8px;
   height: 38px;
-  padding: 0 14px 0 11px;
+  padding-block: 0;
+  padding-inline: 11px 14px;
   border: 1px solid var(--hairline);
   border-radius: var(--radius);
   cursor: pointer;
@@ -1057,7 +1062,7 @@ button {
 .ui-help__close {
   position: absolute;
   top: 12px;
-  right: 12px;
+  inset-inline-end: 12px;
 }
 
 .ui-help__title {
@@ -1160,7 +1165,8 @@ button {
   align-items: center;
   gap: 14px;
   max-width: calc(100vw - 2 * var(--edge) - 360px);
-  padding: 8px 8px 8px 16px;
+  padding-block: 8px;
+  padding-inline: 16px 8px;
   font-size: 12px;
   color: #3e372f;
   opacity: 0;
@@ -1212,7 +1218,7 @@ button {
   .ui-hint {
     top: calc(var(--edge) + var(--safe-t) + 70px);
     bottom: auto;
-    left: calc(var(--edge) + var(--safe-l));
+    inset-inline-start: calc(var(--edge) + var(--safe-l));
     max-width: calc(100vw - 2 * var(--edge) - 56px - var(--safe-l) - var(--safe-r));
     transform: translateY(-6px);
     font-size: 11.5px;
@@ -1235,7 +1241,8 @@ button {
   align-items: center;
   gap: 10px;
   max-width: calc(100vw - 2 * var(--edge) - 300px);
-  padding: 9px 18px 9px 10px;
+  padding-block: 9px;
+  padding-inline: 10px 18px;
   border-radius: 999px;
   font-size: 12.5px;
   color: var(--ink);
@@ -1304,12 +1311,12 @@ button {
   .ui-prompt {
     top: calc(var(--edge) + var(--safe-t) + 70px);
     bottom: auto;
-    left: calc(var(--edge) + var(--safe-l));
+    inset-inline-start: calc(var(--edge) + var(--safe-l));
     max-width: calc(100vw - 2 * var(--edge) - 56px - var(--safe-l) - var(--safe-r));
     transform: translateY(-6px);
     font-size: 12px;
     white-space: normal;
-    text-align: left;
+    text-align: start;
   }
   .ui-prompt.is-visible {
     transform: none;
@@ -1325,7 +1332,7 @@ button {
 
 .ui-joy {
   position: fixed;
-  right: calc(var(--edge) + var(--safe-r) + 8px);
+  inset-inline-end: calc(var(--edge) + var(--safe-r) + 8px);
   bottom: calc(var(--edge) + var(--safe-b) + 8px);
   width: 124px;
   height: 124px;
@@ -1498,7 +1505,7 @@ button {
 .ui-hud__right {
   position: absolute;
   top: calc(var(--edge) + var(--safe-t));
-  right: calc(var(--edge) + var(--safe-r));
+  inset-inline-end: calc(var(--edge) + var(--safe-r));
   display: flex;
   align-items: flex-start;
   gap: 8px;
@@ -1507,7 +1514,7 @@ button {
 .ui-hud__right .ui-hud__actions {
   position: relative;
   top: auto;
-  right: auto;
+  inset-inline-end: auto;
 }
 
 .ui-icon-btn:disabled {
@@ -1572,7 +1579,8 @@ button {
   align-items: center;
   gap: 8px;
   height: 44px;
-  padding: 0 14px 0 12px;
+  padding-block: 0;
+  padding-inline: 12px 14px;
   border: 1px solid var(--hairline);
   border-radius: 999px;
   background: var(--panel);
@@ -1600,7 +1608,7 @@ button {
 }
 
 .ui-account__chip.is-signed-in {
-  padding-left: 6px;
+  padding-inline-start: 6px;
 }
 
 .ui-account__name {
@@ -1675,7 +1683,7 @@ a.ui-account__opt {
 }
 
 .ui-account__indent {
-  padding-left: 26px;
+  padding-inline-start: 26px;
   color: var(--muted);
 }
 
@@ -1710,20 +1718,20 @@ a.ui-account__opt {
   }
   .ui-account__menu {
     top: 0;
-    right: calc(100% + 8px);
+    inset-inline-end: calc(100% + 8px);
   }
 }
 
 /* Info panel additions ----------------------------------------------- */
 
 .ui-info__head {
-  padding-right: 96px;
+  padding-inline-end: 96px;
 }
 
 .ui-info__fav {
   position: absolute;
   top: 12px;
-  right: 52px;
+  inset-inline-end: 52px;
   color: var(--muted);
 }
 
@@ -1761,7 +1769,7 @@ a.ui-account__opt {
 
 @media (max-width: 720px) {
   .ui-info__head {
-    padding-right: 92px;
+    padding-inline-end: 92px;
   }
   .ui-info__fav {
     top: 8px;
@@ -1850,7 +1858,7 @@ a.ui-account__opt {
   color: var(--accent);
   font-size: 12.5px;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
   transition: background 0.2s var(--ease), border-color 0.2s var(--ease);
 }
 
@@ -2018,7 +2026,7 @@ a.ui-account__opt {
 .ui-drawer {
   position: fixed;
   top: calc(var(--edge) + var(--safe-t) + 64px);
-  right: calc(var(--edge) + var(--safe-r));
+  inset-inline-end: calc(var(--edge) + var(--safe-r));
   width: min(380px, calc(100vw - 2 * var(--edge)));
   max-height: calc(100vh - 2 * var(--edge) - 64px - var(--safe-t) - var(--safe-b));
   max-height: calc(100dvh - 2 * var(--edge) - 64px - var(--safe-t) - var(--safe-b));
@@ -2033,7 +2041,8 @@ a.ui-account__opt {
 
 .ui-drawer__head {
   position: relative;
-  padding: 20px 56px 14px 22px;
+  padding-block: 20px 14px;
+  padding-inline: 22px 56px;
   border-bottom: 1px solid var(--hairline);
 }
 
@@ -2048,7 +2057,7 @@ a.ui-account__opt {
 .ui-drawer__close {
   position: absolute;
   top: 12px;
-  right: 12px;
+  inset-inline-end: 12px;
 }
 
 .ui-drawer__body {
@@ -2117,7 +2126,7 @@ a.ui-account__opt {
   border: 0;
   background: none;
   cursor: pointer;
-  text-align: left;
+  text-align: start;
 }
 
 .ui-favs__thumb {
@@ -2193,8 +2202,8 @@ a.ui-account__opt {
 @media (max-width: 720px) {
   .ui-drawer {
     top: auto;
-    left: calc(var(--safe-l) + 8px);
-    right: calc(var(--safe-r) + 8px);
+    inset-inline-start: calc(var(--safe-l) + 8px);
+    inset-inline-end: calc(var(--safe-r) + 8px);
     bottom: 0;
     width: auto;
     max-height: min(70vh, 70dvh);
@@ -2214,7 +2223,8 @@ a.ui-account__opt {
     background: rgba(43, 38, 33, 0.18);
   }
   .ui-drawer__head {
-    padding: 8px 56px 12px 20px;
+    padding-block: 8px 12px;
+    padding-inline: 20px 56px;
   }
   .ui-drawer__close {
     top: 10px;
@@ -2234,7 +2244,8 @@ a.ui-account__opt {
   translate: -50% 0;
   width: min(540px, calc(100vw - 2 * var(--edge) - 2 * 330px));
   min-width: min(420px, calc(100vw - 2 * var(--edge)));
-  padding: 14px 16px 12px 20px;
+  padding-block: 14px 12px;
+  padding-inline: 20px 16px;
   pointer-events: auto;
   z-index: 3;
   background: rgba(247, 243, 235, 0.9);
@@ -2246,7 +2257,7 @@ a.ui-account__opt {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin-right: -6px;
+  margin-inline-end: -6px;
 }
 
 .ui-tour__top .ui-kicker {
@@ -2318,7 +2329,8 @@ a.ui-account__opt {
 
 .ui-tour__bar {
   height: 2px;
-  margin: 12px -16px 8px -20px;
+  margin-block: 12px 8px;
+  margin-inline: -20px -16px;
   background: var(--hairline);
   overflow: hidden;
 }
@@ -2336,7 +2348,7 @@ a.ui-account__opt {
   justify-content: space-between;
   gap: 8px;
   flex-wrap: wrap;
-  margin-left: -8px;
+  margin-inline-start: -8px;
 }
 
 .ui-tour__transport {
@@ -2359,7 +2371,8 @@ a.ui-account__opt {
   top: 50%;
   width: 20px;
   height: 1.5px;
-  margin: -0.75px 0 0 -10px;
+  margin-block: -0.75px 0;
+  margin-inline: -10px 0;
   background: currentColor;
   transform: rotate(-45deg);
   border-radius: 1px;
@@ -2372,7 +2385,7 @@ a.ui-account__opt {
 
 .ui-tour__controls > .ui-btn:only-child,
 .ui-tour__controls > .ui-btn + .ui-btn {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 /* Tablet / desktop: keep the caption card clear of the floor plan (bottom-left), the
@@ -2384,14 +2397,14 @@ a.ui-account__opt {
     --tour-map: 120px;
     --tour-clear-l: calc(var(--edge) + var(--safe-l) + var(--tour-map) + 16px);
     --tour-clear-r: calc(var(--edge) + var(--safe-r));
-    left: var(--tour-clear-l);
-    right: var(--tour-clear-r);
+    inset-inline-start: var(--tour-clear-l);
+    inset-inline-end: var(--tour-clear-r);
     translate: none;
     width: auto;
     min-width: 0;
     max-width: 520px;
-    margin-left: auto;
-    margin-right: 0;
+    margin-inline-start: auto;
+    margin-inline-end: 0;
   }
   .ui-tour.has-map {
     --tour-map: calc(min(380px, 30vw, calc((46vh - 40px) * 1.32)) + 22px);
@@ -2410,7 +2423,7 @@ a.ui-account__opt {
     left: var(--tour-side);
     right: var(--tour-side);
     max-width: 540px;
-    margin-right: auto;
+    margin-inline-end: auto;
   }
   .ui-tour.has-panel {
     --tour-side: max(var(--tour-clear-l), var(--tour-clear-r), calc(var(--edge) + var(--safe-r) + 416px));
@@ -2434,14 +2447,15 @@ a.ui-account__opt {
 /* Phones: caption card at the top, clear of the joystick and icon column */
 @media (max-width: 640px) {
   .ui-tour {
-    left: calc(var(--edge) + var(--safe-l));
-    right: auto;
+    inset-inline-start: calc(var(--edge) + var(--safe-l));
+    inset-inline-end: auto;
     top: calc(var(--edge) + var(--safe-t) + 66px);
     bottom: auto;
     translate: none;
     width: calc(100vw - 2 * var(--edge) - 58px - var(--safe-l) - var(--safe-r));
     min-width: 0;
-    padding: 11px 12px 8px 14px;
+    padding-block: 11px 8px;
+    padding-inline: 14px 12px;
     animation: ui-rise-sm 0.4s var(--ease) both;
   }
   .ui-tour__title {
@@ -2455,7 +2469,8 @@ a.ui-account__opt {
     display: none;
   }
   .ui-tour__bar {
-    margin: 9px -12px 4px -14px;
+    margin-block: 9px 4px;
+    margin-inline: -14px -12px;
   }
   .ui-tour__transport .ui-icon-btn {
     width: 36px;
@@ -2503,7 +2518,8 @@ a.ui-account__opt {
   align-items: center;
   gap: 10px;
   max-width: calc(100vw - 2 * var(--edge));
-  padding: 9px 16px 9px 13px;
+  padding-block: 9px;
+  padding-inline: 13px 16px;
   font-size: 12.5px;
   letter-spacing: 0.02em;
   color: var(--ink);
@@ -2550,7 +2566,8 @@ a.ui-account__opt {
   align-items: center;
   gap: 9px;
   height: 38px;
-  padding: 0 16px 0 10px;
+  padding-block: 0;
+  padding-inline: 10px 16px;
   border: 0;
   border-radius: var(--radius-sm);
   background: var(--accent);
@@ -2589,8 +2606,8 @@ a.ui-account__opt {
 
 @media (max-width: 640px) {
   .ui-photo__hint {
-    left: calc(var(--edge) + var(--safe-l));
-    right: calc(var(--edge) + var(--safe-r));
+    inset-inline-start: calc(var(--edge) + var(--safe-l));
+    inset-inline-end: calc(var(--edge) + var(--safe-r));
     translate: none;
     width: fit-content;
     max-width: none;

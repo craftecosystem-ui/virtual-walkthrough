@@ -12,11 +12,9 @@ import { compassVec, type Compass, type SignLine } from '../config/amenities'
 import type { MotifId } from '../config/exhibits'
 import { drawMotif, hashString, mulberry32 } from '../exhibits/motifs'
 import { zoneName } from '../i18n/content'
-import type { Lang } from '../i18n/core'
+import { translate, type Lang } from '../i18n/core'
+import { airy, brush, cutIn, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
-
-const SERIF = '"Cormorant Garamond", "Cormorant", Georgia, "Nirmala UI", "Noto Serif Devanagari", "Noto Serif Bengali", serif'
-const SANS = 'Inter, "Helvetica Neue", Helvetica, Arial, "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Bengali", sans-serif'
 
 function canvas(w: number, h: number) {
   const cv = document.createElement('canvas')
@@ -32,11 +30,6 @@ function finish(cv: HTMLCanvasElement) {
   t.generateMipmaps = true
   t.minFilter = THREE.LinearMipmapLinearFilter
   return t
-}
-
-function spacing(ctx: CanvasRenderingContext2D, px: number, em: number) {
-  const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
-  if ('letterSpacing' in c) c.letterSpacing = `${(em * px).toFixed(2)}px`
 }
 
 /** Shrink a font size until `text` fits `maxW`. */
@@ -84,7 +77,8 @@ function arrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number,
 
 /** Plaque (w × h m): pale card, dark name. */
 export async function plaqueTexture(line: SignLine, lang: Lang, w: number, h: number): Promise<THREE.CanvasTexture> {
-  await ensureWallFonts()
+  await ensureWallFonts(lang)
+  const SERIF = cutIn(lang), SANS = readIn(lang)
   const s = 1200
   const { cv, ctx } = canvas(Math.round(w * s), Math.round(h * s))
   const W = cv.width
@@ -98,29 +92,31 @@ export async function plaqueTexture(line: SignLine, lang: Lang, w: number, h: nu
   }
   const name = zoneName(line.zone, lang)
   const en = lang === 'en' ? '' : zoneName(line.zone, 'en')
-  ctx.textAlign = 'left'
+  const { from, bar } = brush(ctx, lang)
+  ctx.textAlign = 'start'
   ctx.textBaseline = 'alphabetic'
   const pad = W * 0.1
   // brass rule + name
   ctx.fillStyle = '#9a7434'
-  ctx.fillRect(pad, H * 0.22, W * 0.12, Math.max(2, H * 0.018))
-  const size = fit(ctx, name, 500, H * 0.3, SERIF, W - pad * 2)
+  bar(pad, H * (lang === 'en' ? 0.22 : 0.14), W * 0.12, Math.max(2, H * 0.018), W)
+  const size = fit(ctx, name, 500, (H * 0.3) / airy(lang), SERIF, W - pad * 2)
   ctx.fillStyle = '#2e2a26'
   ctx.font = `500 ${size}px ${SERIF}`
-  ctx.fillText(name, pad, en ? H * 0.58 : H * 0.66)
+  ctx.fillText(name, from(pad, W), en ? H * 0.58 : H * 0.66)
   if (en) {
     const es = fit(ctx, en.toUpperCase(), 500, H * 0.1, SANS, W - pad * 2)
     ctx.font = `500 ${es}px ${SANS}`
-    spacing(ctx, es, 0.18)
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${(es * 0.18).toFixed(2)}px`
     ctx.fillStyle = 'rgba(46,42,38,0.66)'
-    ctx.fillText(en.toUpperCase(), pad, H * 0.8)
+    ctx.fillText(en.toUpperCase(), from(pad, W), H * 0.86)
   }
   return finish(cv)
 }
 
 /** Totem face (w × h m): walnut-ink ground, brass kicker + destination lines with relative arrows. */
 export async function totemTexture(lines: SignLine[], facing: Compass, lang: Lang, w: number, h: number): Promise<THREE.CanvasTexture> {
-  await ensureWallFonts()
+  await ensureWallFonts(lang)
+  const SERIF = cutIn(lang), SANS = readIn(lang)
   const s = 700
   const { cv, ctx } = canvas(Math.round(w * s), Math.round(h * s))
   const W = cv.width
@@ -136,30 +132,32 @@ export async function totemTexture(lines: SignLine[], facing: Compass, lang: Lan
   const pad = W * 0.12
   ctx.fillStyle = brass
   ctx.textBaseline = 'alphabetic'
-  const kick = lang === 'hi' ? 'मार्ग' : lang === 'bn' ? 'পথনির্দেশ' : 'WAYFINDING'
+  ctx.textAlign = 'start'
+  const { from, bar } = brush(ctx, lang)
+  const kick = translate(lang, 'sign.wayfinding').toUpperCase()
   ctx.font = `500 ${W * 0.06}px ${SANS}`
-  spacing(ctx, W * 0.06, lang === 'en' ? 0.3 : 0)
-  ctx.fillText(kick, pad, H * 0.08)
-  spacing(ctx, W * 0.06, 0)
-  ctx.fillRect(pad, H * 0.1, W * 0.16, Math.max(2, W * 0.008))
+  space(ctx, W * 0.06 * 0.3)
+  ctx.fillText(kick, from(pad, W), H * 0.08, W - pad * 1.6)
+  space(ctx, 0)
+  bar(pad, H * 0.1, W * 0.16, Math.max(2, W * 0.008), W)
   const top = H * 0.16
   const rowH = Math.min(H * 0.13, (H * 0.8) / Math.max(1, lines.length))
   lines.forEach((ln, i) => {
     const y = top + rowH * (i + 0.5)
     const aS = rowH * 0.46
-    if (ln.dir) arrow(ctx, pad + aS * 0.5, y - aS * 0.05, aS, arrowAngle(facing, ln.dir), brass)
+    if (ln.dir) arrow(ctx, from(pad + aS * 0.5, W), y - aS * 0.05, aS, arrowAngle(facing, ln.dir), brass)
     const tx = pad + aS * 1.35
     const name = zoneName(ln.zone, lang)
-    const size = fit(ctx, name, 500, rowH * 0.34, SERIF, W - tx - pad * 0.6)
+    const size = fit(ctx, name, 500, (rowH * 0.34) / airy(lang), SERIF, W - tx - pad * 0.6)
     ctx.fillStyle = '#efe3c8'
     ctx.font = `500 ${size}px ${SERIF}`
-    ctx.fillText(name, tx, y + size * 0.1)
+    ctx.fillText(name, from(tx, W), y + size * 0.1)
     if (lang !== 'en') {
       const en = zoneName(ln.zone, 'en')
       const es = fit(ctx, en, 400, rowH * 0.15, SANS, W - tx - pad * 0.6)
       ctx.font = `400 ${es}px ${SANS}`
       ctx.fillStyle = 'rgba(239,227,200,0.62)'
-      ctx.fillText(en, tx, y + size * 0.1 + es * 1.5)
+      ctx.fillText(en, from(tx, W), y + size * 0.1 + es * (airy(lang) > 1.5 ? 2.3 : 1.7))
     }
     // hairline between rows
     ctx.fillStyle = 'rgba(210,174,106,0.22)'

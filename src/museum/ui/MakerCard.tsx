@@ -10,6 +10,8 @@ import { EXHIBITS } from '../config/exhibits'
 import { SCENE_OBJECTS } from '../config/objects'
 import { findPublicArtisan, safeUrl } from '../content/artisans'
 import type { Selection } from '../state/store'
+import { useLang, useT } from '../i18n'
+import { linkIn } from '../i18n/link'
 import './MakerCard.css'
 
 const EXCERPT = 180
@@ -27,31 +29,33 @@ function artisanIdFor(sel: Selection | null): string | undefined {
 }
 
 export function MakerCard({ selection, tabIndex }: { selection: Selection | null; tabIndex?: number }) {
+  const t = useT()
+  const lang = useLang()
   const maker = findPublicArtisan(artisanIdFor(selection))
   const [broken, setBroken] = useState<string | null>(null)
   if (!maker) return null
   const bio = maker.bio.length > EXCERPT ? `${maker.bio.slice(0, EXCERPT).replace(/\s+\S*$/, '')}…` : maker.bio
   const links = [
-    { label: 'Visit the maker', href: safeUrl(maker.website) },
-    { label: 'Commission', href: safeUrl(maker.commissionUrl) },
-    { label: 'Buy (fair trade)', href: safeUrl(maker.shopUrl) },
+    { label: t('maker.visit'), href: safeUrl(maker.website) },
+    { label: t('maker.commission'), href: safeUrl(maker.commissionUrl) },
+    { label: t('maker.buy'), href: safeUrl(maker.shopUrl) },
   ].filter((l): l is { label: string; href: string } => !!l.href)
   const portrait = maker.portrait && broken !== maker.portrait ? maker.portrait : ''
   const initials = maker.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()
 
   return (
     <section className="ui-maker" aria-labelledby={`ui-maker-${maker.id}`}>
-      <div className="ui-kicker ui-info__section">Meet the maker</div>
+      <div className="ui-kicker ui-info__section">{t('maker.meet')}</div>
       <div className="ui-maker__row">
         {portrait ? (
-          <img className="ui-maker__portrait" src={portrait} alt={`Portrait of ${maker.name}`} loading="lazy" decoding="async" onError={() => setBroken(portrait)} />
+          <img className="ui-maker__portrait" src={portrait} alt={t('maker.portrait', { name: maker.name })} loading="lazy" decoding="async" onError={() => setBroken(portrait)} />
         ) : (
           <div className="ui-maker__portrait ui-maker__portrait--empty" aria-hidden="true">{initials}</div>
         )}
         <div className="ui-maker__who">
           <div className="ui-maker__name" id={`ui-maker-${maker.id}`}>{maker.name}</div>
           {(maker.craft || maker.cluster) && <div className="ui-maker__meta">{[maker.craft, maker.cluster].filter(Boolean).join(' · ')}</div>}
-          {maker.verified &&<span className="ui-maker__badge ui-maker__badge--ok">Verified by the workshop</span>}
+          {maker.verified && <span className="ui-maker__badge ui-maker__badge--ok">{t('maker.verified')}</span>}
         </div>
       </div>
       {bio && <p className="ui-maker__bio">{bio}</p>}
@@ -61,8 +65,8 @@ export function MakerCard({ selection, tabIndex }: { selection: Selection | null
             {l.label} ↗
           </a>
         ))}
-        <a className="ui-maker__more" href={`/makers/${encodeURIComponent(maker.id)}`} target="_blank" rel="noopener" tabIndex={tabIndex}>
-          Full profile →
+        <a className="ui-maker__more" href={linkIn(lang)(`/makers/${encodeURIComponent(maker.id)}`)} target="_blank" rel="noopener" tabIndex={tabIndex}>
+          {t('maker.profile')} <span className="ui-onward" aria-hidden="true">→</span>
         </a>
       </div>
     </section>

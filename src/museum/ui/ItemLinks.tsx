@@ -9,24 +9,28 @@
 import { SCENE_OBJECTS } from '../config/objects'
 import { resolveHref } from '../content/artisans'
 import type { Selection } from '../state/store'
+import { inWords, useLang, useT } from '../i18n'
+import { linkIn } from '../i18n/link'
 
 export function ItemLinks({ selection, tabIndex }: { selection: Selection | null; tabIndex?: number }) {
+  const t = useT()
+  const lang = useLang()
   if (selection?.kind !== 'object') return null
   const o = SCENE_OBJECTS.find((x) => x.id === selection.id)
   const links = (o?.links ?? []).map((l) => ({ ...l, href: resolveHref(l.label, l.href, o?.artisanId) })).filter((l): l is typeof l & { href: string } => !!l.href)
   if (!o || !links.length) return null
   return (
-    <section className="ui-links" aria-label="Links">
-      <div className="ui-kicker ui-info__section">{o.kind === 'resource-board' ? 'Resources' : 'Links'}</div>
+    <section className="ui-links" aria-label={t('links.title')}>
+      <div className="ui-kicker ui-info__section">{o.kind === 'resource-board' ? t('links.resources') : t('links.title')}</div>
       <ul className="ui-links__list">
         {links.map((l) => {
           const external = /^https?:/i.test(l.href)
           return (
             <li key={l.label} className="ui-links__item">
-              <a className="ui-btn ui-btn--ghost ui-links__btn" href={l.href} target="_blank" rel={external ? 'noopener noreferrer' : 'noopener'} tabIndex={tabIndex}>
-                {l.label} {external ? '↗' : '→'}
+              <a className="ui-btn ui-btn--ghost ui-links__btn" href={linkIn(lang)(l.href)} target="_blank" rel={external ? 'noopener noreferrer' : 'noopener'} tabIndex={tabIndex}>
+                {inWords(lang, l.label)} {external ? '↗' : <span className="ui-onward" aria-hidden="true">→</span>}
               </a>
-              {l.note && <span className="ui-links__note">{l.note}</span>}
+              {l.note && <span className="ui-links__note">{inWords(lang, l.note)}</span>}
             </li>
           )
         })}

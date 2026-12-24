@@ -4,6 +4,7 @@
  * Nothing here throws into React: failures surface as returned error messages.
  */
 import { itemKey, useMuseum, type SelectionKind } from '../state/store'
+import { tr } from '../i18n'
 import { api, checkBackend, errorMessage, type User } from './client'
 import { googleSignedOut } from './google'
 
@@ -90,7 +91,7 @@ export async function toggleFavorite(kind: SelectionKind, id: string) {
   const s = useMuseum.getState()
   if (!s.online) return
   if (!s.user) {
-    s.openAuth('Sign in to keep a list of your favourite works.')
+    s.openAuth(tr('social.signInFavs'))
     return
   }
   const key = itemKey(kind, id)

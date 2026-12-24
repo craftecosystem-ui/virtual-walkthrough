@@ -3,7 +3,8 @@
  * the 3D canvas at its current resolution with a small caption strip, Esc exits.
  */
 import { useEffect, useRef, useState } from 'react'
-import { rich, useT } from '../i18n'
+import { getLang, rich, tr, useT } from '../i18n'
+import { airy, brush, cutIn, facesOf } from '../i18n/paint'
 import { create } from 'zustand'
 import { useMuseum } from '../state/store'
 import { tour, useTour } from '../tour/engine'
@@ -14,7 +15,6 @@ import { QUALITY_PRESETS } from '../config/quality'
 import { SITE } from '../../site'
 import { setting } from '../sutradhar/settings'
 
-export const CAPTION = 'Hand Block Printing — Virtual Exhibition'
 
 export const usePhoto = create<{ on: boolean; flash: number }>(() => ({ on: false, flash: 0 }))
 
@@ -87,9 +87,13 @@ function drawCaption(canvas: HTMLCanvasElement) {
   const ctx = canvas.getContext('2d')!
   const s = Math.max(0.5, Math.min(canvas.width, canvas.height * 1.6) / 1600)
   const pad = 26 * s
-  const font = `500 ${Math.round(24 * s)}px 'Cormorant Garamond', Cormorant, Garamond, 'Times New Roman', serif`
+  const lang = getLang()
+  const { from, bar, rtl } = brush(ctx, lang)
+  const W = canvas.width
+  const font = `500 ${Math.round((24 * s) / (airy(lang) > 1.5 ? 1.35 : 1))}px ${cutIn(lang)}`
   ctx.font = font
-  const textW = ctx.measureText(CAPTION).width
+  const text = tr('photo.caption')
+  const textW = ctx.measureText(text).width
   const ruleW = 22 * s
   const gap = 12 * s
   const boxH = 46 * s
@@ -102,16 +106,17 @@ function drawCaption(canvas: HTMLCanvasElement) {
   ctx.shadowBlur = 18 * s
   ctx.shadowOffsetY = 4 * s
   ctx.beginPath()
-  ctx.roundRect(x, y, boxW, boxH, 6 * s)
+  ctx.roundRect(rtl ? W - x - boxW : x, y, boxW, boxH, 6 * s)
   ctx.fill()
   ctx.restore()
   // accent rule, then the caption
   ctx.fillStyle = '#8a5a3b'
-  ctx.fillRect(x + pad * 0.8, y + boxH / 2 - 0.75 * s, ruleW, Math.max(1, 1.5 * s))
+  bar(x + pad * 0.8, y + boxH / 2 - 0.75 * s, ruleW, Math.max(1, 1.5 * s), W)
   ctx.fillStyle = '#2b2621'
   ctx.textBaseline = 'middle'
   ctx.font = font
-  ctx.fillText(CAPTION, x + pad * 0.8 + ruleW + gap, y + boxH / 2 + 1 * s)
+  ctx.textAlign = 'start'
+  ctx.fillText(text, from(x + pad * 0.8 + ruleW + gap, W), y + boxH / 2 + 1 * s)
 }
 
 const stamp = () => {
@@ -128,7 +133,7 @@ export async function capturePhoto(): Promise<boolean> {
   capturing = true
   try {
     try {
-      await document.fonts?.load(`500 24px 'Cormorant Garamond'`)
+      await Promise.all([document.fonts?.load(`500 24px 'Cormorant Garamond'`), facesOf(getLang())])
     } catch {
       /* fall back to the serif stack */
     }
@@ -260,7 +265,7 @@ function RayTraceToggle() {
         <span
           role="status"
           aria-live="polite"
-          style={{ font: '500 11px/1.2 Inter, system-ui, sans-serif', letterSpacing: '0.04em', color: 'var(--ink-soft, #6b6157)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', padding: '0 4px' }}
+          style={{ font: '500 11px/1.2 var(--font-ui)', letterSpacing: '0.04em', color: 'var(--ink-soft, #6b6157)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', padding: '0 4px' }}
         >
           {label}
         </span>
@@ -272,7 +277,7 @@ function RayTraceToggle() {
         aria-label={t('photo.raytraceHint')}
         title={t('photo.raytraceHint')}
         onClick={() => setEnabled(!on)}
-        style={{ width: 'auto', padding: '0 10px', font: '600 11px/1 Inter, system-ui, sans-serif', letterSpacing: '0.08em', textTransform: 'uppercase' }}
+        style={{ width: 'auto', padding: '0 10px', font: '600 11px/1 var(--font-ui)', letterSpacing: '0.08em', textTransform: 'uppercase' }}
       >
         {t('photo.raytrace')}
       </button>

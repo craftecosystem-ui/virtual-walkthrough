@@ -10,6 +10,8 @@
 import * as THREE from 'three'
 import type { MotifId } from '../config/exhibits'
 import { drawMotif, hashString, mulberry32, paintCottonGround } from '../exhibits/motifs'
+import { translate, type Lang } from '../i18n/core'
+import { brush, cutIn, lined, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
 
 const cache = new Map<string, THREE.Texture>()
@@ -216,17 +218,12 @@ export function sampleBookSpread(seed = 1): THREE.CanvasTexture {
 /* Typography                                                          */
 /* ------------------------------------------------------------------ */
 
-const SERIF = '"Cormorant Garamond", "Cormorant", Georgia, serif'
-const SANS = 'Inter, "Helvetica Neue", Helvetica, Arial, sans-serif'
-
-function spacing(ctx: CanvasRenderingContext2D, em: number, px: number) {
-  const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string }
-  if ('letterSpacing' in c) c.letterSpacing = `${(em * px).toFixed(2)}px`
-}
+const spacing = (ctx: CanvasRenderingContext2D, em: number, px: number) => space(ctx, em * px)
 
 /** Framed Resources board (0.9 × 1.25 m by default), dark-on-plaster lettering. */
-export async function resourceBoardTexture(items: { label: string; note?: string }[], w = 0.9, h = 1.25): Promise<THREE.CanvasTexture> {
-  await ensureWallFonts()
+export async function resourceBoardTexture(items: { label: string; note?: string }[], lang: Lang, w = 0.9, h = 1.25): Promise<THREE.CanvasTexture> {
+  await ensureWallFonts(lang)
+  const SERIF = cutIn(lang), SANS = readIn(lang)
   const s = 900 / w
   const { cv, ctx } = canvas(Math.round(w * s), Math.round(h * s))
   const W = cv.width
@@ -234,22 +231,24 @@ export async function resourceBoardTexture(items: { label: string; note?: string
   ctx.fillStyle = '#f3eee4'
   ctx.fillRect(0, 0, W, H)
   const m = (v: number) => v * s
+  const { from, bar } = brush(ctx, lang)
   const L = m(0.09)
+  const x0 = from(L, W)
   ctx.fillStyle = '#8a4a33'
   ctx.font = `500 ${m(0.024)}px ${SANS}`
   spacing(ctx, 0.3, m(0.024))
-  ctx.fillText('READING ROOM', L, m(0.14))
+  ctx.fillText(translate(lang, 'board.kicker'), x0, m(0.14))
   ctx.fillStyle = '#2e2a26'
   ctx.font = `400 ${m(0.1)}px ${SERIF}`
   spacing(ctx, 0, m(0.1))
-  ctx.fillText('Resources', L - m(0.004), m(0.25))
+  ctx.fillText(translate(lang, 'board.title'), from(L - m(0.004), W), m(0.25), W - 1.6 * L)
   ctx.fillStyle = '#8a4a33'
-  ctx.fillRect(L, m(0.29), m(0.12), Math.max(2, m(0.003)))
+  bar(L, m(lang === 'ur' || lang === 'ks' ? 0.33 : 0.29), m(0.12), Math.max(2, m(0.003)), W)
   let y = m(0.4)
   for (const it of items) {
     ctx.fillStyle = '#2e2a26'
     ctx.font = `500 ${m(0.036)}px ${SANS}`
-    ctx.fillText(it.label, L, y)
+    ctx.fillText(lined(it.label, lang), x0, y)
     if (it.note) {
       ctx.fillStyle = 'rgba(46,42,38,0.7)'
       ctx.font = `400 ${m(0.024)}px ${SANS}`
@@ -260,18 +259,18 @@ export async function resourceBoardTexture(items: { label: string; note?: string
       for (const wd of words) {
         const t = line ? `${line} ${wd}` : wd
         if (ctx.measureText(t).width > W - 2 * L && line) {
-          ctx.fillText(line, L, yy)
+          ctx.fillText(lined(line, lang), x0, yy)
           yy += m(0.034)
           line = wd
         } else line = t
       }
-      if (line) ctx.fillText(line, L, yy)
+      if (line) ctx.fillText(lined(line, lang), x0, yy)
       y = yy + m(0.095)
     } else y += m(0.1)
   }
   ctx.fillStyle = 'rgba(46,42,38,0.55)'
   ctx.font = `400 ${m(0.022)}px ${SANS}`
-  ctx.fillText('Select this board to open the links', L, H - m(0.08))
+  ctx.fillText(translate(lang, 'board.select'), x0, H - m(0.08), W - 2 * L)
   const t = finish(cv)
   return t
 }
@@ -290,8 +289,8 @@ function loadImage(src: string): Promise<HTMLImageElement | null> {
  * Credits panel: brass-coloured kicker, fillet, the partner logo (PNG or SVG — SVGs are
  * rasterised at the panel's full resolution) on a pale limestone ground.
  */
-export async function creditsTexture(kicker: string, logo: string, w: number, h: number): Promise<THREE.CanvasTexture> {
-  await ensureWallFonts()
+export async function creditsTexture(kicker: string, logo: string, w: number, h: number, lang: Lang): Promise<THREE.CanvasTexture> {
+  await ensureWallFonts(lang)
   const s = Math.min(1100, 4096 / Math.max(w, h))
   const { cv, ctx } = canvas(Math.round(w * s), Math.round(h * s))
   const W = cv.width
@@ -308,9 +307,10 @@ export async function creditsTexture(kicker: string, logo: string, w: number, h:
   // kicker (letter-spaced small caps, bronze)
   ctx.fillStyle = '#5e4320'
   ctx.textAlign = 'center'
-  ctx.font = `600 ${m(0.064)}px ${SANS}`
+  brush(ctx, lang)
+  ctx.font = `600 ${m(0.064)}px ${readIn(lang)}`
   spacing(ctx, 0.3, m(0.064))
-  ctx.fillText(kicker.toUpperCase(), W / 2 + m(0.01), m(0.19))
+  ctx.fillText(kicker.toUpperCase(), W / 2 + m(0.01), m(0.19), W * 0.9)
   spacing(ctx, 0, m(0.064))
   ctx.fillStyle = '#9a7434'
   ctx.fillRect(W / 2 - m(0.11), m(0.245), m(0.22), Math.max(2, m(0.005)))

@@ -6,60 +6,61 @@
  * library (src/museum/exhibits/motifs.ts) — generic forms, not documented traditional designs.
  */
 import type { MotifId } from '../config/exhibits'
+import { translate, type Lang } from '../i18n/core'
+import type { DictKey } from '../i18n/en'
 import type { Motif, MotifPrimitive } from '../exhibits/motifs'
+
+/** What a block, dye, ground or colourway is called: `print.<kind>.<id>` in i18n/en.ts. */
+export const nameOf = (kind: 'block' | 'dye' | 'ground' | 'way', id: string, lang: Lang) => translate(lang, `print.${kind}.${id}` as DictKey)
 
 export type BlockId = MotifId | 'border'
 export type BlockLayer = 'all' | 'outline' | 'fill'
 
 export interface BlockDef {
   id: BlockId
-  name: string
   /** Rectangular blocks (the border) are `aspect` times as long as they are deep. */
   aspect: number
 }
 
 export const BLOCKS: BlockDef[] = [
-  { id: 'rosette', name: 'Rosette', aspect: 1 },
-  { id: 'teardrop', name: 'Teardrop', aspect: 1 },
-  { id: 'star-lattice', name: 'Star lattice', aspect: 1 },
-  { id: 'leaf-trail', name: 'Leaf trail', aspect: 1 },
-  { id: 'diamond', name: 'Lozenge', aspect: 1 },
-  { id: 'border', name: 'Border', aspect: 3 },
+  { id: 'rosette', aspect: 1 },
+  { id: 'teardrop', aspect: 1 },
+  { id: 'star-lattice', aspect: 1 },
+  { id: 'leaf-trail', aspect: 1 },
+  { id: 'diamond', aspect: 1 },
+  { id: 'border', aspect: 3 },
 ]
 
 export const getBlock = (id: BlockId) => BLOCKS.find((b) => b.id === id) ?? BLOCKS[0]
 
 export interface DyeDef {
   id: string
-  /** Colour name as shown to the visitor. */
-  name: string
   color: string
 }
 
 export const DYES: DyeDef[] = [
-  { id: 'indigo', name: 'Indigo', color: '#27406b' },
-  { id: 'pale-indigo', name: 'Pale indigo', color: '#5b7aa6' },
-  { id: 'madder', name: 'Madder red', color: '#9b3326' },
-  { id: 'madder-rose', name: 'Madder rose', color: '#c0645a' },
-  { id: 'ochre', name: 'Ochre', color: '#b7862f' },
-  { id: 'rust', name: 'Rust', color: '#8e4a24' },
-  { id: 'iron-black', name: 'Iron black', color: '#2a2522' },
+  { id: 'indigo', color: '#27406b' },
+  { id: 'pale-indigo', color: '#5b7aa6' },
+  { id: 'madder', color: '#9b3326' },
+  { id: 'madder-rose', color: '#c0645a' },
+  { id: 'ochre', color: '#b7862f' },
+  { id: 'rust', color: '#8e4a24' },
+  { id: 'iron-black', color: '#2a2522' },
 ]
 
 export const getDye = (id: string) => DYES.find((d) => d.id === id) ?? DYES[0]
 
 export interface GroundDef {
   id: string
-  name: string
   color: string
 }
 
 export const GROUNDS: GroundDef[] = [
-  { id: 'unbleached', name: 'Unbleached cotton', color: '#ece2cc' },
-  { id: 'off-white', name: 'Off-white cotton', color: '#f4efe4' },
-  { id: 'pale-ochre', name: 'Pale ochre wash', color: '#e8d3a3' },
-  { id: 'rose', name: 'Rose wash', color: '#ecd3c6' },
-  { id: 'stone', name: 'Stone grey wash', color: '#dcd8cc' },
+  { id: 'unbleached', color: '#ece2cc' },
+  { id: 'off-white', color: '#f4efe4' },
+  { id: 'pale-ochre', color: '#e8d3a3' },
+  { id: 'rose', color: '#ecd3c6' },
+  { id: 'stone', color: '#dcd8cc' },
 ]
 
 export const getGround = (id: string) => GROUNDS.find((g) => g.id === id) ?? GROUNDS[0]
@@ -67,18 +68,17 @@ export const getGround = (id: string) => GROUNDS.find((g) => g.id === id) ?? GRO
 /** Quick-start colourways: a ground plus an outline dye and a filler dye. */
 export interface Colourway {
   id: string
-  name: string
   ground: string
   outline: string
   fill: string
 }
 
 export const COLOURWAYS: Colourway[] = [
-  { id: 'indigo-unbleached', name: 'Indigo on unbleached', ground: 'unbleached', outline: 'indigo', fill: 'pale-indigo' },
-  { id: 'madder-black', name: 'Madder & iron black', ground: 'off-white', outline: 'iron-black', fill: 'madder' },
-  { id: 'ochre-indigo', name: 'Ochre & indigo', ground: 'unbleached', outline: 'indigo', fill: 'ochre' },
-  { id: 'rust-ochre', name: 'Rust on ochre', ground: 'pale-ochre', outline: 'rust', fill: 'madder-rose' },
-  { id: 'black-rose', name: 'Iron black on rose', ground: 'rose', outline: 'iron-black', fill: 'madder' },
+  { id: 'indigo-unbleached', ground: 'unbleached', outline: 'indigo', fill: 'pale-indigo' },
+  { id: 'madder-black', ground: 'off-white', outline: 'iron-black', fill: 'madder' },
+  { id: 'ochre-indigo', ground: 'unbleached', outline: 'indigo', fill: 'ochre' },
+  { id: 'rust-ochre', ground: 'pale-ochre', outline: 'rust', fill: 'madder-rose' },
+  { id: 'black-rose', ground: 'rose', outline: 'iron-black', fill: 'madder' },
 ]
 
 /* ------------------------------------------------------------------ */

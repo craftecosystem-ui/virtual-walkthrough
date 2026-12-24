@@ -2,6 +2,8 @@
  * Artwork texture loading with graceful failure. A missing or broken image never
  * breaks rendering: it resolves to an intentional "image unavailable" card.
  */
+import { getLang, tr } from '../i18n'
+import { brush, paint, readIn } from '../i18n/paint'
 import * as THREE from 'three'
 import { useMuseum } from '../state/store'
 
@@ -34,16 +36,21 @@ function unavailableTexture(aspect: number): THREE.Texture {
   c.width = w
   c.height = h
   const g = c.getContext('2d')!
-  g.fillStyle = '#ebe5da'
-  g.fillRect(0, 0, w, h)
-  g.strokeStyle = '#b9ae9e'
-  g.lineWidth = 2
-  g.strokeRect(14, 14, w - 28, h - 28)
-  g.fillStyle = '#8a7f71'
-  g.textAlign = 'center'
-  g.font = '500 22px Inter, system-ui, sans-serif'
-  g.fillText('IMAGE UNAVAILABLE', w / 2, h / 2 + 8)
   const t = new THREE.CanvasTexture(c)
+  const lang = getLang()
+  paint(lang, () => {
+    brush(g, lang)
+    g.fillStyle = '#ebe5da'
+    g.fillRect(0, 0, w, h)
+    g.strokeStyle = '#b9ae9e'
+    g.lineWidth = 2
+    g.strokeRect(14, 14, w - 28, h - 28)
+    g.fillStyle = '#8a7f71'
+    g.textAlign = 'center'
+    g.font = `500 22px ${readIn(lang)}`
+    g.fillText(tr('image.unavailable'), w / 2, h / 2 + 8, w - 48)
+    t.needsUpdate = true
+  })
   t.colorSpace = THREE.SRGBColorSpace
   return t
 }

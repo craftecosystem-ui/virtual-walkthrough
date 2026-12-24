@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMuseum } from '../state/store'
 import { IconClose } from './icons'
 import { useTour } from '../tour/engine'
-import { useT, type T } from '../i18n'
+import { rich, useT, type T } from '../i18n'
 import { useFocusTrap } from '../a11y/focus'
 import { A11ySettings } from '../a11y/A11ySettings'
 import { TrailStartCard } from '../trail/TrailUI'
@@ -171,28 +171,15 @@ function HintStrip({ entered, coarse, suppressed }: { entered: boolean; coarse: 
   const shown = entered && stage === 'on' && !suppressed
   const setVisible = (v: boolean) => setStage(v ? 'on' : 'done')
 
-  // [label, text, is a key]
-  const items: [string, string, boolean][] = coarse
-    ? [
-        [t('hint.drag'), t('hint.toLook'), false],
-        [t('hint.joystick'), t('hint.toWalk'), false],
-        [t('hint.tap'), t('hint.anArtwork'), false],
-      ]
-    : [
-        [t('hint.drag'), t('hint.toLook'), false],
-        ['W A S D', t('hint.toWalk'), true],
-        [t('hint.click'), t('hint.anArtwork'), false],
-        ['H', t('hint.forHelp'), true],
-      ]
+  const items: ReactNode[] = coarse
+    ? [t('hint.look'), t('hint.walkTouch'), t('hint.tap')]
+    : [t('hint.look'), rich(t('hint.walk'), { keys: <K>W A S D</K> }), t('hint.click'), rich(t('hint.help'), { key: <K>H</K> })]
 
   return (
     <div className={`ui-hint ui-panel${shown ? ' is-visible' : ''}`} role="status" aria-hidden={!shown || undefined}>
       <div className="ui-hint__items">
-        {items.map(([k, v, isKey]) => (
-          <span key={k}>
-            {!isKey ? <strong style={{ fontWeight: 600 }}>{k}</strong> : <K>{k}</K>}
-            {v}
-          </span>
+        {items.map((item, i) => (
+          <span key={i}>{item}</span>
         ))}
       </div>
       <button type="button" className="ui-icon-btn" aria-label={t('hint.dismiss')} tabIndex={shown ? 0 : -1} onClick={() => setVisible(false)}>

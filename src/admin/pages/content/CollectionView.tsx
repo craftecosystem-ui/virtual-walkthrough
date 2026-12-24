@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { ContentCollection } from '../../../museum/content/types'
 import { api, type ContentStamp, type Item, type SavedItem } from '../../api'
 import { getSelectedExhibition } from '../../exhibitionsApi'
-import { FIELDS, SURFACE_GROUPS, ZONE_NAMES, getPath, itemZone, setPath, surfaceRange, template } from '../../fields'
+import { FIELDS, LANGS, SURFACE_GROUPS, ZONE_NAMES, getPath, itemZone, setPath, surfaceRange, template } from '../../fields'
 import { forgetRecent } from '../../recent'
 import {
   Badge,
@@ -116,8 +116,7 @@ export function CollectionView({
     { id: 'placeholder', label: ISSUE_LABEL.placeholder },
     ...(hasMedia ? [{ id: 'media' as const, label: ISSUE_LABEL.media }] : []),
     ...(hasAlt ? [{ id: 'alt' as const, label: ISSUE_LABEL.alt }] : []),
-    { id: 'hi', label: ISSUE_LABEL.hi },
-    { id: 'bn', label: ISSUE_LABEL.bn },
+    ...LANGS.map((l) => ({ id: l.id, label: ISSUE_LABEL[l.id] })),
     ...(hasSurface ? [{ id: 'placement' as const, label: ISSUE_LABEL.placement }] : []),
   ]
 

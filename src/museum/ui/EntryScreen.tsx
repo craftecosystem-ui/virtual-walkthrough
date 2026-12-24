@@ -6,9 +6,10 @@ import { ExhibitionPicker } from './ExhibitionPicker'
 import { requestAmbientStart } from './audio'
 import { tour } from '../tour/engine'
 import { suppressArrival } from '../navigation/ArrivalFlight'
-import { useLang, useLoc, useT } from '../i18n'
+import { numberIn, useLang, useLoc, useT } from '../i18n'
 import type { DictKey } from '../i18n/en'
 import { LanguageSwitch } from './LanguageMenu'
+import { DraftNote } from './Tongues'
 import { useFocusTrap } from '../a11y/focus'
 import { TrailEntryLink } from '../trail/TrailUI'
 import { useFit } from './useFit'
@@ -266,7 +267,7 @@ export function EntryScreen() {
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={pct}
-                  aria-valuetext={`${label} ${pct}%`}
+                  aria-valuetext={`${label} ${numberIn(lang, pct)}%`}
                   aria-label={t('entry.loading')}
                 >
                   <div className="ui-progress__meta" aria-hidden="true">
@@ -312,6 +313,7 @@ export function EntryScreen() {
             {t('entry.guide')}
           </a>
           <ExhibitionPicker disabled={leaving} />
+          <DraftNote />
         </div>
       </div>
 

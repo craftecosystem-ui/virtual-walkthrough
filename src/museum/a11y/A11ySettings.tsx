@@ -48,15 +48,15 @@ export function A11ySettings() {
         {ROWS.map((r) => (
           <Toggle key={r.flag} flag={r.flag} label={t(r.label)} note={t(r.note)} />
         ))}
-        <li className="ui-a11y__row">
+        <li className="ui-a11y__row ui-a11y__row--lang">
           <span className="ui-a11y__text">
             <span>{t('lang.label')}</span>
           </span>
-          <LanguageSwitch />
+          <LanguageSwitch within />
         </li>
       </ul>
       <p className="ui-a11y__guide">
-        <a href={`/guide${lang === 'en' ? '' : `?lang=${lang}`}`}>{t('help.guideLink')} →</a>
+        <a href={`/guide${lang === 'en' ? '' : `?lang=${lang}`}`}>{t('help.guideLink')} <span className="ui-onward" aria-hidden="true">→</span></a>
       </p>
     </section>
   )

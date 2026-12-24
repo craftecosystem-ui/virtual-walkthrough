@@ -16,6 +16,8 @@ import * as THREE from 'three'
 import { drawMotif, hashString, mulberry32, paintCottonGround } from '../exhibits/motifs'
 import { DYES } from '../studio/palette'
 import { DESIGN_H, DESIGN_W } from '../studio/printEngine'
+import { inWords, translate, useLang, type Lang } from '../i18n'
+import { brush, cutIn, middled, paint, readIn, space, type Brush } from '../i18n/paint'
 import { approvedPrints, type WallPrint } from '../studio/printsApi'
 import { designCanvas, useStudio } from '../studio/studioStore'
 import { box, Builder, lathe, Parts, rbox, useBuilt, type V3 } from './kit'
@@ -27,13 +29,16 @@ import { fp, geoKey, num, str, type ModelProps } from './types'
 /* Shared helpers                                                      */
 /* ------------------------------------------------------------------ */
 
-function textCanvas(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
+function textCanvas(w: number, h: number, lang: Lang, draw: (g: CanvasRenderingContext2D, at: Brush) => void) {
   const cv = document.createElement('canvas')
   cv.width = w
   cv.height = h
   const g = cv.getContext('2d')!
-  draw(g)
   const t = new THREE.CanvasTexture(cv)
+  paint(lang, () => {
+    draw(g, brush(g, lang))
+    t.needsUpdate = true
+  })
   t.colorSpace = THREE.SRGBColorSpace
   t.anisotropy = 8
   return t
@@ -65,9 +70,11 @@ function addBlock(b: Builder, p: V3, w: number, d: number, rotY: number) {
 /* Demo cloth (before the visitor prints)                              */
 /* ------------------------------------------------------------------ */
 
-let demo: HTMLCanvasElement | null = null
-function demoCloth(): HTMLCanvasElement {
-  if (demo) return demo
+const demos = new Map<Lang, HTMLCanvasElement>()
+/** `done` is called when the words are painted again in the letters of the language. */
+function demoCloth(lang: Lang, done?: () => void): HTMLCanvasElement {
+  const have = demos.get(lang)
+  if (have) return have
   const cv = document.createElement('canvas')
   cv.width = DESIGN_W / 2
   cv.height = DESIGN_H / 2
@@ -86,16 +93,24 @@ function demoCloth(): HTMLCanvasElement {
   ]
   for (const [x, y] of pts)
     drawMotif(g, 'rosette', x, y, s, '#27406b', { composite: 'multiply', alpha: 0.82 + r() * 0.12, rng: r, voids: 0.4, mottle: 0.45, grain: 0.3, bleed: 0.4, rotation: (r() - 0.5) * 0.02 })
-  g.save()
-  g.fillStyle = 'rgba(80, 60, 40, 0.55)'
-  g.font = "italic 500 30px 'Cormorant Garamond', Georgia, serif"
-  g.textAlign = 'center'
-  g.fillText('Print it yourself', cv.width * 0.62, cv.height * 0.56)
-  g.font = "500 13px Inter, system-ui, sans-serif"
-  g.fillStyle = 'rgba(80, 60, 40, 0.5)'
-  g.fillText('C L I C K   T H E   T A B L E   T O   B E G I N', cv.width * 0.62, cv.height * 0.56 + 30)
-  g.restore()
-  demo = cv
+  const x = cv.width * 0.62
+  const y = cv.height * 0.56
+  const bare = g.getImageData(0, y - 60, cv.width, 120)
+  paint(lang, () => {
+    g.putImageData(bare, 0, y - 60)
+    g.save()
+    brush(g, lang)
+    g.textAlign = 'center'
+    g.fillStyle = 'rgba(80, 60, 40, 0.55)'
+    middled(g, translate(lang, 'print.title'), x, y - 10, 30, (px) => `${lang === 'en' ? 'italic ' : ''}500 ${px}px ${cutIn(lang)}`, cv.width * 0.7, 46)
+    g.fillStyle = 'rgba(80, 60, 40, 0.5)'
+    space(g, 5)
+    middled(g, translate(lang, 'print.begin'), x, y + 26, 13, (px) => `500 ${px}px ${readIn(lang)}`, cv.width * 0.72, 24)
+    space(g, 0)
+    g.restore()
+    done?.()
+  })
+  demos.set(lang, cv)
   return cv
 }
 
@@ -129,23 +144,24 @@ export function PrintStudioTable({ config }: ModelProps) {
   const clothD = clothW * 0.75
   const clothX = -W / 2 + 0.07 + clothW / 2
 
+  const lang = useLang()
   const version = useStudio((s) => s.version)
   const hasDesign = useStudio((s) => s.ops.length > 0)
 
   const tex = useMemo(() => {
-    const t = new THREE.CanvasTexture(demoCloth())
+    const t = new THREE.CanvasTexture(designCanvas())
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
     return t
   }, [])
   useEffect(() => {
-    const src = hasDesign ? designCanvas() : demoCloth()
+    const src = hasDesign ? designCanvas() : demoCloth(lang, () => void (tex.needsUpdate = true))
     if (tex.image !== src) {
       tex.image = src
       tex.dispose() // new size → reallocate
     }
     tex.needsUpdate = true
-  }, [tex, hasDesign, version])
+  }, [tex, hasDesign, version, lang])
   useEffect(() => () => tex.dispose(), [tex])
 
   const clothMat = useMemo(() => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95, metalness: 0, envMapIntensity: 0.4 }), [tex])
@@ -156,7 +172,7 @@ export function PrintStudioTable({ config }: ModelProps) {
 
   const signTex = useMemo(
     () =>
-      textCanvas(512, 200, (g) => {
+      textCanvas(512, 200, lang, (g) => {
         g.fillStyle = '#f3ede1'
         g.fillRect(0, 0, 512, 200)
         g.strokeStyle = 'rgba(43,38,33,0.25)'
@@ -164,13 +180,11 @@ export function PrintStudioTable({ config }: ModelProps) {
         g.strokeRect(10, 10, 492, 180)
         g.fillStyle = '#2b2621'
         g.textAlign = 'center'
-        g.font = "500 54px 'Cormorant Garamond', Georgia, serif"
-        g.fillText('Print it yourself', 256, 96)
+        middled(g, translate(lang, 'print.title'), 256, 80, 54, (px) => `500 ${px}px ${cutIn(lang)}`, 470, 92)
         g.fillStyle = '#6f665c'
-        g.font = "500 20px Inter, system-ui, sans-serif"
-        g.fillText('STUDIO · CLICK THE TABLE TO BEGIN', 256, 146)
+        middled(g, translate(lang, 'print.sign'), 256, 143, 20, (px) => `500 ${px}px ${readIn(lang)}`, 470, 40)
       }),
-    [],
+    [lang],
   )
   useEffect(() => () => signTex.dispose(), [signTex])
 
@@ -262,21 +276,22 @@ function potGeo() {
 const CELL_PX = 384
 const CELL_PY = 288
 
-function emptyCell(g: CanvasRenderingContext2D, x: number, y: number, i: number) {
+function emptyCell(g: CanvasRenderingContext2D, x: number, y: number, i: number, lang: Lang) {
   const r = mulberry32(hashString(`wall-empty-${i}`))
   g.save()
   g.translate(x, y)
   paintCottonGround(g, CELL_PX, CELL_PY, '#e9dfca', r, { threadPx: 1.2, unevenness: 0.5, noise: 0 })
   g.fillStyle = 'rgba(90, 70, 50, 0.32)'
   g.textAlign = 'center'
-  g.font = "italic 26px 'Cormorant Garamond', Georgia, serif"
-  g.fillText('awaiting a visitor’s print', CELL_PX / 2, CELL_PY / 2 + 8)
+  brush(g, lang)
+  middled(g, translate(lang, 'print.wallEmpty'), CELL_PX / 2, CELL_PY / 2, 26, (px) => `${lang === 'en' ? 'italic ' : ''}${px}px ${cutIn(lang)}`, CELL_PX - 40, 80)
   g.restore()
 }
 
-function nameTag(g: CanvasRenderingContext2D, x: number, y: number, name: string) {
+function nameTag(g: CanvasRenderingContext2D, x: number, y: number, name: string, lang: Lang) {
   g.save()
-  g.font = "500 15px Inter, system-ui, sans-serif"
+  brush(g, lang)
+  g.font = `500 15px ${readIn(lang)}`
   const label = name.length > 26 ? `${name.slice(0, 25)}…` : name
   const w = Math.min(CELL_PX - 20, g.measureText(label).width + 20)
   const tx = x + CELL_PX - w - 10
@@ -286,8 +301,8 @@ function nameTag(g: CanvasRenderingContext2D, x: number, y: number, name: string
   g.strokeStyle = 'rgba(43, 38, 33, 0.2)'
   g.strokeRect(tx + 0.5, ty + 0.5, w - 1, 23)
   g.fillStyle = '#3a332c'
-  g.textAlign = 'left'
-  g.fillText(label, tx + 10, ty + 17, w - 20)
+  g.textAlign = 'center'
+  g.fillText(label, tx + w / 2, ty + 17, w - 20)
   g.restore()
 }
 
@@ -308,7 +323,8 @@ export function VisitorsWall({ config }: ModelProps) {
   const rows = Math.max(1, Math.round(num(config, 'rows', 3)))
   const width = num(config, 'width', 6.2)
   const bottom = num(config, 'bottom', 1.0)
-  const title = str(config, 'title', 'The Visitors’ Wall')
+  const lang = useLang()
+  const title = str(config, 'title', '')
   const pitchX = width / cols
   const fw = pitchX * 0.82 // frame width
   const fh = fw * 0.78
@@ -331,12 +347,17 @@ export function VisitorsWall({ config }: ModelProps) {
     cv.width = CELL_PX * cols
     cv.height = CELL_PY * rows
     const g = cv.getContext('2d')!
-    for (let i = 0; i < n; i++) emptyCell(g, (i % cols) * CELL_PX, Math.floor(i / cols) * CELL_PY, i)
     const t = new THREE.CanvasTexture(cv)
+    const filled = new Set<number>()
+    paint(lang, () => {
+      for (let i = 0; i < n; i++) if (!filled.has(i)) emptyCell(g, (i % cols) * CELL_PX, Math.floor(i / cols) * CELL_PY, i, lang)
+      t.needsUpdate = true
+    })
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
+    t.userData.filled = filled
     return t
-  }, [cols, rows, n])
+  }, [cols, rows, n, lang])
   useEffect(() => () => atlas.dispose(), [atlas])
 
   // fill the atlas as prints arrive (newest top-left)
@@ -344,12 +365,14 @@ export function VisitorsWall({ config }: ModelProps) {
     if (!prints.length) return
     let alive = true
     const cv = atlas.image as HTMLCanvasElement
+    const filled = atlas.userData.filled as Set<number>
     const g = cv.getContext('2d')!
     void Promise.all(
       prints.map(async (p, i) => {
         try {
           const img = await loadImage(p.url)
           if (!alive) return
+          filled.add(i)
           const x = (i % cols) * CELL_PX
           const y = Math.floor(i / cols) * CELL_PY
           // cover-fit the print into its 4:3 cell
@@ -362,7 +385,7 @@ export function VisitorsWall({ config }: ModelProps) {
           g.clip()
           g.drawImage(img, x + (CELL_PX - w) / 2, y + (CELL_PY - h) / 2, w, h)
           g.restore()
-          nameTag(g, x, y, p.displayName || 'Anonymous visitor')
+          nameTag(g, x, y, p.displayName || translate(lang, 'print.anonymous'), lang)
           atlas.needsUpdate = true
         } catch {
           /* keep the empty cloth */
@@ -372,7 +395,7 @@ export function VisitorsWall({ config }: ModelProps) {
     return () => {
       alive = false
     }
-  }, [prints, atlas, cols])
+  }, [prints, atlas, cols, lang])
 
   const cellCenter = (i: number): [number, number] => {
     const c = i % cols
@@ -432,17 +455,15 @@ export function VisitorsWall({ config }: ModelProps) {
 
   const plaque = useMemo(
     () =>
-      textCanvas(1024, 256, (g) => {
+      textCanvas(1024, 256, lang, (g, { from }) => {
         g.clearRect(0, 0, 1024, 256)
         g.fillStyle = '#2b2621'
-        g.textAlign = 'left'
-        g.font = "500 92px 'Cormorant Garamond', Georgia, serif"
-        g.fillText(title, 8, 112)
+        g.textAlign = 'start'
+        middled(g, title ? inWords(lang, title) : translate(lang, 'print.wall'), from(8, 1024), 84, 92, (px) => `500 ${px}px ${cutIn(lang)}`, 1000, 130)
         g.fillStyle = '#5d544b'
-        g.font = "500 26px Inter, system-ui, sans-serif"
-        g.fillText('PRINTS MADE BY VISITORS IN THE STUDIO · SHOWN AFTER REVIEW', 12, 176)
+        middled(g, translate(lang, 'print.wallLine'), from(12, 1024), 190, 26, (px) => `500 ${px}px ${readIn(lang)}`, 1000, 56)
       }),
-    [title],
+    [title, lang],
   )
   useEffect(() => () => plaque.dispose(), [plaque])
   const plaqueW = 2.4

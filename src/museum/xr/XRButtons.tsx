@@ -1,6 +1,7 @@
 /** HUD "Enter VR" button — rendered only when navigator.xr supports immersive-vr. */
 import { useEffect, useState } from 'react'
 import { useMuseum } from '../state/store'
+import { tr, useT } from '../i18n'
 import { liveToast } from '../live/store'
 import { useXRMode, vrStore, xrSupported } from './xrStore'
 import { setting } from '../sutradhar/settings'
@@ -28,6 +29,7 @@ export function useVRSupported() {
 }
 
 export function VRHudButton() {
+  const t = useT()
   const supported = useVRSupported()
   const mode = useXRMode((s) => s.mode)
   const [busy, setBusy] = useState(false)
@@ -37,8 +39,8 @@ export function VRHudButton() {
     <button
       type="button"
       className="ui-icon-btn"
-      aria-label={inVR ? 'Exit VR' : 'Enter VR'}
-      data-tip={inVR ? 'Exit VR' : 'Enter VR'}
+      aria-label={t(inVR ? 'vr.exit' : 'vr.enter')}
+      data-tip={t(inVR ? 'vr.exit' : 'vr.enter')}
       aria-pressed={inVR}
       disabled={busy || mode === 'ar'}
       onClick={async () => {
@@ -54,7 +56,7 @@ export function VRHudButton() {
           await vrStore.enterVR()
         } catch (e) {
           console.warn('[museum] VR start failed:', e)
-          liveToast('VR couldn’t start on this device. Please try again.')
+          liveToast(tr('vr.failed'))
         } finally {
           setBusy(false)
         }

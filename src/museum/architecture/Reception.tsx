@@ -3,6 +3,7 @@
  * a portal onto the Grand Atrium (v2), timber reception desk and the
  * orientation / welcome wall.
  */
+import { useLang } from '../i18n'
 import { useMemo } from 'react'
 import * as THREE from 'three'
 import { KEY, MUSEUM } from '../config/museum'
@@ -41,9 +42,10 @@ function Desk() {
 }
 
 function WelcomeWall() {
+  const lang = useLang()
   const w = 2.3
   const h = 1.55
-  const tex = useAsyncTexture(() => createWelcomeTexture(w, h), [])
+  const tex = useAsyncTexture(() => createWelcomeTexture(w, h, lang), [lang])
   const m = useMaterials()
   // v3.1: on a plaster board on the north wall (west of the passage mouth), seen on arrival —
   // the west wall now has the library door where the welcome used to hang.

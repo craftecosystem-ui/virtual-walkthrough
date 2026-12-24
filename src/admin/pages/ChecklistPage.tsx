@@ -11,7 +11,7 @@ import { currentExhibition, useExhibitionList } from '../ExhibitionSwitcher'
 import { exApi, useSelectedExhibition } from '../exhibitionsApi'
 import { ZONE_NAMES, itemZone } from '../fields'
 import { Badge, Button, EmptyState, PageHeader, ProgressBar, SearchInput, Segmented, Select, Skeleton, errMsg, type SelectOption } from '../ui'
-import { ISSUE_LABEL, itemIssues, type Issue, type IssueCode, type IssueOwner, type RefSets } from './content/completeness'
+import { ISSUE_CODES, ISSUE_LABEL, itemIssues, type Issue, type IssueCode, type IssueOwner, type RefSets } from './content/completeness'
 import { COLLECTIONS, contentHref, metaOf, titleOf } from './content/model'
 import '../exhibitions.css'
 
@@ -118,7 +118,7 @@ export function ChecklistPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
-  const codeOptions: SelectOption[] = (Object.keys(ISSUE_LABEL) as IssueCode[]).map((c) => ({ value: c, label: ISSUE_LABEL[c] }))
+  const codeOptions: SelectOption[] = ISSUE_CODES.map((c) => ({ value: c, label: ISSUE_LABEL[c] }))
   const collectionOptions: SelectOption[] = COLLECTIONS.map((c) => ({ value: c.id, label: c.label }))
   const filtered = !!(who || code || collection || query)
 

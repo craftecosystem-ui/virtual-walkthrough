@@ -22,6 +22,9 @@ import { LIGHTING } from '../config/lighting'
 import { INDIA_BOUNDS, indiaRings } from '../exhibits/indiaGeometry'
 import { registerSpot } from '../lighting/SpotPool'
 import { TRACK_COLOR } from '../lighting/TrackLight'
+import { inWords, numberIn, translate, useLang, type Lang } from '../i18n'
+import { en } from '../i18n/en'
+import { airy, brush, cutIn, lined, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
 import { oneGroupPerMaterial } from '../utils/geometryGroups'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
@@ -33,8 +36,6 @@ const PAPER = '#f5f1e8'
 const INK = '#2b2621'
 const MADDER = '#8a5a3b'
 const INDIGO = '#2c3f6b'
-const SERIF = '"Cormorant Garamond", "Cormorant", Georgia, serif'
-const SANS = 'Inter, "Helvetica Neue", Helvetica, Arial, sans-serif'
 
 const RELIEF_H = 0.012
 const PANEL_D = 0.05
@@ -102,8 +103,9 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number) {
   return lines
 }
 
-async function faceTexture(L: MapLayout, pins: [number, number][], title: string): Promise<THREE.Texture> {
-  await ensureWallFonts()
+async function faceTexture(L: MapLayout, pins: [number, number][], title: string, kicker: string, lang: Lang): Promise<THREE.Texture> {
+  await ensureWallFonts(lang)
+  const SERIF = cutIn(lang), SANS = readIn(lang)
   const s = Math.min(4096 / L.W, 520) // px per metre
   const cw = Math.round(L.W * s)
   const ch = Math.round(L.H * s)
@@ -111,6 +113,7 @@ async function faceTexture(L: MapLayout, pins: [number, number][], title: string
   cv.width = cw
   cv.height = ch
   const ctx = cv.getContext('2d')!
+  const { rtl } = brush(ctx, lang)
   const X = (x: number) => (x + L.W / 2) * s
   const Y = (y: number) => (L.H / 2 - y) * s
 
@@ -205,46 +208,51 @@ async function faceTexture(L: MapLayout, pins: [number, number][], title: string
     ctx.font = `600 ${Math.round(s * 0.055)}px ${SANS}`
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
-    ctx.fillText(String(i + 1), X(x + 0.095), Y(y))
+    ctx.fillText(numberIn(lang, i + 1), X(x + 0.095), Y(y))
   })
 
   // ── wall text column ──
-  const tl = X(L.textL)
+  // the map stays where it is; its text begins at the column's other edge where a language runs from right to left
+  const tl = X(rtl ? L.textR : L.textL)
+  const on = rtl ? -1 : 1
   const tw = (L.textR - L.textL) * s
   let y = Y(L.H / 2 - 0.62)
-  ctx.textAlign = 'left'
+  ctx.textAlign = 'start'
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = MADDER
   ctx.font = `500 ${Math.round(s * 0.05)}px ${SANS}`
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = `${Math.round(s * 0.012)}px`
-  ctx.fillText('GALLERY D  ·  MAP WALL', tl, y)
-  if ('letterSpacing' in ctx) (ctx as unknown as { letterSpacing: string }).letterSpacing = '0px'
-  y += s * 0.36
+  space(ctx, Math.round(s * 0.012))
+  ctx.fillText(kicker, tl, y)
+  space(ctx, 0)
+  y += s * 0.36 * airy(lang)
   ctx.fillStyle = INK
   ctx.font = `400 ${Math.round(s * 0.3)}px ${SERIF}`
   for (const line of wrap(ctx, title, tw)) {
-    ctx.fillText(line, tl - s * 0.01, y)
-    y += s * 0.3
+    ctx.fillText(line, tl - on * s * 0.01, y)
+    y += s * 0.3 * airy(lang)
   }
   y += s * 0.02
   ctx.fillStyle = 'rgba(43,38,33,0.75)'
-  ctx.font = `italic 400 ${Math.round(s * 0.1)}px ${SERIF}`
-  ctx.fillText('Hand block printing — places of making', tl, y)
+  ctx.font = `${lang === 'en' ? 'italic ' : ''}400 ${Math.round(s * 0.1)}px ${SERIF}`
+  ctx.fillText(translate(lang, 'wall.line'), tl, y, tw)
   y += s * 0.12
   ctx.fillStyle = MADDER
-  ctx.fillRect(tl, y, s * 0.4, Math.max(2, s * 0.004))
+  ctx.fillRect(rtl ? tl - s * 0.4 : tl, y, s * 0.4, Math.max(2, s * 0.004))
   y += s * 0.2
   ctx.fillStyle = INK
+  const body = translate(lang, 'wall.text')
+  const foot = Y(-L.H / 2 + 0.3) - s * (pins.length ? 0.36 : 0.16)
+  let k = 1
   ctx.font = `400 ${Math.round(s * 0.072)}px ${SANS}`
-  const body = 'Hand block printing is practised in many places across India, each with its own blocks, colours and patterns.'
+  while (lang !== 'en' && k > 0.6 && y + (wrap(ctx, body, tw).length - 1) * s * 0.112 * k > foot) ctx.font = `400 ${Math.round(s * 0.072 * (k *= 0.95))}px ${SANS}`
   for (const line of wrap(ctx, body, tw)) {
-    ctx.fillText(line, tl, y)
-    y += s * 0.112
+    ctx.fillText(lined(line, lang), tl, y)
+    y += s * 0.112 * k
   }
   // legend (only when there are pins to explain)
   y += s * 0.2
   if (pins.length) {
-    const lx = tl + s * 0.07
+    const lx = tl + on * s * 0.07
     ctx.strokeStyle = MADDER
     ctx.lineWidth = s * 0.004
     ctx.setLineDash([s * 0.012, s * 0.009])
@@ -258,12 +266,12 @@ async function faceTexture(L: MapLayout, pins: [number, number][], title: string
     ctx.fill()
     ctx.fillStyle = INK
     ctx.font = `500 ${Math.round(s * 0.064)}px ${SANS}`
-    ctx.fillText('Craft cluster', tl + s * 0.19, y)
+    ctx.fillText(translate(lang, 'wall.pin'), tl + on * s * 0.19, y, tw - s * 0.19)
   }
   // credit, bottom-left
   ctx.fillStyle = 'rgba(43,38,33,0.55)'
   ctx.font = `400 ${Math.round(s * 0.036)}px ${SANS}`
-  ctx.fillText('Outline of India: official Government of India depiction (DataMeet, india-osm). Not to scale for navigation.', tl, Y(-L.H / 2 + 0.3))
+  ctx.fillText(translate(lang, 'wall.outline'), tl, Y(-L.H / 2 + 0.3), tw)
   // north arrow near the map's top-right
   const [nx, ny] = [L.left + L.mapW - 0.05, L.top - 0.15]
   ctx.fillStyle = INK
@@ -276,7 +284,7 @@ async function faceTexture(L: MapLayout, pins: [number, number][], title: string
   ctx.fill()
   ctx.font = `500 ${Math.round(s * 0.05)}px ${SANS}`
   ctx.textAlign = 'center'
-  ctx.fillText('N', X(nx), Y(ny - 0.12))
+  ctx.fillText(translate(lang, 'wall.north'), X(nx), Y(ny - 0.12))
 
   const t = new THREE.CanvasTexture(cv)
   t.colorSpace = THREE.SRGBColorSpace
@@ -341,13 +349,20 @@ export function MapWall({ config }: ModelProps) {
   const W = num(config, 'width', 8)
   const H = num(config, 'height', 4.6)
   const bottom = num(config, 'bottom', 0.65)
-  const title = str(config, 'title', 'A Map of Making')
+  // the wall's own words by their keys; what a curator wrote instead is shown as it was written, or by its translation
+  const lang = useLang()
+  const say = (field: string, key: 'wall.title' | 'wall.kicker') => {
+    const own = str(config, field, '')
+    return !own || own === en[key] ? translate(lang, key) : inWords(lang, own)
+  }
+  const title = say('title', 'wall.title')
+  const kicker = say('kicker', 'wall.kicker')
   // stand-in pins mark no real place: draw none until the workshop's clusters are in
   const pinStr = config.placeholder ? '' : str(config, 'pins', '')
   const L = useMemo(() => layoutFor(W, H), [W, H])
   const pins = useMemo(() => parsePins(pinStr), [pinStr])
   const cy = bottom + H / 2
-  const face = useAsyncTexture(() => faceTexture(L, pins, title), [L, pins, title])
+  const face = useAsyncTexture(() => faceTexture(L, pins, title, kicker, lang), [L, pins, title, kicker, lang])
   const relief = useMemo(() => reliefGeometry(L), [L])
 
   const frame = useBuilt(`map-frame|${W}|${H}`, () => {

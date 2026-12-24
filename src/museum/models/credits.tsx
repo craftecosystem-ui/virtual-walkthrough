@@ -4,6 +4,7 @@
  * "In collaboration with") and a partner logo (PNG, or SVG rasterised at panel resolution),
  * with its own soft pooled wash light. Origin on the wall face, front +z.
  */
+import { inWords, translate, useLang } from '../i18n'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { creditsTexture } from './amenityTextures'
 import { useLocalSpots } from './amenityLights'
@@ -16,9 +17,11 @@ export function CreditsPanel({ config }: ModelProps) {
   const w = num(config, 'width', 2.3)
   const h = num(config, 'panelHeight', 1.5)
   const cy = num(config, 'center', 1.75)
-  const kicker = str(config, 'kicker', 'Presented by')
+  const lang = useLang()
+  const own = str(config, 'kicker', '')
+  const kicker = own ? inWords(lang, own) : translate(lang, 'partners.presented')
   const logo = str(config, 'logo', '/brand/dc-handicrafts.png')
-  const tex = useAsyncTexture(() => creditsTexture(kicker, logo, w, h), [kicker, logo, w, h])
+  const tex = useAsyncTexture(() => creditsTexture(kicker, logo, w, h, lang), [kicker, logo, w, h, lang])
   const parts = useBuilt(geoKey('credits-panel', config), () => {
     const b = new Builder()
     const f = 0.018

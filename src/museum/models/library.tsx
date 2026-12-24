@@ -16,6 +16,7 @@ import * as THREE from 'three'
 import type { MotifId } from '../config/exhibits'
 import { resolveHref } from '../content/artisans'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
+import { inWords, useLang } from '../i18n'
 import { resourceBoardTexture, sampleBookSpread, spineTexture } from './amenityTextures'
 import { useLocalSpots } from './amenityLights'
 import { box, Builder, cyl, Parts, rbox, rng, useBuilt } from './kit'
@@ -392,9 +393,10 @@ export function ResourceBoard({ config }: ModelProps) {
   const h = w * 1.39
   const cy = 1.5
   // the board lists only the resources that lead somewhere (same rule as the info panel)
-  const items = (config.links ?? []).filter((l) => !!resolveHref(l.label, l.href, config.artisanId))
+  const lang = useLang()
+  const items = (config.links ?? []).filter((l) => !!resolveHref(l.label, l.href, config.artisanId)).map((l) => ({ label: inWords(lang, l.label), note: l.note && inWords(lang, l.note) }))
   const key = JSON.stringify(items)
-  const tex = useAsyncTexture(() => resourceBoardTexture(items, w, h), [key, w, h])
+  const tex = useAsyncTexture(() => resourceBoardTexture(items, lang, w, h), [key, lang, w, h])
   const parts = useBuilt(geoKey('resource-board', config), () => {
     const b = new Builder()
     const f = 0.035

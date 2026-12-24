@@ -325,6 +325,6 @@ export function FieldControl({
 
 /** `i18n.hi.title` → 'hi' (sets the lang attribute so screen readers and fonts get it right). */
 function langOf(path: string): string | undefined {
-  const m = /^i18n\.([a-z]{2})\./.exec(path)
+  const m = /^i18n\.([a-z]{2,3})\./.exec(path)
   return m ? m[1] : undefined
 }

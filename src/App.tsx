@@ -15,7 +15,7 @@ import { InspectModal } from './museum/ui/InspectModal'
 import { UIOverlay } from './museum/ui/UIOverlay'
 import { hasWebGL, WebGLUnsupported } from './museum/ui/WebGLUnsupported'
 import { ErrorBoundary } from './museum/utils/ErrorBoundary'
-import { tr } from './museum/i18n'
+import { tr, useT } from './museum/i18n'
 import { reportError } from './museum/utils/errorReporter'
 import { webgpuGL, webgpuRequested } from './museum/utils/renderer'
 
@@ -91,15 +91,16 @@ function AdaptiveQuality({ full, low, spare, onSpare }: { full: number; low: num
 
 /** A runtime error inside the 3D scene — distinct from "no WebGL" so it isn't misdiagnosed. */
 function SceneError() {
+  const t = useT()
   return (
     <div className="ui-nogl" role="alert">
       <div className="ui-nogl__inner">
-        <div className="ui-kicker">A Virtual Exhibition</div>
-        <h1 className="ui-nogl__title">Hand Block Printing</h1>
-        <p>Something went wrong while loading the gallery. Reloading usually fixes it.</p>
+        <div className="ui-kicker">{t('site.kicker')}</div>
+        <h1 className="ui-nogl__title">{t('site.name')}</h1>
+        <p>{t('stopped.scene')}</p>
         <p>
           <button type="button" className="ui-btn ui-btn--ghost" onClick={() => window.location.reload()}>
-            Reload
+            {t('update.now')}
           </button>
         </p>
       </div>
@@ -186,7 +187,7 @@ export default function App() {
             borderRadius: 6,
             background: 'rgba(245, 241, 232, 0.92)',
             color: '#2b2621',
-            font: '500 13px/1.4 Inter, system-ui, sans-serif',
+            font: '500 13px/1.4 var(--font-ui)',
             letterSpacing: '0.04em',
             boxShadow: '0 12px 32px -12px rgba(43,38,33,.3)',
             pointerEvents: 'none',

@@ -15,12 +15,13 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
+import { tr } from '../i18n'
 import { itemSummary } from '../ui/items'
 import { cleanChat, createWindowLimiter } from './chatFilter'
 import { LIVE, LIVE_ROOM, SUPABASE_ANON_KEY, SUPABASE_URL, liveConfigured } from './config'
 import { createDocentKeys, cryptoAvailable, importDocentKey, signingInput, signMessage, verifyMessage } from './crypto'
 import { followDocent, installFollowOverride, resetFollow } from './follow'
-import { liveToast, peers, useLive, type ChatMsg, type Peer } from './store'
+import { liveToast, peers, shownName, useLive, type ChatMsg, type Peer } from './store'
 
 /* ------------------------------------------------------------------ identity */
 
@@ -163,7 +164,7 @@ function openChannel(selfId: string) {
       const first = !everSubscribed
       everSubscribed = true
       L.set({ status: 'online' })
-      if (!first) liveToast('Live connection restored')
+      if (!first) liveToast(tr('live.restored'))
       void retrack()
       lastSent.t = 0
       // Resume a tour this tab was hosting before a reload.
@@ -282,14 +283,14 @@ function pushChat(msg: ChatMsg) {
 export function sendChat(raw: string): string | null {
   const L = useLive.getState()
   const tour = L.hosting ?? L.joined
-  if (!tour) return 'Join a live tour to chat'
-  if (L.selfMuted && !L.hosting) return 'The docent has muted chat for you'
+  if (!tour) return tr('live.chat.join')
+  if (L.selfMuted && !L.hosting) return tr('live.chat.mutedYou')
   const text = cleanChat(raw, LIVE.chatMaxLen)
   if (!text) return null
   const now = Date.now()
   while (chatSent.length && now - chatSent[0] > LIVE.chatWindowMs) chatSent.shift()
-  if (chatSent.length && now - chatSent[chatSent.length - 1] < LIVE.chatMinIntervalMs) return 'Slow down a little…'
-  if (chatSent.length >= LIVE.chatBurst) return 'Too many messages — wait a few seconds'
+  if (chatSent.length && now - chatSent[chatSent.length - 1] < LIVE.chatMinIntervalMs) return tr('live.chat.slow')
+  if (chatSent.length >= LIVE.chatBurst) return tr('live.chat.many')
   chatSent.push(now)
   const mid = rid(8)
   if (L.hosting) void sendSigned('chat', { mid, text })
@@ -396,7 +397,7 @@ async function onDocent(m: unknown) {
       else muted.delete(data.target)
       const me = data.target === S.selfId
       S.set({ muted: [...muted], ...(me ? { selfMuted: !!data.muted } : {}) })
-      if (me) liveToast(data.muted ? 'The docent has muted your chat' : 'The docent has unmuted your chat')
+      if (me) liveToast(tr(data.muted ? 'live.chat.mutedYou' : 'live.chat.unmutedYou'))
       break
     }
     case 'lower': {
@@ -413,7 +414,7 @@ async function onDocent(m: unknown) {
       break
     }
     case 'end': {
-      removeTour(tour, 'The live tour has ended — thank you for joining')
+      removeTour(tour, tr('live.ended'))
       break
     }
   }
@@ -457,7 +458,7 @@ export function joinTour(tourId: string) {
   resetFollow()
   L.set({ joined: tourId, following: true, chat: [], muted: [], selfMuted: false, focus: null, chatOpen: true })
   void retrack()
-  liveToast(`Joined ${tours.get(tourId)!.name}'s live tour — you'll follow automatically`)
+  liveToast(tr('live.joined', { name: shownName(tours.get(tourId)!.name) }))
 }
 
 export function leaveTour() {
@@ -646,7 +647,7 @@ function tick() {
   for (const [id, p] of peers) if (now - p.lastT > LIVE.staleMs && !p.docentOf) peers.delete(id)
   for (const t of tours.values()) {
     if (t.lostAt === null && now - t.lastSeen > 3 * LIVE.announceMs) t.lostAt = now
-    if (t.lostAt !== null && now - t.lostAt > 90_000) removeTour(t.tourId, 'The docent has left — the live tour has ended')
+    if (t.lostAt !== null && now - t.lostAt > 90_000) removeTour(t.tourId, tr('live.left'))
     else if (t.exp * 1000 < now - 5 * 60_000) removeTour(t.tourId)
   }
   publishTours()

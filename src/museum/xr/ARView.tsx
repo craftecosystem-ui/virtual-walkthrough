@@ -8,6 +8,7 @@
  *        USDZExporter and opened through <a rel="ar">.
  *  (iii) Neither — no button: the inspection viewer itself is the fallback.
  */
+import { tr } from '../i18n'
 import { Canvas } from '@react-three/fiber'
 import { ContactShadows, Environment, Lightformer } from '@react-three/drei'
 import { XR, XRDomOverlay, useXR, useXRHitTest, useXRInputSourceEvent } from '@react-three/xr'
@@ -111,7 +112,7 @@ function ARPlacement({ inspectId, title }: { inspectId: string; title: string })
         <ContactShadows scale={1.4} opacity={0.45} blur={2.4} far={0.8} resolution={256} color="#000000" />
       </group>
       <XRDomOverlay className="xr-ar-overlay">
-        <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'Inter, system-ui, sans-serif' }}>
+        <div style={{ position: 'fixed', inset: 0, pointerEvents: 'none', fontFamily: 'var(--font-ui)' }}>
           <div
             style={{
               position: 'absolute',
@@ -128,7 +129,7 @@ function ARPlacement({ inspectId, title }: { inspectId: string; title: string })
             }}
           >
             <strong style={{ display: 'block', marginBottom: 4 }}>{title}</strong>
-            {!hasSurface ? 'Move your phone slowly to find the floor or a table…' : placed ? 'Shown at real size · tap to move it' : 'Tap to place it at real size'}
+            {!hasSurface ? tr('ar.look') : placed ? tr('ar.move') : tr('ar.tap')}
           </div>
           <button
             type="button"
@@ -136,7 +137,7 @@ function ARPlacement({ inspectId, title }: { inspectId: string; title: string })
             style={{
               position: 'absolute',
               top: 18,
-              right: 18,
+              insetInlineEnd: 18,
               pointerEvents: 'auto',
               padding: '10px 16px',
               borderRadius: 6,
@@ -149,7 +150,7 @@ function ARPlacement({ inspectId, title }: { inspectId: string; title: string })
               textTransform: 'uppercase',
             }}
           >
-            Done
+            {tr('ar.done')}
           </button>
         </div>
       </XRDomOverlay>
@@ -282,11 +283,11 @@ function QuickLookButton({ inspectId }: { inspectId: string }) {
       {url ? (
         <a className="inspect-btn xr-ar-btn" rel="ar" href={url}>
           <img src={PIXEL} alt="" width={1} height={1} style={{ position: 'absolute', width: 1, height: 1, opacity: 0 }} />
-          View in your space
+          {tr('ar.start')}
         </a>
       ) : (
         <button type="button" className="inspect-btn xr-ar-btn" disabled>
-          Preparing AR…
+          {tr('ar.busy')}
         </button>
       )}
     </>
@@ -316,7 +317,7 @@ async function enterARWhenReady() {
 export function ARButton({ inspectId, title }: { inspectId: string | null; title: string }) {
   const [webxr, setWebxr] = useState(false)
   const [ios] = useState(quickLookSupported)
-  const [err, setErr] = useState<string | null>(null)
+  const [err, setErr] = useState(false)
   // The AR canvas (a third WebGL context) mounts only once the visitor asks for AR.
   const [armed, setArmed] = useState(false)
   const [starting, setStarting] = useState(false)
@@ -335,22 +336,23 @@ export function ARButton({ inspectId, title }: { inspectId: string | null; title
         <button
           type="button"
           className="inspect-btn xr-ar-btn"
-          title={err ?? 'Place this object in your room at real size'}
+          title={err ? tr('ar.failed') : tr('ar.start.note')}
           disabled={starting}
           onClick={async () => {
-            setErr(null)
+            setErr(false)
             setArmed(true)
             setStarting(true)
             try {
               await enterARWhenReady()
             } catch (e) {
-              setErr(e instanceof Error ? e.message : 'AR could not start')
+              console.warn('[museum] AR start failed:', e)
+              setErr(true)
             } finally {
               setStarting(false)
             }
           }}
         >
-          View in your space
+          {tr('ar.start')}
         </button>
       </>
     )
