@@ -31,10 +31,15 @@ const nextConfig: NextConfig = {
       // AR/VR need xr-spatial-tracking; camera stays self-only for WebXR AR passthrough.
       { key: 'Permissions-Policy', value: 'xr-spatial-tracking=(self), camera=(self), microphone=(), geolocation=()' },
     ]
+    // Sutradhar may frame the gallery (and nothing else) when its exact address is named at build time: src/museum/sutradhar/switches.ts
+    const office = process.env.NEXT_PUBLIC_SUTRADHAR_ORIGIN ?? ''
+    const framed = /^(https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?|http:\/\/localhost(:\d+)?)$/.test(office)
     const immutable = [{ key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=86400' }]
     return [
       { source: '/:path*', headers: security },
       { source: '/admin/:path*', headers: [{ key: 'X-Frame-Options', value: 'DENY' }, { key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }] },
+      // browsers that know frame-ancestors do not look at X-Frame-Options
+      ...(framed ? [{ source: '/gallery/:path*', headers: [{ key: 'Content-Security-Policy', value: `frame-ancestors 'self' ${office}` }] }] : []),
       { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache, no-store, must-revalidate' }, { key: 'Service-Worker-Allowed', value: '/' }] },
       { source: '/deepzoom/:path*', headers: immutable },
       { source: '/models/:path*', headers: immutable },

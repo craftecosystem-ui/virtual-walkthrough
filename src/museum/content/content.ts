@@ -17,6 +17,8 @@ import type { MuseumContent } from './types'
 import { ARTISANS, SEED_ARTISAN_LINKS, type Artisan } from './artisans'
 import { CURRENT_EXHIBITION, isHexColor, TOUR_OVERRIDE, type ExhibitionInfo } from './exhibition'
 import type { TourStop } from '../config/tour'
+import { switches } from '../sutradhar/switches'
+import { applyValues } from '../sutradhar/values'
 
 export type ContentSource = 'bundled' | 'server'
 export let contentSource: ContentSource = 'bundled'
@@ -94,20 +96,28 @@ export async function loadContent(exhibition?: string | number, timeoutMs = 6000
     exhibition = undefined
   }
   if (new URLSearchParams(window.location.search).has('static')) return contentSource
+  // a page Sutradhar opened with ?review or ?preview; null for every visitor
+  const asked = switches()
+  const office = asked && (await import('../sutradhar/page'))
+  if (asked) office?.begin(asked)
+  let drafts: unknown
   const ctrl = new AbortController()
   const t = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
     const url = exhibition ? `/api/content?exhibition=${encodeURIComponent(exhibition)}` : '/api/content'
-    const res = await fetch(url, { signal: ctrl.signal, credentials: 'include' })
+    const res = await fetch(asked && office ? office.ask(asked, url) : url, { signal: ctrl.signal, credentials: 'include' })
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return contentSource
     const data = (await res.json()) as Partial<MuseumContent>
     if (!Array.isArray(data.artworks)) return contentSource
     applyContent(data)
+    applyValues((data as { values?: unknown }).values)
+    drafts = (data as { preview?: unknown }).preview
     contentSource = 'server'
   } catch {
     /* backend not running — static mode */
   } finally {
     clearTimeout(t)
+    if (asked) office?.tell(asked, drafts)
   }
   return contentSource
 }

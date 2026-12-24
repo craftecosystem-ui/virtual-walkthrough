@@ -22,6 +22,7 @@ import {
   type Item,
 } from '../contentStore'
 import { type Call, route } from '../http'
+import { seenThrough } from '../sutradhar'
 import { fail, HttpError, ID_RE, isItemKind, isRecord, ITEM_KINDS } from '../util'
 
 const EXHIBITION_KEYS = ['kicker', 'title', 'subtitle', 'intro'] as const
@@ -62,14 +63,14 @@ export const health = route(async ({ db }) => ({ ok: true, version: API_VERSION,
  */
 export const publicContent = route(async (c) => {
   const slug = c.url.searchParams.get('exhibition')
-  if (!slug) return getContent(c.db)
+  if (!slug) return seenThrough(c.db, c.url, await getContent(c.db))
   const ex = await findExhibition(c.db, slug)
   if (!ex) return fail(404, 'Exhibition not found')
   if (ex.status !== 'published') {
     const u = await c.user()
     if (!u || !hasRole(u.role, 'curator')) return fail(404, 'Exhibition not found')
   }
-  return getContent(c.db, ex.id)
+  return seenThrough(c.db, c.url, await getContent(c.db, ex.id))
 })
 
 /** Audit a per-exhibition text write in the same transaction as the write. */
