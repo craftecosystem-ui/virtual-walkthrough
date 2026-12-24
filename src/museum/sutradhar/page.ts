@@ -5,6 +5,7 @@
  *   from here   { type: 'ready', museum }                      once the page listens, and in answer to 'hello'
  *               { type: 'look' | 'point', id?, museum, at }    `at` = View below; 'look' answers a request, 'point' is the
  *                                                              button "Point at this" in the page
+ *               { type: 'escape', museum }                     Escape was pressed and the museum had nothing to close
  *   to here     { type: 'hello' }   { type: 'look', id? }
  */
 import { SITE } from '../../site'
@@ -66,6 +67,21 @@ export async function viewOf(w: Handles): Promise<View | null> {
   }
 }
 
+/** Has the museum something of its own that Escape closes? Asked before its own listeners have closed it. */
+const HOLDS = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"]'
+export function holdsEscape(d: Document): boolean {
+  return !!(d.pointerLockElement || d.fullscreenElement) || [...d.querySelectorAll(HOLDS)].some((x) => x.getClientRects().length > 0)
+}
+const typesIn = (x: EventTarget | null) => x instanceof Element && !!x.closest('input, textarea, select, [contenteditable]')
+/** Escape with nothing left to close here is for the page around: it makes its window small again. */
+function escapes(say: (m: object) => void) {
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || e.repeat || typesIn(e.target) || holdsEscape(document)) return
+    // the museum's own listeners come after this one; those that used the key say so
+    setTimeout(() => { if (!e.defaultPrevented) say({ type: 'escape' }) }, 0)
+  }, true)
+}
+
 function review(origin: string) {
   const say = (m: object) => window.parent.postMessage({ sutradhar: 1, museum: SITE.id, ...m }, origin)
   const send = async (type: 'look' | 'point', id?: unknown) => say({ type, ...(typeof id === 'string' ? { id: id.slice(0, 100) } : {}), at: await viewOf(window as unknown as Handles) })
@@ -81,6 +97,7 @@ function review(origin: string) {
   // the museum's own style sheet speaks for its own buttons, not for this one
   b.style.cssText = 'flex:none;min-height:36px;padding:6px 12px;border:0;border-radius:4px;background:#fff;color:#15171c;font:inherit;white-space:nowrap;cursor:pointer'
   bar().append(b)
+  escapes(say)
   say({ type: 'ready' })
 }
 
