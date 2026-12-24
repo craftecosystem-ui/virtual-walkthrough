@@ -35,7 +35,7 @@ const cm = (m: number) => Math.round(m * 100) / 100
 async function picture(w: Handles): Promise<string | null> {
   try {
     // a page that is not in view draws no frame: do not wait for ever
-    const frame = await Promise.race([w.__photo?.grabFrame?.() ?? null, new Promise<null>((r) => setTimeout(() => r(null), 4000))])
+    const frame = await Promise.race([w.__photo?.grabFrame?.() ?? null, new Promise<null>((r) => setTimeout(() => r(null), 20_000))])
     if (!frame) return null
     const k = Math.min(1, WIDEST / Math.max(frame.width, frame.height))
     const small = document.createElement('canvas')
