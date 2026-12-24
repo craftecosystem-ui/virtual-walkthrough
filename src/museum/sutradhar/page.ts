@@ -78,6 +78,8 @@ function review(origin: string) {
   b.type = 'button'
   b.textContent = 'Point at this'
   b.onclick = () => void send('point')
+  // the museum's own style sheet speaks for its own buttons, not for this one
+  b.style.cssText = 'flex:none;min-height:36px;padding:6px 12px;border:0;border-radius:4px;background:#fff;color:#15171c;font:inherit;white-space:nowrap;cursor:pointer'
   bar().append(b)
   say({ type: 'ready' })
 }
@@ -107,7 +109,7 @@ function bar(): HTMLElement {
   line = document.createElement('div')
   line.setAttribute('role', 'status')
   line.lang = 'en'
-  line.style.cssText = 'position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:2147483000;display:flex;gap:12px;align-items:center;padding:8px 14px;border-radius:6px;background:#15171c;color:#fff;font:600 14px/1.4 system-ui,sans-serif'
+  line.style.cssText = 'position:fixed;top:76px;left:50%;width:max-content;max-width:calc(100vw - 24px);box-sizing:border-box;transform:translateX(-50%);z-index:2147483000;display:flex;gap:12px;align-items:center;padding:8px 14px;border-radius:6px;background:#15171c;color:#fff;font:600 14px/1.4 system-ui,sans-serif'
   document.body.append(line)
   return line
 }
