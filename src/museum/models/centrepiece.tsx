@@ -418,14 +418,14 @@ function AccentLights({ config, H }: { config: ModelProps['config']; H: number }
     if (onRail) return
     const pos: [number, number, number] = [px + 0.5, pendantY, pz + 0.35]
     const d = Math.hypot(0.5, pendantY - target[1], 0.35)
-    return registerSpot({ position: pos, target, intensity: LIGHTING.track.artworkIntensity * 1.1 * k * (d / 2.2) ** 2, angle: Math.atan(0.5 / d) * 1.7, penumbra: 0.65, color: TRACK_COLOR })
+    return registerSpot({ position: pos, target, intensity: LIGHTING.track.artworkIntensity * 1.1 * k * (d / 2.2) ** 2, angle: Math.atan(0.5 / d) * 1.7, penumbra: 0.65, color: TRACK_COLOR, works: [{ type: 'objects', id: config.id }] })
   }, [onRail, px, pz, pendantY, k]) // eslint-disable-line react-hooks/exhaustive-deps
   if (onRail)
     return (
       // TrackSpot works in world space: cancel this object's translation (rotationDeg must be 0)
       <group position={[-px, -py, -pz]}>
         {rail.map((s, i) => (
-          <TrackSpot key={i} position={s.pos} target={target} angle={s.angle} intensity={s.intensity} penumbra={0.6} />
+          <TrackSpot key={i} position={s.pos} target={target} angle={s.angle} intensity={s.intensity} penumbra={0.6} works={[{ type: 'objects', id: config.id }]} />
         ))}
       </group>
     )

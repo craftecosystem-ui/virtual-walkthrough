@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { exhibitionForPage } from '@/server/pages'
+import { searchWords } from '../../../src/server/sutradhar'
+import { linkCard } from '../../linkCard'
 import { MuseumClient } from '../../MuseumClient'
 import '../../../src/museum/ui/standalone.css'
 
@@ -17,9 +19,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
   const ex = await exhibitionForPage(slug)
   if (!ex || !ex.visible) return { title: 'Exhibition — Virtual Museum', robots: { index: false } }
+  const w = await searchWords(ex.id)
   return {
-    title: `${ex.title} — Virtual Exhibition`,
-    description: ex.subtitle || undefined,
+    title: w.title || `${ex.title} — Virtual Exhibition`,
+    description: w.description || ex.subtitle || undefined,
+    ...(w.title || w.description || w.picture ? linkCard(w) : {}),
     ...(ex.status !== 'published' ? { robots: { index: false, follow: false } } : {}),
   }
 }

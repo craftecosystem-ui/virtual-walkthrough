@@ -32,6 +32,6 @@ export function lightAngles(t: TimeOfDay) {
   const p = LIGHTING.timeOfDay[t]
   const el = 'lightElevationDeg' in p ? p.lightElevationDeg : p.elevationDeg
   const az = 'lightAzimuthDeg' in p ? p.lightAzimuthDeg : p.azimuthDeg
-  const turned = setting('light', 'turned')
+  const turned = setting('light', 'turned', { hour: t })
   return { skyEl: p.elevationDeg, skyAz: p.azimuthDeg + turned, lightEl: el, lightAz: az + turned }
 }

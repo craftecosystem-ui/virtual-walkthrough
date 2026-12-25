@@ -32,7 +32,7 @@ export function useLocalSpots(config: SceneObjectConfig, spots: LocalSpot[]) {
   useEffect(() => {
     if (!inScene) return
     const offs = spots.map((s) =>
-      registerSpot({ position: toWorld(config, s.from), target: toWorld(config, s.to), intensity: s.intensity, angle: s.angle, penumbra: s.penumbra ?? 0.85, color: s.color ?? WARM_3000 }),
+      registerSpot({ position: toWorld(config, s.from), target: toWorld(config, s.to), intensity: s.intensity, angle: s.angle, penumbra: s.penumbra ?? 0.85, color: s.color ?? WARM_3000, works: [{ type: 'objects', id: config.id }] }),
     )
     return () => offs.forEach((f) => f())
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` captures the spot list

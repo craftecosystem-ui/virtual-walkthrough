@@ -118,7 +118,7 @@ export function SkyAndSun() {
     u.skyExposure.value = p.skyExposure
     const l = light.current
     if (l) {
-      l.intensity = p.intensity * setting('light', 'sun')
+      l.intensity = p.intensity * setting('light', 'sun', { hour: timeOfDay })
       l.color.set(kelvinToHex(p.colorK))
       l.position.copy(dir.clone().multiplyScalar(45).add(target.position))
     }

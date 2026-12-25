@@ -110,7 +110,7 @@ export async function loadContent(exhibition?: string | number, timeoutMs = 6000
     const data = (await res.json()) as Partial<MuseumContent>
     if (!Array.isArray(data.artworks)) return contentSource
     applyContent(data)
-    applyValues((data as { values?: unknown }).values)
+    applyValues((data as { values?: unknown }).values, CURRENT_EXHIBITION.id)
     drafts = (data as { preview?: unknown }).preview
     contentSource = 'server'
   } catch {

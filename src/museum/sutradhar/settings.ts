@@ -1,16 +1,19 @@
 /**
- * What this museum lets its curators set in Sutradhar beyond its records (docs/MUSEUM-SIDE.md there): one record for each
- * group, kept in `sd_values`. This list is the only one: the server sends what is in it, the page takes what is in it, and
- * Sutradhar's screens are made from it (scripts/museums/make.mjs there), each field with the line that reads it.
+ * What this museum lets its curators set in Sutradhar beyond its records (docs/MUSEUM-SIDE.md there): each line is a value
+ * of its own in `sd_values`, with the key `<group>.<field>`. This list is the only one: the server sends what is in it, the
+ * page takes what is in it, and Sutradhar's screens are made from it (scripts/museums/ledger.mjs there).
  *
- *   setting('walking', 'eyes')      the curator's value, or `built`, which is the museum as it was made
+ *   setting('walking', 'eyes')                       the curators' value where the visitor is now, or `built`
+ *   setting('light', 'lamps', { room: 'ring-a' })    the same for another place
  *
  * `built` is always what the museum does without Sutradhar, so with nothing set nothing is different. What a visitor has
- * chosen on this device goes before all of it. Values arrive before the scene is imported (content/content.ts), so a module
- * of the scene may read one while it loads; the modules content.ts itself imports must read them later, when used
- * (tests/unit/sutradhar-settings.test.ts holds both).
+ * chosen on this device goes before all of it. Every line can be set for the museum and for one exhibition; what else it
+ * can be set for is in REACH, and only what the code that reads it really asks for may stand there. Values arrive before
+ * the scene is imported (content/content.ts), so a module of the scene may read one while it loads; the modules content.ts
+ * itself imports must read them later, when used (tests/unit/sutradhar-settings.test.ts holds both).
  */
 import { MUSEUM } from '../config/museum'
+import { nearest, readScope, type At, type Row } from './reach'
 
 interface Words { label: string; help?: string; says?: string }
 export type Field<T> = Words & { built: T } & (
@@ -19,6 +22,12 @@ export type Field<T> = Words & { built: T } & (
   | { kind: 'choice'; options: readonly (readonly [string, string])[] }
   | { kind: 'text'; most: number; long?: boolean }
   | { kind: 'picture' }
+  | { kind: 'sound' }
+  | { kind: 'colour' }
+  /** Which of these, and in what order. */
+  | { kind: 'list'; options: readonly (readonly [string, string])[]; least?: number }
+  /** Short texts, one under the other. */
+  | { kind: 'lines'; most: number; longest: number }
 )
 const num = (label: string, built: number, [min, max, step]: readonly [number, number, number], o: { unit?: string; help?: string } = {}): Field<number> => ({ kind: 'number', label, built, min, max, step, ...o })
 const yes = (label: string, built: boolean, help?: string): Field<boolean> => ({ kind: 'switch', label, built, ...(help ? { help } : {}) })
@@ -43,8 +52,10 @@ export const SETTINGS = {
     brightness: num('Brightness of the picture', 1, [0.7, 1.4, 0.05], { help: TIMES }),
     night: num('How well one sees in the dark', 1, [0.7, 1.8, 0.05], { help: `Eyes get used to the dark. ${TIMES}` }),
     sun: num('Strength of the direct sun and moon', 1, [0.4, 1.6, 0.05], { help: TIMES }),
-    lamps: num('Strength of the spotlights', 1, [0.4, 1.6, 0.05], { help: TIMES }),
-    warmth: num('Warmth of the spotlights', 0, [-1, 1, 0.1], { help: 'Below 0 whiter, above 0 more golden.' }),
+    lamps: num('Strength of the lamps', 1, [0, 2, 0.05], { help: `Of the lamps on the works. 0: off. ${TIMES}` }),
+    warmth: num('Warmth of the lamps', 0, [-1, 1, 0.1], { help: 'Below 0 whiter, above 0 more golden.' }),
+    width: num('Width of the lamps’ light', 1, [0.5, 1.5, 0.05], { help: `Narrow picks a work out, wide lights the wall round it. ${TIMES}` }),
+    fill: num('Soft light in the rooms', 1, [0.3, 2, 0.05], { help: `The light that comes from everywhere. Less of it makes the lamps stand out. ${TIMES}` }),
     hour: one('Hour at the start', 'midday', [['morning', 'Morning'], ['midday', 'Midday'], ['golden', 'Golden hour'], ['dusk', 'Dusk'], ['night', 'Night']], 'A visitor who has chosen another finds that one again.'),
     turned: num('The sun and the moon turned by', 0, [-60, 60, 5], { unit: '°', help: 'Above 0 clockwise, seen from above.' }),
   } },
@@ -96,10 +107,34 @@ type All = typeof SETTINGS
 export type Group = keyof All
 type Fields<G extends Group> = All[G]['fields']
 type Of<X> = X extends { built: infer T } ? T : never
-export type Values = Partial<Record<string, Record<string, number | boolean | string>>>
-type Any = Field<number> | Field<boolean> | Field<string>
+type Any = Field<number> | Field<boolean> | Field<string> | Field<readonly string[]>
+type Name = { [G in Group]: `${G}.${keyof Fields<G> & string}` }[Group]
+export type Reach = 'room' | 'work' | 'lang' | 'hour' | 'quality'
 
-const table = SETTINGS as unknown as Record<string, { name: string; heading: string; fields: Record<string, Any> }>
+/** What else than the museum and an exhibition a line can be set for. */
+export const REACH: Partial<Record<Name, readonly Reach[]>> = {
+  'light.brightness': ['room', 'hour', 'quality'],
+  'light.night': ['room', 'quality'],
+  'light.sun': ['hour'],
+  'light.lamps': ['room', 'work', 'hour'],
+  'light.warmth': ['room', 'work', 'hour'],
+  'light.width': ['room', 'work'],
+  'light.fill': ['room', 'hour'],
+  'light.turned': ['hour'],
+  // each level of quality has its own make-up, so these are read for each
+  'quality.shadows': ['quality'],
+  'quality.mirrors': ['quality'],
+  'quality.glow': ['quality'],
+  'quality.finest': ['quality'],
+  'sound.rooms': ['room', 'hour'],
+  'sound.steps': ['room'],
+  'sound.echo': ['room'],
+  'sound.pace': ['lang'],
+}
+
+/** Every line by its key. */
+export const LINES: ReadonlyMap<string, Any> = new Map(Object.entries(SETTINGS).flatMap(([g, { fields }]) => Object.entries(fields as Record<string, Any>).map(([f, x]) => [`${g}.${f}`, x] as const)))
+
 /** What is wrong with a value, in a sentence for the curator; null: nothing. */
 export function wrong(f: Any, v: unknown): string | null {
   switch (f.kind) {
@@ -108,44 +143,49 @@ export function wrong(f: Any, v: unknown): string | null {
     case 'choice': return f.options.some(([o]) => o === v) ? null : `“${f.label}” is one of: ${f.options.map(([, l]) => l).join(', ')}.`
     case 'text': return typeof v === 'string' && v.length <= f.most ? null : `“${f.label}” has at most ${f.most} letters.`
     // of this website, or by https: search engines and messengers fetch it
-    case 'picture': return typeof v === 'string' && v.length <= 500 && (v === '' || /^(\/(?!\/)|https:\/\/)[^\s"'<>\\]+$/.test(v)) ? null : `“${f.label}” is a picture of the museum’s files.`
+    case 'picture': case 'sound': return typeof v === 'string' && v.length <= 500 && (v === '' || /^(\/(?!\/)|https:\/\/)[^\s"'<>\\]+$/.test(v)) ? null : `“${f.label}” is a ${f.kind === 'sound' ? 'recording' : 'picture'} of the museum’s files.`
+    case 'colour': return typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? null : `“${f.label}” is a colour, like #c08040.`
+    case 'list': return Array.isArray(v) && v.length >= (f.least ?? 0) && new Set(v).size === v.length && v.every((x) => f.options.some(([o]) => o === x)) ? null : `“${f.label}” is ${f.least ? `at least ${f.least}` : 'any'} of: ${f.options.map(([, l]) => l).join(', ')}.`
+    case 'lines': return Array.isArray(v) && v.length <= f.most && v.every((x) => typeof x === 'string' && x.length <= f.longest) ? null : `“${f.label}” is at most ${f.most} lines of ${f.longest} letters.`
   }
 }
-/** The first thing wrong with a whole record: Sutradhar asks before it keeps a draft and before it publishes. */
-export function refusal(group: string, item: Record<string, unknown>): { field: string; message: string } | null {
-  if (!Object.hasOwn(table, group)) return { field: '', message: 'This museum has no such settings.' }
-  const { fields } = table[group]
-  for (const [k, v] of Object.entries(item)) {
-    if (k === 'id' || v === undefined || v === null) continue
-    if (!Object.hasOwn(fields, k)) return { field: k, message: 'This museum does not read that.' }
-    const message = wrong(fields[k], v)
-    if (message) return { field: k, message }
-  }
-  if (group === 'walking') {
-    const at = (k: 'speed' | 'run') => (typeof item[k] === 'number' ? item[k] : SETTINGS.walking.fields[k].built)
-    if (at('run') < at('speed')) return { field: typeof item.run === 'number' ? 'run' : 'speed', message: 'Running cannot be slower than walking.' }
-  }
-  return null
-}
-/** Only what this museum reads and can use. A value that is wrong counts as not set. */
-export function cleanValues(raw: Record<string, unknown>): Values | undefined {
-  const out: Values = {}
-  for (const [g, { fields }] of Object.entries(table)) {
-    const r = Object.hasOwn(raw, g) ? raw[g] : null
-    if (!r || typeof r !== 'object') continue
-    for (const [k, f] of Object.entries(fields)) {
-      const v = (r as Record<string, unknown>)[k]
-      if (v !== undefined && !wrong(f, v)) (out[g] ??= {})[k] = v as number | boolean | string
-    }
-  }
-  return Object.keys(out).length ? out : undefined
+/** Only what this museum reads and can use; what is wrong counts as not set, and the next nearest holds. undefined: nothing. */
+export function cleanRows(raw: unknown): Row[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const out = (raw as Partial<Row>[]).flatMap((r) => {
+    if (!r || typeof r !== 'object' || typeof r.scope !== 'string' || typeof r.key !== 'string' || r.json === undefined || r.json === null) return []
+    const f = LINES.get(r.key), at = readScope(r.scope)
+    if (!f || !at || wrong(f, r.json) || Object.keys(at).some((k) => k !== 'exhibition' && !REACH[r.key as Name]?.includes(k as Reach))) return []
+    return [{ scope: r.scope, key: r.key, json: r.json }]
+  })
+  return out.length ? out : undefined
 }
 
-let now: Values = {}
+let rows: readonly Row[] = []
+let here: At = {}
+let turn = 0
+const found = new Map<string, unknown>()
 /** Before the scene is imported (sutradhar/values.ts). */
-export function hold(v: Values | undefined) {
-  now = v ?? {}
+export function hold(v: readonly Row[] | undefined) {
+  rows = v ?? []
+  found.clear()
+  turn++
 }
-export function setting<G extends Group, F extends keyof Fields<G> & string>(group: G, field: F): Of<Fields<G>[F]> {
-  return (now[group]?.[field] ?? table[group].fields[field].built) as Of<Fields<G>[F]>
+/** Where the visitor is now: the scene says so whenever it changes. */
+export function stand(at: At) {
+  if (!Object.entries(at).some(([k, v]) => here[k as keyof At] !== v)) return
+  here = { ...here, ...at }
+  if (!rows.length) return
+  found.clear()
+  turn++
+}
+/** Another number each time a setting without a place of its own may have become another. */
+export const settingsTurn = () => turn
+export function setting<G extends Group, F extends keyof Fields<G> & string>(group: G, field: F, at?: At): Of<Fields<G>[F]> {
+  const built = (SETTINGS[group].fields as unknown as Record<string, Any>)[field].built
+  if (!rows.length) return built as Of<Fields<G>[F]>
+  const key = `${group}.${field}`
+  if (at) return (nearest(rows, key, { ...here, ...at })?.json ?? built) as Of<Fields<G>[F]>
+  if (!found.has(key)) found.set(key, nearest(rows, key, here)?.json ?? built)
+  return found.get(key) as Of<Fields<G>[F]>
 }

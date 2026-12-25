@@ -4,12 +4,13 @@
  * (server/sutradhar.ts). What walks and looks reads MUSEUM.visitor at every step; the rest asks `setting` itself.
  */
 import { MUSEUM } from '../config/museum'
-import { cleanValues, hold, setting, SETTINGS } from './settings'
+import { cleanRows, hold, setting, stand } from './settings'
 
 const BUILT_LOOK = MUSEUM.visitor.lookSensitivity
 
-export function applyValues(values: unknown) {
-  hold(values && typeof values === 'object' ? cleanValues(values as Record<string, unknown>) : undefined)
+export function applyValues(values: unknown, exhibition?: string) {
+  hold(cleanRows(values))
+  stand({ exhibition })
   const v = MUSEUM.visitor as { walkSpeed: number; briskSpeed: number; eyeHeight: number; fov: number; lookSensitivity: number }
   v.walkSpeed = setting('walking', 'speed')
   v.briskSpeed = Math.max(setting('walking', 'run'), v.walkSpeed)
@@ -17,4 +18,3 @@ export function applyValues(values: unknown) {
   v.fov = setting('walking', 'wide')
   v.lookSensitivity = BUILT_LOOK * setting('walking', 'look')
 }
-export { cleanValues, SETTINGS }

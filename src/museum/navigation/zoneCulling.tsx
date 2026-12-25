@@ -7,6 +7,7 @@
  * hidden — no draw calls, no shadow casting. Between zones (in a doorway) the last known
  * zone is kept, and the set of the zone being entered is merged in, so nothing pops.
  */
+import { stand } from '../sutradhar/settings'
 import { useFrame } from '@react-three/fiber'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
 import type * as THREE from 'three'
@@ -52,7 +53,10 @@ export function setCullingOverride(all: boolean) {
 
 export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
   const last = useRef('')
+  const stood = useRef<ZoneId | null>(null)
   useFrame(() => {
+    const here = zoneAt(visitor.x, visitor.z)?.id ?? nearestZone(visitor.x, visitor.z)
+    if (here && here !== stood.current) stand({ room: (stood.current = here) })
     if (!enabled || forceAll) {
       if (last.current !== 'all') {
         visible = new Set(ZONES.map((z) => z.id))
@@ -61,7 +65,6 @@ export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
       }
       return
     }
-    const here = zoneAt(visitor.x, visitor.z)?.id ?? nearestZone(visitor.x, visitor.z)
     if (here) current = here
     const set = new Set<ZoneId>()
     for (const id of current ? [current, ...nearbyZones(visitor.x, visitor.z)] : ZONES.map((z) => z.id)) {

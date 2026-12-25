@@ -1,0 +1,21 @@
+{
+  "at": { "exhibition": "main", "room": "hall", "work": { "type": "artworks", "id": "a.1" }, "lang": "ta", "hour": "night", "quality": "low" },
+  "nearness": [
+    ["*", 0], ["museum", 8], ["exhibition:main", 16], ["room:hall", 24], ["work:artworks/a.1", 32],
+    ["*;quality:low", 1], ["museum;hour:night", 10], ["room:hall;lang:ta;hour:night;quality:low", 31], ["room:hall;hour:night;quality:low", 27],
+    ["room:court", -1], ["exhibition:other", -1], ["work:artworks/a.2", -1], ["work:objects/a.1", -1], ["museum;hour:day", -1], ["room:hall;lang:hi", -1], ["museum;quality:high", -1],
+    ["", -1], ["hall", -1], ["room:", -1], ["room:hall;", -1], ["room:hall;quality:low;hour:night", -1], ["museum;lang:ta;lang:ta", -1], ["hour:night", -1], ["room:hall room:hall", -1], ["ROOM:hall", -1], ["work:a.1", -1]
+  ],
+  "nearest": [
+    { "why": "nobody has set it", "rows": [], "gives": null },
+    { "why": "another key does not count", "rows": [["museum", "other", 1]], "gives": null },
+    { "why": "the museum goes before all museums", "rows": [["*", "k", 1], ["museum", "k", 2]], "gives": 2 },
+    { "why": "the room goes before the exhibition", "rows": [["room:hall", "k", 3], ["exhibition:main", "k", 2]], "gives": 3 },
+    { "why": "a plain room goes before a museum with every condition", "rows": [["museum;lang:ta;hour:night;quality:low", "k", 1], ["room:hall", "k", 2]], "gives": 2 },
+    { "why": "in one place the language goes before hour and quality together", "rows": [["museum;hour:night;quality:low", "k", 1], ["museum;lang:ta", "k", 2]], "gives": 2 },
+    { "why": "what holds elsewhere is passed over", "rows": [["room:court", "k", 9], ["museum;hour:day", "k", 8], ["*", "k", 1]], "gives": 1 },
+    { "why": "a broken row is passed over", "rows": [["room:hall;x:1", "k", 9], ["museum", "k", 1]], "gives": 1 },
+    { "why": "false, nought and nothing written are values", "rows": [["room:hall", "k", false], ["museum", "k", true]], "gives": false },
+    { "why": "null is none", "rows": [["room:hall", "k", null], ["museum", "k", 0]], "gives": 0 }
+  ]
+}

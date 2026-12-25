@@ -252,7 +252,7 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
         </group>
         {config.label !== false && <WallLabel config={config} position={labelPos} />}
       </group>
-      {spot && <TrackSpot position={spot.mount} target={spot.target} intensity={spot.intensity} angle={spot.angle} />}
+      {spot && <TrackSpot position={spot.mount} target={spot.target} intensity={spot.intensity} angle={spot.angle} works={[{ type: 'artworks', id: config.id }]} />}
     </group>
   )
 }

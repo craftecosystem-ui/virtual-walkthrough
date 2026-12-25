@@ -6,6 +6,8 @@
  *   4. Ambient cove light — RectAreaLights washing the perimeter walls + emissive LED strips
  * Plus a light-former environment for PBR reflections and soft global fill.
  */
+import { glide } from '../sutradhar/glide'
+import { setting } from '../sutradhar/settings'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import { zoneAt } from '../config/layout'
@@ -75,12 +77,15 @@ const ZONE_AMBIENT: Record<string, number> = { theatre: 0.12, courtyard: 1.25, a
 /** Fraction of the hemisphere/env fill kept at full night (the rest is daylight bounce). */
 const NIGHT_FILL_FLOOR: Record<string, number> = { courtyard: 0.04, atrium: 0.22 }
 
+const fillShare = glide(() => setting('light', 'fill'))
+
 function ZoneAmbience({ base }: { base: number }) {
   const ref = useRef<THREE.HemisphereLight>(null)
   const scene = useThree((s) => s.scene)
   const k = useRef(1)
   const floor = useRef(0.3)
   useFrame((_, dt) => {
+    const share = fillShare(Math.min(dt, 0.1))
     const id = zoneAt(visitor.x, visitor.z)?.id
     const target = id ? (ZONE_AMBIENT[id] ?? 1) : k.current
     k.current += (target - k.current) * (1 - Math.exp(-2.5 * dt))
@@ -89,9 +94,9 @@ function ZoneAmbience({ base }: { base: number }) {
     floor.current += (floorTarget - floor.current) * (1 - Math.exp(-2.5 * dt))
     // Hemisphere = bounce fill; mostly daylight, so it fades at dusk/night (lamps keep some).
     const tod = floor.current + (1 - floor.current) * ambience.daylight
-    if (ref.current) ref.current.intensity = base * k.current * tod
+    if (ref.current) ref.current.intensity = base * share * k.current * tod
     // Per-zone probes (ZoneProbes) already carry each room's real brightness and time of day.
-    scene.environmentIntensity = LIGHTING.ambient.environmentIntensity * (probeState.active ? probeState.zoneGain : k.current * tod)
+    scene.environmentIntensity = LIGHTING.ambient.environmentIntensity * (probeState.active ? probeState.zoneGain : k.current * tod) * share
   })
   return <hemisphereLight ref={ref} args={[LIGHTING.ambient.hemisphereSky, LIGHTING.ambient.hemisphereGround, base]} />
 }

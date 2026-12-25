@@ -47,7 +47,7 @@ import { debug, type FloorMaterial, type SoundscapeDebug } from './soundscape/de
 import { ambienceUrl, isProbed, knownFile, knownFirst, loadFile, loadFirst } from './soundscape/files'
 import { normTimeOfDay, updateOutdoor } from './soundscape/outdoor'
 import { Kit, burst, clamp, hdist, noise, pick, rand, randInt, releaseOnEnd, safe, tone, type Vec3 } from './soundscape/synth'
-import { setting } from '../sutradhar/settings'
+import { setting, settingsTurn } from '../sutradhar/settings'
 
 export type { FloorMaterial, SoundscapeDebug }
 
@@ -87,7 +87,8 @@ export function materialFor(z: string | null | undefined): FloorMaterial {
 const STEP_REVERB: Partial<Record<string, number>> = { atrium: 0.32, courtyard: 0.04, workshop: 0.14, theatre: 0, 'gallery-d': 0.12, library: 0.05, shop: 0.07 }
 const STEP_REVERB_DEFAULT = 0.1
 /** The curators' share of the echo. */
-const ECHO = setting('sound', 'echo')
+const echo = () => setting('sound', 'echo')
+let echoTurn = -1
 
 const TICK_ACTIVE_MS = 40
 const TICK_IDLE_MS = 200
@@ -97,7 +98,7 @@ const CROSSFADE_TC = 0.55 // setTargetAtTime constant → ≈95 % after 1.65 s, 
 const EVENT_RADIUS = 25 // m
 const DISPOSE_AFTER = 4 // s silent before a channel's nodes are released
 const FILE_LEVEL = 0.26
-const FOOT_LEVEL = 0.75 * setting('sound', 'steps')
+const FOOT_LEVEL = 0.75
 const MIN_STEP_SPEED = 0.25 // m/s
 
 /* ------------------------------------------------------------------ */
@@ -349,7 +350,7 @@ function ensureGraph(ctx: AudioContext): Graph | null {
     const stepOut = ctx.createGain()
     stepOut.connect(out)
     const stepSend = ctx.createGain()
-    stepSend.gain.value = STEP_REVERB_DEFAULT * ECHO
+    stepSend.gain.value = STEP_REVERB_DEFAULT * echo()
     stepOut.connect(stepSend).connect(createRoomReverb(ctx, 2.2, 3)).connect(out)
     graph = { ctx, out, stepOut, stepSend }
     return graph
@@ -461,7 +462,8 @@ function cadence(speed: number) {
 }
 
 function playStep(g: Graph, t: number, m: FloorMaterial, left: boolean, intensity: number) {
-  if (FOOT_LEVEL <= 0) return // a ramp cannot start from silence
+  const level = FOOT_LEVEL * setting('sound', 'steps')
+  if (level <= 0) return // a ramp cannot start from silence
   const { ctx } = g
   let dest: AudioNode = g.stepOut
   let pan: StereoPannerNode | null = null
@@ -472,7 +474,7 @@ function playStep(g: Graph, t: number, m: FloorMaterial, left: boolean, intensit
     dest = pan
   }
   const alt = (left ? 0.97 : 1.03) * rand(0.96, 1.04)
-  const v = FOOT_LEVEL * intensity * rand(0.85, 1.1)
+  const v = level * intensity * rand(0.85, 1.1)
   const files = stepFiles[m]
   if (files && files.length) {
     const s = ctx.createBufferSource()
@@ -551,10 +553,11 @@ function tick() {
   debug.material = material
 
   const want: ChannelId | null = active && z ? channelForZone(z, ctx) : null
-  if (want !== currentChannel) {
+  if (want !== currentChannel || echoTurn !== settingsTurn()) {
+    echoTurn = settingsTurn()
     currentChannel = want
     debug.channel = want
-    if (z) safe(() => g.stepSend.gain.setTargetAtTime((STEP_REVERB[z] ?? STEP_REVERB_DEFAULT) * ECHO, now, 0.4), undefined)
+    if (z) safe(() => g.stepSend.gain.setTargetAtTime((STEP_REVERB[z] ?? STEP_REVERB_DEFAULT) * echo(), now, 0.4), undefined)
   }
   if (want && !channels.has(want)) createChannel(g, want)
 
@@ -575,6 +578,9 @@ function tick() {
     const part = ch.synth
     if (active && part?.schedule && (target > 0 || level > 0.01)) safe(() => part.schedule!(now, now + LOOKAHEAD, lx, lz), undefined)
   }
+
+  const roomsGain = setting('sound', 'rooms')
+  if (Math.abs(roomsGain - g.out.gain.value) > 0.01) safe(() => g.out.gain.setTargetAtTime(roomsGain, now, 0.5), undefined)
 
   // Open-air sites (time of day).
   outdoorBusy = safe(

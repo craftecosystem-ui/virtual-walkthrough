@@ -116,7 +116,7 @@ function InfographicPanel({ cfg }: { cfg: InfographicConfig }) {
           </mesh>
         )}
       </group>
-      <TrackSpot position={spot.mount} target={spot.target} angle={spot.angle} intensity={spot.intensity} />
+      <TrackSpot position={spot.mount} target={spot.target} angle={spot.angle} intensity={spot.intensity} works={[{ type: 'infographics', id: cfg.id }]} />
     </group>
   )
 }

@@ -391,10 +391,10 @@ export function MapWall({ config }: ModelProps) {
       const pos = w(lx, ceiling, 2.4)
       const target = w(lx, cy, 0)
       const d = Math.hypot(2.4, ceiling - cy)
-      return registerSpot({ position: pos, target, intensity: LIGHTING.track.artworkIntensity * 0.75 * (d / 2.2) ** 2, angle: Math.min(1.0, Math.atan((W * 0.22) / d) * 1.6), penumbra: 0.85, color: TRACK_COLOR })
+      return registerSpot({ position: pos, target, intensity: LIGHTING.track.artworkIntensity * 0.75 * (d / 2.2) ** 2, angle: Math.min(1.0, Math.atan((W * 0.22) / d) * 1.6), penumbra: 0.85, color: TRACK_COLOR, works: [{ type: 'objects', id: config.id }] })
     })
     return () => out.forEach((u) => u())
-  }, [config.position, config.rotationDeg, config.zone, W, cy])
+  }, [config.position, config.rotationDeg, config.zone, W, cy, config.id])
 
   return (
     <group position={[0, cy, 0]}>

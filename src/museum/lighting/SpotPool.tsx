@@ -13,12 +13,7 @@ import * as THREE from 'three'
 import type { Vec3 } from '../config/museum'
 import { segmentBlocked } from '../navigation/collision'
 import { visitor } from '../state/visitor'
-import { setting } from '../sutradhar/settings'
-
-/** The curators' share: how strong the lamps are, and a tint, whiter below 0 and more golden above. */
-const LAMPS = setting('light', 'lamps')
-const WARMTH = setting('light', 'warmth')
-const LAMP_TINT = WARMTH >= 0 ? new THREE.Color(1, 1 - 0.1 * WARMTH, 1 - 0.34 * WARMTH) : new THREE.Color(1 + 0.14 * WARMTH, 1 + 0.05 * WARMTH, 1)
+import { lampShare, warm, type Work } from '../sutradhar/lamps'
 
 export interface SpotRequest {
   position: Vec3
@@ -27,6 +22,8 @@ export interface SpotRequest {
   angle: number
   penumbra: number
   color: string
+  /** The works it lights: curators may set their lamp. */
+  works?: readonly Work[]
 }
 
 export const spotRequests = new Map<string, SpotRequest>()
@@ -111,11 +108,12 @@ export function SpotPool({ size }: { size: number }) {
         s.light.position.set(r.position[0], r.position[1], r.position[2])
         s.target.position.set(r.target[0], r.target[1], r.target[2])
         s.target.updateMatrixWorld()
-        s.light.angle = r.angle
+        const own = lampShare(r, dt)
+        s.light.angle = Math.min(1.5, r.angle * own.width)
         s.light.penumbra = r.penumbra
         s.light.color.set(r.color)
-        if (WARMTH !== 0) s.light.color.multiply(LAMP_TINT)
-        s.light.intensity = r.intensity * LAMPS * s.weight
+        warm(s.light.color, own.warmth)
+        s.light.intensity = r.intensity * own.strength * s.weight
       } else {
         s.light.intensity = 0
       }

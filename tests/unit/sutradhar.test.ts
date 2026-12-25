@@ -23,13 +23,13 @@ const { services } = await import('../../src/server/services')
 const { publicContent } = await import('../../src/server/handlers/content')
 const { MUSEUM } = await import('../../src/museum/config/museum')
 const { officeAround, switchesOf } = await import('../../src/museum/sutradhar/switches')
-const { applyValues, cleanValues } = await import('../../src/museum/sutradhar/values')
+const { applyValues } = await import('../../src/museum/sutradhar/values')
 const page = await import('../../src/museum/sutradhar/page')
 const config = (await import('../../next.config')).default
 
 type View = import('../../src/museum/sutradhar/page').View
 type Rec = Record<string, unknown>
-type Doc = Rec & { artworks: Rec[]; objects: Rec[]; artisans: Rec[]; exhibition: Rec; welcome: Rec; tour?: Rec[]; exhibitionMeta: Rec; preview?: string; values?: Rec }
+type Doc = Rec & { artworks: Rec[]; objects: Rec[]; artisans: Rec[]; exhibition: Rec; welcome: Rec; tour?: Rec[]; exhibitionMeta: Rec; preview?: string; values?: { scope: string; key: string; json: unknown }[] }
 const SECRET = 'a-secret-only-for-this-test-0123456789'
 const ORIGIN = 'https://sutradhar.example.org'
 const db = (await services()).db
@@ -63,7 +63,7 @@ after(async () => {
 
 it('is not there unless it is configured, whatever the address says and the tables hold', async () => {
   const was = await text()
-  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'museum', 'walking', '{"speed":2}'])
+  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'museum', 'walking.speed', '2'])
   await change('introduction', 'introduction', 'title', 'A draft')
   const asked: string[] = []
   const query = db.query
@@ -156,13 +156,28 @@ it('reads the values it declares, and is as it was built without them', async ()
   const was = await get()
   process.env.SUTRADHAR_VALUES = '1'
   assert.deepEqual(await get(), was)
-  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'museum', 'walking', '{"id":"walking","speed":2,"run":99,"eye":1.4}'])
-  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'museum', 'other', '{"speed":2}'])
-  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', ['elsewhere', 'museum', 'walking', '{"run":1.5}'])
-  assert.deepEqual(await get(), { ...was, values: { walking: { speed: 2 } } })
+  const put = (museum: string, scope: string, key: string, v: unknown) => db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [museum, scope, key, JSON.stringify(v)])
+  // a whole group in one row (an older form), what is wrong, what is not ours, and what is not for visitors
+  await put(SITE.id, 'museum', 'walking', { speed: 2 })
+  await put(SITE.id, 'museum', 'walking.run', 99)
+  await put(SITE.id, 'museum', 'other', 2)
+  await put(SITE.id, 'copies', 'plan', { place: 'secret' })
+  await put(SITE.id, 'visitors', 'walking.speed', 2)
+  await put(SITE.id, '*', 'walking.speed', 2)
+  await put('*', 'clock', 'walking.speed', 2)
+  await put('elsewhere', 'museum', 'walking.run', 1.5)
+  assert.deepEqual(await get(), was)
+  await put(SITE.id, 'museum', 'walking.speed', 2)
+  await put('*', '*', 'walking.eyes', 1.4)
+  assert.deepEqual(await get(), { ...was, values: [{ scope: '*', key: 'walking.eyes', json: 1.4 }, { scope: 'museum', key: 'walking.speed', json: 2 }] })
   process.env.SUTRADHAR_PREVIEW_SECRET = SECRET
-  await change('walking', 'walking', 'run', 3, { exhibition: null })
-  assert.deepEqual((await get(good())).values, { walking: { speed: 2, run: 3 } })
+  await change('value', 'walking.run', 'museum', 3, { exhibition: null })
+  await change('value', 'light.lamps', 'work:artworks/a.1;hour:night', 0, { exhibition: null })
+  await change('value', 'walking.speed', 'museum', null, { exhibition: null, op: 'unset' })
+  const drafted = (await get(good())).values!
+  assert.deepEqual(drafted, [{ scope: '*', key: 'walking.eyes', json: 1.4 }, { scope: 'museum', key: 'walking.run', json: 3 }, { scope: 'work:artworks/a.1;hour:night', key: 'light.lamps', json: 0 }])
+  await change('value', 'light.lamps', '', { id: 'light.lamps', museum: 0.7 }, { exhibition: null, op: 'restore' })
+  assert.deepEqual((await get(good())).values!.at(-1), { scope: 'museum', key: 'light.lamps', json: 0.7 })
   await db.run('ALTER TABLE sd_values RENAME TO sd_away')
   const say = console.error
   console.error = () => {}
@@ -175,12 +190,11 @@ it('reads the values it declares, and is as it was built without them', async ()
 
   const v = { ...MUSEUM.visitor }
   applyValues(undefined)
-  applyValues({ walking: { speed: 'fast', run: -1 }, other: 1 })
+  applyValues([{ scope: 'museum', key: 'walking.speed', json: 'fast' }, { scope: 'exhibition:two', key: 'walking.speed', json: 2 }], 'one')
   assert.deepEqual(MUSEUM.visitor, v)
-  applyValues({ walking: { speed: 2, run: 3 } })
+  applyValues([{ scope: 'museum', key: 'walking.speed', json: 1 }, { scope: 'exhibition:two', key: 'walking.speed', json: 2 }, { scope: 'museum', key: 'walking.run', json: 3 }], 'two')
   assert.deepEqual(MUSEUM.visitor, { ...v, walkSpeed: 2, briskSpeed: 3 })
   Object.assign(MUSEUM.visitor, v)
-  assert.equal(cleanValues({ walking: null }), undefined)
 })
 
 it('writes nothing from a page of drafts', async () => {

@@ -13,6 +13,8 @@ import { create } from 'zustand'
 import { bcp47, isLang, loc as locFor, translate, type Lang, type Vars } from './core'
 import type { DictKey } from './en'
 
+import { stand } from '../sutradhar/settings'
+
 export * from './core'
 
 const KEY = 'museum.lang'
@@ -53,6 +55,8 @@ export const useLangStore = create<LangState>((set) => ({
   },
 }))
 applyDocumentLang(useLangStore.getState().lang)
+stand({ lang: useLangStore.getState().lang })
+useLangStore.subscribe((s) => stand({ lang: s.lang }))
 
 export const getLang = () => useLangStore.getState().lang
 export const setLang = (l: Lang) => useLangStore.getState().setLang(l)

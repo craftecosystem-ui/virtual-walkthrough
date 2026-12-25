@@ -127,7 +127,7 @@ export function Exhibit({ exhibit }: { exhibit: ExhibitConfig }) {
           </ErrorBoundary>
         </group>
       </group>
-      {preset.tableSpots && <TrackSpot position={spot.mount} target={spot.target} intensity={spot.intensity} angle={spot.angle} />}
+      {preset.tableSpots && <TrackSpot position={spot.mount} target={spot.target} intensity={spot.intensity} angle={spot.angle} works={[{ type: 'exhibits', id: exhibit.id }]} />}
     </group>
   )
 }

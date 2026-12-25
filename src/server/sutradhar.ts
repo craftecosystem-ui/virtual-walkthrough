@@ -11,9 +11,11 @@
  */
 import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { cleanValues, SETTINGS } from '../museum/sutradhar/settings'
+import { nearest, type Row } from '../museum/sutradhar/reach'
+import { cleanRows, LINES } from '../museum/sutradhar/settings'
 import type { ContentDoc } from './contentStore'
 import type { Queryable } from './db'
+import { SITE } from '../site'
 import { siteId } from './site'
 
 type Rec = Record<string, unknown>
@@ -90,8 +92,18 @@ export function withDrafts(id: string, item: Rec | null, changes: readonly Chang
 }
 
 const LISTS = { artworks: 'artworks', exhibits: 'exhibits', infographics: 'infographics', videos: 'videos', objects: 'objects', makers: 'artisans' } as const
+/** The drafts of a line: a path is a whole scope, never steps. */
+function putValues(values: Row[], rows: readonly ChangeRow[]): Row[] {
+  let now = values
+  for (const { item: key, path: scope, op, after } of rows) {
+    now = now.filter((r) => r.key !== key || r.scope.startsWith('*') || (op !== 'delete' && scope !== '' && r.scope !== scope))
+    if (op === 'delete' || op === 'unset') continue
+    now.push(...(scope === '' ? Object.entries((after ?? {}) as Rec) : [[scope, after] as const]).flatMap(([s, json]) => (s === 'id' ? [] : [{ scope: s, key, json }])))
+  }
+  return now
+}
 /** `doc` is this request's own. */
-function putIn(doc: ContentDoc, values: Rec, rows: readonly ChangeRow[]) {
+function putIn(doc: ContentDoc, rows: readonly ChangeRow[]) {
   const records = new Map<string, ChangeRow[]>()
   for (const r of rows) records.set(`${r.type}|${r.item}`, [...(records.get(`${r.type}|${r.item}`) ?? []), r])
   const lone = (was: unknown, l: ChangeRow[]): Rec => {
@@ -116,24 +128,30 @@ function putIn(doc: ContentDoc, values: Rec, rows: readonly ChangeRow[]) {
     } else if (type === 'exhibitions' && doc.exhibitionMeta?.id === id) {
       const { title, subtitle, theme } = lone(doc.exhibitionMeta, l)
       Object.assign(doc.exhibitionMeta, { title: title ?? doc.exhibitionMeta.title, subtitle: subtitle ?? '', theme: theme ?? {} })
-    } else if (Object.hasOwn(SETTINGS, type)) values[type] = lone(values[type], l)
+    }
   }
 }
 
-export type Seen = ContentDoc & { values?: ReturnType<typeof cleanValues>; preview?: 'drafts' | 'ended' }
-export async function seenThrough(db: Queryable & { dialect: string }, url: URL, doc: ContentDoc, env: Record<string, string | undefined> = process.env): Promise<Seen> {
+type Db = Queryable & { dialect: string }
+const parsed = (db: Db, v: unknown) => (db.dialect === 'sqlite' && typeof v === 'string' ? (JSON.parse(v) as unknown) : v)
+/** What is set for these lines, here and for every museum. Only their keys: others are not for visitors. */
+async function rowsOf(db: Db, keys: string[]): Promise<Row[]> {
+  const rows = await db.query<Row>(`SELECT scope, key, json FROM sd_values WHERE ((museum = $1 AND scope NOT LIKE '*%') OR (museum = '*' AND scope LIKE '*%')) AND key IN (${keys.map((_, i) => `$${i + 2}`).join(', ')}) ORDER BY key, scope`, [siteId(), ...keys])
+  return rows.map((r) => ({ scope: r.scope, key: r.key, json: parsed(db, r.json) }))
+}
+
+export type Seen = ContentDoc & { values?: Row[]; preview?: 'drafts' | 'ended' }
+export async function seenThrough(db: Db, url: URL, doc: ContentDoc, env: Record<string, string | undefined> = process.env): Promise<Seen> {
   const readValues = env.SUTRADHAR_VALUES === '1'
   const secret = env.SUTRADHAR_PREVIEW_SECRET ?? ''
   const token = secret ? url.searchParams.get('preview') : null
   if (!readValues && !token) return doc
-  const json = (v: unknown) => (db.dialect === 'sqlite' && typeof v === 'string' ? (JSON.parse(v) as unknown) : v)
+  const json = (v: unknown) => parsed(db, v)
   const out: Seen = doc
-  const raw: Rec = {}
+  let raw: Row[] = []
   if (readValues) {
     try {
-      const keys = Object.keys(SETTINGS)
-      const rows = await db.query<{ key: string; json: unknown }>(`SELECT key, json FROM sd_values WHERE museum = $1 AND scope = 'museum' AND key IN (${keys.map((_, i) => `$${i + 2}`).join(', ')})`, [siteId(), ...keys])
-      for (const r of rows) raw[r.key] = json(r.json)
+      raw = await rowsOf(db, [...LINES.keys()].filter((k) => !k.startsWith('search.')))
     } catch (e) {
       // never the museum's harm: without them it is as it was built
       console.error('[museum] Sutradhar’s values could not be read:', e)
@@ -145,33 +163,32 @@ export async function seenThrough(db: Queryable & { dialect: string }, url: URL,
     if (exhibition && tokenHolds(token, secret, { museum: siteId(), exhibition })) {
       try {
         const rows = await db.query<ChangeRow>("SELECT type, item, path, after, op FROM sd_changes WHERE museum = $1 AND state = 'draft' AND (exhibition = $2 OR exhibition IS NULL) ORDER BY id", [siteId(), exhibition])
-        putIn(doc, raw, rows.map((r) => ({ ...r, after: json(r.after) })))
+        const drafts = rows.map((r) => ({ ...r, after: json(r.after) }))
+        putIn(doc, drafts.filter((r) => r.type !== 'value'))
+        raw = putValues(raw, drafts.filter((r) => r.type === 'value'))
         out.preview = 'drafts'
       } catch (e) {
         console.error('[museum] Sutradhar’s drafts could not be read:', e)
       }
     }
   }
-  const values = cleanValues(raw)
+  const values = cleanRows(raw)
   if (values) out.values = values
   return out
 }
 
-let words: { at: number; is: Promise<Rec> } | null = null
+let words: { at: number; is: Promise<Row[]> } | null = null
 /**
  * The curators' words for search engines and shared links, for the pages' `generateMetadata`. Asked for once a minute at most,
- * and never waited for longer than two seconds: without them the page has its own.
+ * and never waited for longer than two seconds: without them the page has its own. Without an exhibition: this museum's own.
  */
-export function searchWords(env: Record<string, string | undefined> = process.env): Promise<{ title?: string; description?: string; picture?: string }> {
-  if (env.SUTRADHAR_VALUES !== '1') return Promise.resolve({})
+export async function searchWords(exhibition: string = SITE.defaultExhibitionId, env: Record<string, string | undefined> = process.env): Promise<{ title?: string; description?: string; picture?: string }> {
+  if (env.SUTRADHAR_VALUES !== '1') return {}
   if (!words || Date.now() - words.at > 60_000) {
-    const ask = async (): Promise<Rec> => {
-      const { db } = await (await import('./services')).services()
-      const [r] = await db.query<{ json: unknown }>("SELECT json FROM sd_values WHERE museum = $1 AND scope = 'museum' AND key = 'search'", [siteId()])
-      return cleanValues({ search: typeof r?.json === 'string' ? JSON.parse(r.json) : r?.json })?.search ?? {}
-    }
-    const late = new Promise<Rec>((done) => setTimeout(done, 2000, {}).unref?.())
-    words = { at: Date.now(), is: Promise.race([ask().catch(() => ({})), late]) }
+    const ask = async (): Promise<Row[]> => cleanRows(await rowsOf((await (await import('./services')).services()).db, [...LINES.keys()].filter((k) => k.startsWith('search.')))) ?? []
+    const late = new Promise<Row[]>((done) => setTimeout(done, 2000, []).unref?.())
+    words = { at: Date.now(), is: Promise.race([ask().catch(() => []), late]) }
   }
-  return words.is
+  const rows = await words.is, of = (k: string) => nearest(rows, `search.${k}`, { exhibition })?.json as string | undefined
+  return Object.fromEntries((['title', 'description', 'picture'] as const).flatMap((k) => (of(k) ? [[k, of(k)]] : [])))
 }

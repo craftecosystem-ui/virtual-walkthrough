@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { detectInitialTier, type QualitySetting, type QualityTier } from '../config/quality'
 import type { User } from '../api/client'
-import { setting } from '../sutradhar/settings'
+import { setting, stand } from '../sutradhar/settings'
 
 export type SelectionKind = 'artwork' | 'exhibit' | 'infographic' | 'object' | 'video'
 export interface Selection {
@@ -187,3 +187,8 @@ export const useMuseum = create<MuseumState>((set) => ({
   setFavorites: (favorites) => set({ favorites }),
   setDrawer: (drawer) => set({ drawer }),
 }))
+
+/* What the curators set for an hour or a level of quality holds while that is the visitor's (sutradhar/settings.ts). */
+const standNow = (s: MuseumState) => stand({ hour: s.timeOfDay, quality: s.tier })
+standNow(useMuseum.getState())
+useMuseum.subscribe(standNow)
