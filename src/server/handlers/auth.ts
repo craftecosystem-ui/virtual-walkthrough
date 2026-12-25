@@ -121,6 +121,7 @@ export interface GoogleIdentity {
  *    admin gave by hand ends: it was given to the old address. The access list decides by the new one.
  *    When the new address has an account of its own, that one is theirs now: the link to Google moves there. The
  *    account they leave keeps its address, which nobody proves any more, so it is unverified and has no role.
+ *    When that other account is linked to another Google account, the answer is 409 and nothing changes.
  *  - existing account with the email → linked to this Google account (email becomes verified).
  *    If that account was an UNVERIFIED self-registration its password is cleared and its sessions
  *    revoked: whoever registered it without owning the mailbox must not keep access.
@@ -148,14 +149,19 @@ export async function googleAccount(db: Db, { sub, email, name }: GoogleIdentity
     }
     return user
   }
-  if (user) await db.run("UPDATE users SET google_sub = NULL, email_verified = 0, role = 'visitor' WHERE id = $1", [user.id])
+  // refused before anything is changed: the person keeps the account they have, for when Google gives its address again
+  if (byEmail?.google_sub) return fail(409, 'This email is linked to a different Google account')
   if (byEmail) {
-    if (byEmail.google_sub) return fail(409, 'This email is linked to a different Google account')
-    if (Number(byEmail.email_verified) !== 1) {
-      await db.run("UPDATE users SET password_hash = '' WHERE id = $1", [byEmail.id])
-      await db.run('DELETE FROM sessions WHERE user_id = $1', [byEmail.id])
-    }
-    await db.run('UPDATE users SET google_sub = $1, email_verified = 1 WHERE id = $2', [sub, byEmail.id])
+    // the link moves in one step, so that it can never be on neither account
+    await db.tx(async (q) => {
+      if (user) await q.run("UPDATE users SET google_sub = NULL, email_verified = 0, role = 'visitor' WHERE id = $1", [user.id])
+      if (Number(byEmail.email_verified) !== 1) {
+        await q.run("UPDATE users SET password_hash = '' WHERE id = $1", [byEmail.id])
+        await q.run('DELETE FROM sessions WHERE user_id = $1', [byEmail.id])
+      }
+      const linked = await q.run('UPDATE users SET google_sub = $1, email_verified = 1 WHERE id = $2 AND google_sub IS NULL', [sub, byEmail.id])
+      if (!linked) fail(409, 'This email is linked to a different Google account') // linked meanwhile: all of this is undone
+    })
     return byEmail
   }
   try {

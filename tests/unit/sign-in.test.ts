@@ -138,12 +138,41 @@ describe('a Google account whose address changed', () => {
     assert.equal((await door.googleAccount(db, { sub: 'g-2', email: 'before@example.org', name: '' }))?.id, old.id)
   })
 
-  it('is refused when the new address belongs to another Google account, and the old role ends all the same', async () => {
-    const old = await auth.createUser(db, 'before@example.org', null, 'Old', { manualRole: 'admin', emailVerified: true, googleSub: 'g-1' })
+  it('is refused when the new address belongs to another Google account, with nothing changed, and comes in again with the old address', async () => {
+    const old = await auth.createUser(db, 'before@example.org', 'the old password', 'Old', { manualRole: 'admin', emailVerified: true, googleSub: 'g-1' })
     await auth.createUser(db, 'after@example.org', null, 'New', { emailVerified: true, googleSub: 'g-2' })
     const open = await cookieOf(old.id)
+    const rows = () => db.query('SELECT * FROM users ORDER BY email')
+    const was = await rows()
     for (let i = 0; i < 2; i++) await assert.rejects(door.googleAccount(db, { sub: 'g-1', email: 'after@example.org', name: '' }), { status: 409 })
-    assert.equal(await roleSeen(open), 'visitor')
+    assert.deepEqual(await rows(), was)
+    assert.equal(await roleSeen(open), 'admin')
+    assert.equal((await door.googleAccount(db, { sub: 'g-1', email: 'before@example.org', name: '' }))?.id, old.id)
+    assert.equal((await auth.recordSignIn(db, old.id)).role, 'admin')
+  })
+
+  it('leaves no half state when moving the link fails in the middle', async () => {
+    await auth.createUser(db, 'before@example.org', null, 'Old', { manualRole: 'admin', emailVerified: true, googleSub: 'g-1' })
+    await auth.createUser(db, 'after@example.org', 'somebody chose it', 'New')
+    const rows = () => db.query('SELECT * FROM users ORDER BY email')
+    const was = await rows()
+    const broken: Db = {
+      dialect: db.dialect,
+      query: (sql, params) => db.query(sql, params),
+      one: (sql, params) => db.one(sql, params),
+      run: (sql, params) => db.run(sql, params),
+      close: () => db.close(),
+      tx: (fn) =>
+        db.tx((q) =>
+          fn({
+            query: (sql, params) => q.query(sql, params),
+            one: (sql, params) => q.one(sql, params),
+            run: (sql, params) => (sql.includes('google_sub = $1') ? Promise.reject(new Error('the line is down')) : q.run(sql, params)),
+          }),
+        ),
+    }
+    await assert.rejects(door.googleAccount(broken, { sub: 'g-1', email: 'after@example.org', name: '' }), /the line is down/)
+    assert.deepEqual(await rows(), was)
   })
 
   it('changes nothing while the address stays the same', async () => {
