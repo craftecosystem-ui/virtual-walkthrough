@@ -3,10 +3,10 @@ import { useMuseum } from '../state/store'
 import { arrival, isClosed } from '../sutradhar/rooms'
 import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, WALLS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
-import { SCENE_OBJECTS } from '../config/objects'
 import { IconMap, IconMinus } from './icons'
-import { RoomName } from './RoomName'
-import { translate, useLang, useT, type Lang } from '../i18n'
+import { RoomName, useRoomNames } from './RoomName'
+import { BOUNDS as bounds, PLAN_OBJECTS } from './planRooms'
+import { useLang, useT } from '../i18n'
 import { zoneName } from '../i18n/content'
 import { setting } from '../sutradhar/settings'
 
@@ -56,50 +56,10 @@ export function TravelFade() {
 /* Map geometry                                                        */
 /* ------------------------------------------------------------------ */
 
-const PAD = 1.1
-const bounds = (() => {
-  let minX = Infinity
-  let maxX = -Infinity
-  let minZ = Infinity
-  let maxZ = -Infinity
-  for (const w of WALLS) {
-    minX = Math.min(minX, w.min[0])
-    maxX = Math.max(maxX, w.max[0])
-    minZ = Math.min(minZ, w.min[2])
-    maxZ = Math.max(maxZ, w.max[2])
-  }
-  return { minX: minX - PAD, maxX: maxX + PAD, minZ: minZ - PAD, maxZ: maxZ + PAD }
-})()
-
 /** Plan aspect (width / height) — the SVG sizes itself from this. */
 export const MAP_ASPECT = (bounds.maxX - bounds.minX) / (bounds.maxZ - bounds.minZ)
 
 const VIEWBOX = `${bounds.minX} ${bounds.minZ} ${bounds.maxX - bounds.minX} ${bounds.maxZ - bounds.minZ}`
-
-interface ZoneLabel {
-  small: string
-  big?: string
-  vertical?: boolean
-  /** Font size in metres (plan units). */
-  size: number
-  /** Label anchor (defaults to the rect centre). */
-  at?: [number, number]
-}
-
-/** Label shown in the plan, sized to the room; galleries use a big letter. */
-function zoneLabel(z: Zone, lang: Lang = 'en'): ZoneLabel {
-  const r = z.rect
-  const short = zoneName(z.id, lang, true)
-  const cx = (r.minX + r.maxX) / 2
-  if (z.id.startsWith('gallery-')) return { small: translate(lang, 'map.gallery'), big: z.id.slice(-1).toUpperCase(), size: 0.72, at: [cx, r.minZ + 2.6] }
-  if (z.id === 'passage') return { small: short, vertical: true, size: 0.85 }
-  if (z.id === 'reception') return { small: short, vertical: true, size: 0.7 }
-  if (z.id === 'reveal') return { small: short, size: 0.8, at: [cx, r.minZ + 1.05] }
-  return { small: short, size: 1.3 }
-}
-
-/** Furniture & installations drawn faintly for orientation (skip foliage/props). */
-const PLAN_OBJECTS = SCENE_OBJECTS.filter((o) => o.footprint && !['tree', 'planter'].includes(o.kind))
 
 const CONE_LEN = 4.6
 const CONE_HALF = (34 * Math.PI) / 180
@@ -114,11 +74,14 @@ export function Minimap() {
   const selection = useMuseum((s) => s.selection)
   const inspecting = useMuseum((s) => s.inspecting)
   const markerRef = useRef<SVGGElement>(null)
+  const svgRef = useRef<SVGSVGElement>(null)
   const t = useT()
   const lang = useLang()
   const size = setting('map', 'size')
   const floor = setting('map', 'floor')
   const here = setting('map', 'here')
+  const letters = setting('map', 'letters')
+  const { names, places } = useRoomNames(svgRef, lang, mapOpen && phase === 'entered', letters)
   const [current, setCurrent] = useState<ZoneId | undefined>(undefined)
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.innerWidth <= 720)
 
@@ -209,7 +172,7 @@ export function Minimap() {
               <IconMinus />
             </button>
           </div>
-          <svg className="ui-map__svg" viewBox={VIEWBOX} style={{ aspectRatio: String(MAP_ASPECT) }} role="group" aria-label={t('map.group')}>
+          <svg ref={svgRef} className="ui-map__svg" viewBox={VIEWBOX} style={{ aspectRatio: String(MAP_ASPECT) }} role="group" aria-label={t('map.group')}>
             <defs>
               <radialGradient id="ui-map-cone" cx="0" cy="0" r={CONE_LEN} gradientUnits="userSpaceOnUse">
                 <stop offset="0" stopColor="#8a5a3b" stopOpacity="0.42" />
@@ -233,8 +196,7 @@ export function Minimap() {
             {walls}
 
             {ZONES.map((z) => {
-              const l = zoneLabel(z, lang)
-              const [cx, cy] = l.at ?? [(z.rect.minX + z.rect.maxX) / 2, (z.rect.minZ + z.rect.maxZ) / 2]
+              const name = names.find((n) => n.room === z.id)
               const isCur = current === z.id
               return (
                 <g key={z.id} className={`ui-map__zone-g${isCur ? ' is-current' : ''}`}>
@@ -259,18 +221,7 @@ export function Minimap() {
                   >
                     <title>{t(isClosed(z.id) ? 'rooms.closed' : 'map.goTo', { room: zoneName(z.id, lang) })}</title>
                   </rect>
-                  {l.big ? (
-                    <>
-                      <text className="ui-map__label" x={cx} y={cy - 1.75} style={{ fontSize: l.size * setting('map', 'letters') }}>
-                        {l.small}
-                      </text>
-                      <text className="ui-map__label ui-map__label--big" x={cx} y={cy + 0.35}>
-                        {l.big}
-                      </text>
-                    </>
-                  ) : (
-                    <RoomName text={l.small} size={l.size * setting('map', 'letters')} x={cx} y={cy} vertical={l.vertical} className={`ui-map__label${l.size >= 1.2 ? ' ui-map__label--room' : ''}`} />
-                  )}
+                  {name && <RoomName name={name} place={places.get(z.id)} letters={letters} className={`ui-map__label${name.size >= 1.2 ? ' ui-map__label--room' : ''}`} />}
                 </g>
               )
             })}

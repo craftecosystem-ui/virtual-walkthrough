@@ -1,62 +1,69 @@
-import { useLayoutEffect, useRef, useState } from 'react'
-import { fitRoomName, LINE, type RoomNameFit } from './fitName'
+import { useLayoutEffect, useState, type RefObject } from 'react'
+import type { Lang } from '../i18n'
+import { LINE, placeNames, type Name, type Place } from './placeNames'
+import { planGround, roomNames } from './planRooms'
 
-const APART = 0.25
 let pen: CanvasRenderingContext2D | null = null
 
-function fitInto(el: SVGTextElement, text: string, size: number, x: number, y: number, vertical: boolean): RoomNameFit | null {
-  const room = el.parentElement?.querySelector<SVGGeometryElement>('.ui-map__zone')
-  pen ??= document.createElement('canvas').getContext('2d')
-  const ink = pen
-  if (!room || !ink || !el.ownerSVGElement) return null
-  try {
-    const face = getComputedStyle(el)
-    ink.font = `${face.fontWeight} 100px ${face.fontFamily}`
-    const r = room.getBBox()
-    const walls = [...el.ownerSVGElement.querySelectorAll<SVGGeometryElement>('.ui-map__wall')].filter((w) => {
-      const b = w.getBBox()
-      return b.x < r.x + r.width && b.x + b.width > r.x && b.y < r.y + r.height && b.y + b.height > r.y
-    })
-    const clear = (along: number, across: number) => {
-      const p = vertical ? { x: x + across, y: y - along } : { x: x + along, y: y + across }
-      return room.isPointInFill(p) && !walls.some((w) => w.isPointInFill(p))
-    }
-    const holds = (top: number, bottom: number, width: number) => {
-      const steps = Math.max(2, Math.ceil(width / APART))
-      for (let i = 0; i <= steps; i++) {
-        const along = (i / steps - 0.5) * width
-        if (!clear(along, top) || !clear(along, (top + bottom) / 2) || !clear(along, bottom)) return false
+export function useRoomNames(svg: RefObject<SVGSVGElement | null>, lang: Lang, shown: boolean, letters: number) {
+  const now = roomNames(lang)
+  const [names, setNames] = useState<Name[]>(now)
+  if (now.some((n, i) => n.text !== names[i]?.text)) setNames(now)
+  const [places, setPlaces] = useState<Map<string, Place>>(() => new Map())
+  useLayoutEffect(() => {
+    if (!shown) return
+    const place = () => {
+      const plan = svg.current
+      pen ??= document.createElement('canvas').getContext('2d')
+      const ink = pen
+      if (!plan || !ink) return
+      const width = (line: string, name: Name) => {
+        const el = plan.querySelector(`[data-room="${name.room}"]`)
+        if (el) {
+          const face = getComputedStyle(el)
+          ink.font = `${face.fontWeight} 100px ${face.fontFamily}`
+        }
+        return ink.measureText(line).width / 100
       }
-      return true
+      setPlaces(new Map(placeNames(planGround(), names.map((n) => ({ ...n, size: n.size * letters })), width).map((p) => [p.room, p])))
     }
-    return fitRoomName(text, size, holds, (line) => ink.measureText(line).width / 100)
-  } catch {
-    return null
-  }
+    place()
+    document.fonts?.addEventListener('loadingdone', place)
+    return () => document.fonts?.removeEventListener('loadingdone', place)
+  }, [svg, names, shown, letters])
+  return { names, places }
 }
 
-export function RoomName({ text, size, x, y, vertical = false, className }: { text: string; size: number; x: number; y: number; vertical?: boolean; className: string }) {
-  const ref = useRef<SVGTextElement>(null)
-  const [fit, setFit] = useState<(RoomNameFit & { of: string }) | null>(null)
-  useLayoutEffect(() => {
-    const measure = () => {
-      const f = ref.current && fitInto(ref.current, text, size, x, y, vertical)
-      setFit(f ? { ...f, of: text } : null)
-    }
-    measure()
-    document.fonts?.addEventListener('loadingdone', measure)
-    return () => document.fonts?.removeEventListener('loadingdone', measure)
-  }, [text, size, x, y, vertical])
-  const { lines, size: s } = fit?.of === text ? fit : { lines: [text], size }
+export function RoomName({ name, place, letters, className }: { name: Name; place?: Place; letters: number; className: string }) {
+  const p = place && place.lines.join(' ') === name.text ? place : { lines: [name.text], size: name.size * letters, x: name.at[0], y: name.at[1], vertical: !!name.vertical, lead: undefined }
+  if (name.letter)
+    return (
+      <>
+        <text data-room={name.room} className="ui-map__label" x={p.x} y={p.y + name.letter.word} style={{ fontSize: p.size }}>
+          {name.text}
+        </text>
+        <text className="ui-map__label ui-map__label--big" x={p.x} y={p.y + name.letter.base}>
+          {name.letter.text}
+        </text>
+      </>
+    )
   return (
-    <text ref={ref} className={className} x={x} y={y} dominantBaseline="middle" style={{ fontSize: s }} transform={vertical ? `rotate(-90 ${x} ${y})` : undefined}>
-      {lines.length === 1
-        ? text
-        : lines.map((line, i) => (
-            <tspan key={i} x={x} y={y + (i - (lines.length - 1) / 2) * LINE * s}>
-              {line}
-            </tspan>
-          ))}
-    </text>
+    <>
+      {p.lead && (
+        <>
+          <path className="ui-map__lead" d={`M${p.lead[0]} ${p.lead[1]} L${p.lead[2]} ${p.lead[3]}`} />
+          <circle className="ui-map__lead-end" cx={p.lead[2]} cy={p.lead[3]} r={name.size * 0.16} />
+        </>
+      )}
+      <text data-room={name.room} className={className} x={p.x} y={p.y} dominantBaseline="middle" style={{ fontSize: p.size }} transform={p.vertical ? `rotate(-90 ${p.x} ${p.y})` : undefined}>
+        {p.lines.length === 1
+          ? name.text
+          : p.lines.map((line, i) => (
+              <tspan key={i} x={p.x} y={p.y + (i - (p.lines.length - 1) / 2) * LINE * p.size}>
+                {line}
+              </tspan>
+            ))}
+      </text>
+    </>
   )
 }
