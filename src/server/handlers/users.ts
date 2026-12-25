@@ -17,6 +17,7 @@ import {
   MANUAL_ROLES,
   type ManualRole,
   normalizeAccessPattern,
+  roleOf,
   syncRole,
   syncRolesForPattern,
   type UserRow,
@@ -36,15 +37,15 @@ function toAdminUser(list: AccessList, r: UserRow) {
     id: r.id,
     email: r.email,
     displayName: r.display_name,
-    role: r.role,
-    /** role set by an admin (null = none) */
+    role: roleOf(r),
+    /** role set by an admin (null = none; applies once the email is verified) */
     manualRole: r.manual_role,
     /** role granted by the access list for this address (applies once the email is verified) */
     accessRole: accessRoleFromList(list, r.email),
     emailVerified: verified,
     google: Boolean(r.google_sub),
     hasPassword: r.password_hash.startsWith('scrypt$'),
-    isMaster: r.role === 'master',
+    isMaster: roleOf(r) === 'master',
     createdAt: r.created_at,
     lastLoginAt: r.last_login_at,
   }
@@ -80,7 +81,7 @@ export const listUsers = route(async (c) => {
 
 /**
  * PATCH /api/admin/users/:id `{ role: 'visitor' | 'curator' | 'admin' }` — sets the manual role.
- * The effective role is max(manual, access list): to demote someone below their access-list role,
+ * The effective role is max(manual, access list), and visitor until the email is verified: to demote someone below their access-list role,
  * the master admin edits the access list. Nobody can change their own role or the master's.
  */
 export const patchUser = route<{ id: string }>(async (c) => {

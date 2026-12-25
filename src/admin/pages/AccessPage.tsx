@@ -281,7 +281,8 @@ type UserFilter = 'all' | 'staff' | 'visitors'
 
 /** What a manual role change does, given the access list. */
 function outcome(u: AdminUser, next: ManualRole): { role: Role; capped: boolean } {
-  const fromList = u.accessRole && u.emailVerified ? RANK[u.accessRole] : 0
+  if (!u.emailVerified) return { role: 'visitor', capped: false }
+  const fromList = u.accessRole ? RANK[u.accessRole] : 0
   const r = Math.max(RANK[next], fromList)
   const role = (Object.keys(RANK) as Role[]).find((k) => RANK[k] === r) ?? next
   return { role, capped: r > RANK[next] }
@@ -290,10 +291,10 @@ function outcome(u: AdminUser, next: ManualRole): { role: Role; capped: boolean 
 function grantedBy(u: AdminUser) {
   if (u.isMaster) return 'Site configuration'
   const parts = [
-    u.accessRole ? `Access list (${ROLE_LABEL[u.accessRole]})${u.emailVerified ? '' : ', waiting for Google verification'}` : null,
+    u.accessRole ? `Access list (${ROLE_LABEL[u.accessRole]})` : null,
     u.manualRole && u.manualRole !== 'visitor' ? `Manual (${ROLE_LABEL[u.manualRole]})` : null,
   ].filter(Boolean)
-  return parts.join(' + ')
+  return parts.length && !u.emailVerified ? `${parts.join(' + ')}, waiting for Google verification` : parts.join(' + ')
 }
 
 function UsersTable({ me }: { me: User }) {
@@ -322,6 +323,7 @@ function UsersTable({ me }: { me: User }) {
     async (list: AdminUser[], next: ManualRole) => {
       const capped = list.filter((u) => outcome(u, next).capped)
       const one = list.length === 1 ? list[0] : null
+      const waiting = next === 'visitor' ? [] : list.filter((u) => !u.emailVerified)
       return confirm({
         title: one ? `Make ${one.displayName || one.email} ${next === 'visitor' ? 'a Visitor' : next === 'admin' ? 'an Admin' : 'a Curator'}?` : `Set ${plural(list.length, 'account')} to ${ROLE_LABEL[next]}?`,
         body: (
@@ -334,6 +336,13 @@ function UsersTable({ me }: { me: User }) {
                 {one
                   ? `They stay ${ROLE_LABEL[outcome(one, next).role]} while the access list gives them that role.`
                   : `${plural(capped.length, 'account')} stay${capped.length === 1 ? 's' : ''} higher because of the access list.`}
+              </p>
+            ) : null}
+            {waiting.length ? (
+              <p>
+                {one
+                  ? 'Nobody has proved this address yet. The role starts when they sign in with Google.'
+                  : `${plural(waiting.length, 'account')} of these ${waiting.length === 1 ? 'has an address' : 'have addresses'} nobody has proved yet. The role starts when they sign in with Google.`}
               </p>
             ) : null}
           </>
@@ -354,7 +363,11 @@ function UsersTable({ me }: { me: User }) {
         const updated = await api.setUserRole(u.id, next)
         setUsers((list) => (list ?? []).map((x) => (x.id === u.id ? updated : x)))
         toast(
-          updated.role === next ? `${u.email} is now ${ROLE_LABEL[updated.role]}` : `${u.email} stays ${ROLE_LABEL[updated.role]} (access list)`,
+          updated.role === next
+            ? `${u.email} is now ${ROLE_LABEL[updated.role]}`
+            : !updated.emailVerified
+              ? `${u.email} becomes ${ROLE_LABEL[next]} when they sign in with Google`
+              : `${u.email} stays ${ROLE_LABEL[updated.role]} (access list)`,
           'ok',
           { title: 'Role changed' },
         )

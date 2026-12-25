@@ -194,8 +194,9 @@ export const api = {
   content: () => request<MuseumContent>('GET', '/content'),
 
   auth: {
+    /** Says the same whether or not the address has an account, and signs nobody in: call `login` next. */
     register: (email: string, password: string, displayName: string) =>
-      request<User>('POST', '/auth/register', { email, password, displayName }),
+      request<{ ok: true }>('POST', '/auth/register', { email, password, displayName }),
     login: (email: string, password: string) => request<User>('POST', '/auth/login', { email, password }),
     /** Exchange a Google Identity Services ID token for a session. */
     google: (credential: string) => request<User>('POST', '/auth/google', { credential }),

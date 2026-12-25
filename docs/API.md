@@ -69,8 +69,8 @@ uses is refused with 409.
 | `master` | + the **access list**. Every (verified) account whose email is in `MASTER_ADMIN_EMAILS` (comma-separated; fallback `MASTER_ADMIN_EMAIL`, then `ADMIN_EMAIL`) |
 
 The stored role is the *effective* role, recomputed on every sign-in, on access-list / role changes and when the server starts:
-`master` for a master email, otherwise **max(access-list role, manual role)**. The access-list role (exact email, or the
-email's `@domain`) only applies to **verified** addresses — accounts that signed in with Google (`email_verified`) or the
+`master` for a master email, otherwise **max(access-list role, manual role)**. Both (the access list by exact email or
+by the email's `@domain`) only apply to **verified** addresses — accounts that signed in with Google (`email_verified`) or the
 env-seeded admin — because password self-registration has no email check. When Google sign-in links to an existing
 *unverified* password account with the same email, that account's password is cleared and its sessions revoked.
 
@@ -213,13 +213,13 @@ words are gone from the database once the comment is deleted.
 ## Auth
 | Method | Path | Body → Response |
 |---|---|---|
-| POST | `/api/auth/register` | `{ email, password (≥ 8), displayName (≤ 60) }` → **201** `User`; 409 if the email exists |
+| POST | `/api/auth/register` | `{ email, password (≥ 8), displayName (≤ 60) }` → `{ ok: true }`, the same whether or not the address has an account (an existing one is not touched); signs nobody in, so call `/api/auth/login` next |
 | POST | `/api/auth/login` | `{ email, password }` → `User`; 401 on bad credentials; 429 after 10 tries/min/IP |
 | POST | `/api/auth/logout` | → `{ ok: true }` |
 | GET | `/api/auth/me` | → `User` or `401` |
 | GET | `/api/auth/session` | → `{ user: User \| null }` (always 200; used by the museum UI) |
 | GET | `/api/auth/providers` | → `{ google: string \| null }` — the public Google OAuth client id, or null when `GOOGLE_CLIENT_ID` is unset (hide the button) |
-| POST | `/api/auth/google` | `{ credential }` = the ID token (JWT) from Google Identity Services → `User` + session cookie. Verified with Google's JWKS (`jose`): RS256 signature, `iss` accounts.google.com, `aud` = `GOOGLE_CLIENT_ID`, `exp`/`iat`, `email_verified`. Finds the user by Google `sub`, else links the account with the same email, else creates a passwordless account. **503** when Google sign-in is not configured, **401** invalid/expired token, **403** unverified Google email, **409** email linked to another Google account, **429** 20/min/IP. |
+| POST | `/api/auth/google` | `{ credential }` = the ID token (JWT) from Google Identity Services → `User` + session cookie. Verified with Google's JWKS (`jose`): RS256 signature, `iss` accounts.google.com, `aud` = `GOOGLE_CLIENT_ID`, `exp`/`iat`, `email_verified`. Finds the user by Google `sub` (when its address changed at Google, the account follows it and a role given by hand to the old address ends; if the new address has an account, that one is signed in and the old one becomes unverified), else links the account with the same email, else creates a passwordless account. **503** when Google sign-in is not configured, **401** invalid/expired token, **403** unverified Google email, **409** email linked to another Google account, **429** 20/min/IP. |
 
 `User = { id, email, displayName, role, createdAt }`. Passwords: scrypt. First admin from env `ADMIN_EMAIL` / `ADMIN_PASSWORD` (dev default `admin@museum.local` / `admin12345`, never created when `NODE_ENV=production`); that account is trusted (verified) and becomes `master` when it is also a master email. Every sign-in updates `lastLoginAt` and re-evaluates the role. `id` is a UUID string; `createdAt` ISO-8601.
 

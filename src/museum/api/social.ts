@@ -62,11 +62,11 @@ export async function signInWithGoogle(credential: string): Promise<string | nul
 
 export async function register(email: string, password: string, displayName: string): Promise<string | null> {
   try {
-    await onSignedIn(await api.auth.register(email.trim(), password, displayName.trim()))
-    return null
+    await api.auth.register(email.trim(), password, displayName.trim())
   } catch (e) {
     return errorMessage(e)
   }
+  return signIn(email, password)
 }
 
 export async function signOut() {

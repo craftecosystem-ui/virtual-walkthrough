@@ -7,11 +7,14 @@
  * role, recomputed (`syncRole`) on every sign-in, on access-list / role changes and at bootstrap:
  *   master — a verified account whose email is in MASTER_ADMIN_EMAILS (comma-separated; fallback
  *            MASTER_ADMIN_EMAIL, then ADMIN_EMAIL). Mirrored into the access list as role 'master'.
- *   else   — max(access-list role for the email or its @domain [verified emails only],
+ *   verified — max(access-list role for the email or its @domain,
  *                users.manual_role set by an admin on the Users page)
+ *   else   — visitor, whatever the access list or an admin gave: it waits until the address is verified
  * "Verified" = has signed in with Google (email_verified) or is the env-seeded admin.
- * Self-registration has no email check, so an unverified password account never inherits an
- * access-list role (otherwise anyone could register `someone@listed-domain` and become staff).
+ * Self-registration has no email check, so an unverified password account never has a role (otherwise
+ * anyone could register `someone@listed-domain`, or the address of a colleague an admin then promotes,
+ * and become staff). `users.role` is shared by every museum, so the check is made again whenever an
+ * account is read (`roleOf`): a role stored under an older rule does not count either.
  */
 import 'server-only'
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual, type ScryptOptions } from 'node:crypto'
@@ -55,7 +58,10 @@ export interface UserRow {
   last_login_at: string | null
 }
 
-export const toUser = (r: UserRow): User => ({ id: r.id, email: r.email, displayName: r.display_name, role: r.role, createdAt: r.created_at })
+/** The role an account may use now: the stored one, and only for a verified address. */
+export const roleOf = (r: Pick<UserRow, 'role' | 'email_verified'>): Role => (Number(r.email_verified) === 1 ? r.role : 'visitor')
+
+export const toUser = (r: UserRow): User => ({ id: r.id, email: r.email, displayName: r.display_name, role: roleOf(r), createdAt: r.created_at })
 
 /* ---------------------------- passwords ---------------------------- */
 
@@ -192,16 +198,16 @@ export async function syncMasterEntries(db: Db) {
 }
 
 export async function computeRole(db: Db, u: Pick<UserRow, 'email' | 'email_verified' | 'manual_role'>): Promise<Role> {
-  const verified = Number(u.email_verified) === 1
-  if (verified && isMasterEmail(u.email)) return 'master'
-  return maxRole(verified ? await accessRoleFor(db, u.email) : null, u.manual_role)
+  if (Number(u.email_verified) !== 1) return 'visitor'
+  if (isMasterEmail(u.email)) return 'master'
+  return maxRole(await accessRoleFor(db, u.email), u.manual_role)
 }
 
 /** `computeRole` against an already-loaded access list. */
 export function computeRoleFromList(list: AccessList, u: Pick<UserRow, 'email' | 'email_verified' | 'manual_role'>): Role {
-  const verified = Number(u.email_verified) === 1
-  if (verified && isMasterEmail(u.email)) return 'master'
-  return maxRole(verified ? accessRoleFromList(list, u.email) : null, u.manual_role)
+  if (Number(u.email_verified) !== 1) return 'visitor'
+  if (isMasterEmail(u.email)) return 'master'
+  return maxRole(accessRoleFromList(list, u.email), u.manual_role)
 }
 
 /** Recompute + store a user's effective role; returns it (undefined when the user is gone). */
