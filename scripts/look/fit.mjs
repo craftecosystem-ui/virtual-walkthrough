@@ -29,11 +29,12 @@ async function look(p, name) {
       for (const n of bits) { const q = drawn(n), what = (n.className || n.tagName) + ''; if (q.top < -0.5 || q.left < -0.5 || q.right > W + 0.5 || q.bottom > H + 0.5) bad.push(`${what} is cut off`); for (const k of edge) if (over(q, drawn(k).width ? drawn(k) : box(k))) bad.push(`${what} meets ${k.className}`) }
       return { bad: [...new Set(bad)], k: i.style.zoom || 1 }
     }, name.startsWith('ready'))
+    if (w >= 360 && h >= 640 && +r.k < 1) r.bad.push(`letters drawn smaller, at ${(+r.k).toFixed(2)}`)
     const size = `${w}x${h}`; if (r.bad.length) { wrong.push(size); console.log('WRONG', name, size, r.bad.join('; ')) } else console.log('ok   ', name, size, `drawn at ${(+r.k).toFixed(2)}`)
     if ([[1366, 625], [360, 640], [667, 375], [1920, 1080]].some((q) => q[0] === w && q[1] === h) || r.bad.length) await p.screenshot({ path: path.join(out, `fit-${name}-${size}.jpg`), type: 'jpeg', quality: 80 })
   }
 }
-for (const lang of ['en', 'hi', 'bn']) {
+for (const lang of ['en', 'hi', 'bn', 'ml', 'ta', 'ks']) {
   const c = await b.createBrowserContext(), p = await c.newPage(); await p.setRequestInterception(true)
   p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive
   // the rooms behind the screen are not drawn while it is measured: without a graphics chip they would leave no time for anything else

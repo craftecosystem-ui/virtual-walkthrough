@@ -447,7 +447,8 @@
 @media (max-width: 640px) {
   .ui-entry {
     padding-top: calc(80px + var(--safe-t));
-    padding-bottom: calc(72px + var(--safe-b));
+    /* the language button (48 + 40) and a gap of 12 */
+    padding-bottom: calc(100px + var(--safe-b));
   }
   .ui-entry__brand {
     top: calc(14px + var(--safe-t));
@@ -479,7 +480,20 @@
 }
 
 @media (max-height: 860px) and (max-width: 640px) {
-  .ui-entry { padding-top: calc(66px + var(--safe-t)); padding-bottom: calc(82px + var(--safe-b)); }
+  .ui-entry { padding-top: calc(66px + var(--safe-t)); padding-bottom: calc(100px + var(--safe-b)); }
+}
+
+@media (max-width: 640px) and (min-height: 441px) {
+  .ui-entry .ui-entry__lang.ui-langpick { bottom: calc(48px + var(--safe-b)); }
+}
+
+/* a short phone: the line at the foot goes, and the button takes its place */
+@media (max-height: 700px) and (max-width: 640px) {
+  .ui-entry { padding-top: calc(62px + var(--safe-t)); padding-bottom: calc(66px + var(--safe-b)); }
+  .ui-entry__footer { display: none; }
+}
+@media (max-height: 700px) and (min-height: 441px) and (max-width: 640px) {
+  .ui-entry .ui-entry__lang.ui-langpick { bottom: calc(14px + var(--safe-b)); }
 }
 
 @media (max-height: 700px) {
@@ -510,6 +524,29 @@
 @media (max-height: 440px) and (max-width: 660px) {
   .ui-entry { padding-bottom: calc(50px + var(--safe-b)); }
 }
+
+/* A long text: useFit.ts closes the gaps in three steps before it would draw anything smaller. */
+.ui-entry[data-tight] .ui-stamp { margin-bottom: 8px; }
+.ui-entry[data-tight] .ui-entry__title { margin-top: 6px; }
+.ui-entry[data-tight] .ui-entry__subtitle { margin-top: 8px; }
+.ui-entry[data-tight] .ui-entry__rule { margin: 12px auto 10px; }
+.ui-entry[data-tight] .ui-entry__tip { margin-top: 10px; }
+.ui-entry[data-tight] .ui-entry__note { margin-top: 8px; }
+.ui-entry[data-tight] .ui-entry__hint,
+.ui-entry[data-tight] .ui-tongues__draft { margin-top: 4px; }
+.ui-entry[data-tight] .ui-entry__guide { margin-top: 6px; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-stamp { margin-bottom: 4px; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__title { margin-top: 4px; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__subtitle { margin-top: 6px; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__rule { margin: 8px auto; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__tip { margin-top: 6px; min-height: 0; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__note { margin-top: 6px; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__guide { margin-top: 4px; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__stage { min-height: 0; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__actions { gap: 8px; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__actions .ui-btn { min-height: 44px; }
+/* how to move is said again in the hall */
+.ui-entry[data-tight='3'] .ui-entry__hint { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .ui-stamp__block,
