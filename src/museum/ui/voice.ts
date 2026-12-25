@@ -1,5 +1,6 @@
 /** The device's own voice, in the visitor's language. */
 import { bcp47, languageOf, type Lang } from '../i18n/core'
+import { setting } from '../sutradhar/settings'
 
 const synth = () => (typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined' ? null : speechSynthesis)
 /** Whether a voice speaks this language and reads its script: `sat` is not `sa`, and a voice from Lahore cannot read Gurmukhi. */
@@ -12,6 +13,8 @@ export function speaks(voice: string, l: Lang): boolean {
 /** The best one there is: as it is spoken in India, and on the device rather than from the network. */
 function pick(l: Lang): SpeechSynthesisVoice | null {
   const all = synth()?.getVoices().filter((v) => speaks(v.lang, l)) ?? []
+  const wish = setting('sound', 'voice', { lang: l }).toLowerCase(), named = wish && all.find((v) => v.name.toLowerCase().includes(wish))
+  if (named) return named
   const india = all.filter((v) => /[-_]in$/i.test(v.lang))
   const pool = india.length ? india : all
   return pool.find((v) => v.localService) ?? pool[0] ?? null

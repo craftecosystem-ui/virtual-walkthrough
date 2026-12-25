@@ -8,8 +8,10 @@
  */
 import { create } from 'zustand'
 import { TOUR, TOUR_STOPS, type TourStop, type TourView } from '../config/tour'
+import { closedAt } from '../sutradhar/rooms'
+import { itemSummary } from '../ui/items'
 import { MUSEUM } from '../config/museum'
-import { useMuseum } from '../state/store'
+import { useMuseum, type TimeOfDay } from '../state/store'
 import { teleport, visitor, yawToRad, type WalkTarget } from '../state/visitor'
 import { travel } from '../ui/Minimap'
 import { track } from '../analytics/tracker'
@@ -260,9 +262,21 @@ function jumpTo(view: TourView) {
   }, 1400)
 }
 
+/** A stop in a room that is closed, or about a work that is not shown now, is passed over (sutradhar/settings.ts). */
+const passed = (s: TourStop) => closedAt(s.view.x, s.view.z) || (!!s.item && !itemSummary(s.item.kind, s.item.id))
+function showable(i: number): number {
+  let k = i
+  while (k < TOUR_STOPS.length && passed(TOUR_STOPS[k])) k++
+  return k
+}
+
 function goStop(i: number) {
+  i = showable(i)
   const stop = TOUR_STOPS[i]
-  if (!stop) return
+  if (!stop) {
+    if (get().active) set({ phase: 'done', progress: 1 })
+    return
+  }
   run.travelToken++
   stopSpeaking()
   clearWalk()
@@ -283,6 +297,21 @@ function goStop(i: number) {
   aimSegment()
 }
 
+/** The hour before the first stop that has one of its own: it comes back when the tour ends, unless the visitor chose another. */
+let hourBefore: { was: TimeOfDay; shown: TimeOfDay } | null = null
+function showHour(time?: string) {
+  const m = useMuseum.getState()
+  if (!isHour(time) || m.timeOfDay === time) return
+  hourBefore = { was: hourBefore?.was ?? m.timeOfDay, shown: time }
+  m.setTimeOfDay(time)
+}
+function hourBack() {
+  const m = useMuseum.getState(), h = hourBefore
+  hourBefore = null
+  if (h && m.timeOfDay === h.shown) m.setTimeOfDay(h.was)
+}
+const isHour = (v: unknown): v is TimeOfDay => typeof v === 'string' && ['morning', 'midday', 'golden', 'dusk', 'night'].includes(v)
+
 function arrive() {
   const s = get()
   if (!s.active || s.phase !== 'walking') return
@@ -293,12 +322,13 @@ function arrive() {
   run.dwellMs = (stop.dwellSec ?? TOUR.dwellSec) * 1000 * readingTime(stop, getLang())
   run.elapsed = 0
   set({ phase: 'viewing', progress: 0 })
+  showHour(stop.cue?.time)
   speak(stop)
 }
 
 function finishStop() {
   const s = get()
-  if (s.index >= TOUR_STOPS.length - 1) {
+  if (showable(s.index + 1) >= TOUR_STOPS.length) {
     set({ phase: 'done', progress: 1 })
     track('tour_complete', { meta: { stops: TOUR_STOPS.length } })
     return
@@ -396,6 +426,7 @@ export const tour = {
   },
   /** Idempotent: safe to call at any point (mid-walk, mid-fade, while narrating, twice). */
   exit() {
+    hourBack()
     run.travelToken++ // cancels pending fade-arrivals and the jumpTo fallback
     cancelAnimationFrame(run.raf)
     run.raf = 0
@@ -428,12 +459,14 @@ export const tour = {
   next() {
     const s = get()
     if (!s.active) return
-    if (s.index < TOUR_STOPS.length - 1) goStop(s.index + 1)
+    if (showable(s.index + 1) < TOUR_STOPS.length) goStop(s.index + 1)
   },
   prev() {
     const s = get()
     if (!s.active) return
-    goStop(Math.max(0, s.index - 1))
+    let k = s.index - 1
+    while (k > 0 && passed(TOUR_STOPS[k])) k--
+    goStop(Math.max(0, k))
   },
   restart() {
     tour.start(0)

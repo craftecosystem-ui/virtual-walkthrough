@@ -16,15 +16,16 @@ import { MUSEUM } from '../config/museum'
 import { ZoneGroup } from '../navigation/zoneCulling'
 import { useMuseum } from '../state/store'
 import { ambience, ambienceTarget, snapAmbience, type AmbienceKey } from './timeOfDayState'
-import { nightSkyUniforms } from './nightSky'
+import { curatedSky, nightSkyUniforms } from './nightSky'
 import { registerSpot, type SpotRequest } from './SpotPool'
 import { glide } from '../sutradhar/glide'
 import { setting } from '../sutradhar/settings'
 
-const EASE_PER_S = 1.6
 const brightness = glide(() => setting('light', 'brightness'))
 /** Eyes that got used to the dark: only at night. */
 const nightEyes = glide(() => setting('light', 'night') - 1)
+const cloudShare = glide(() => setting('sky', 'clouds'))
+const sunset = glide(() => setting('sky', 'sunset'))
 const FACADE_GLOW = new THREE.Color('#ffc27a')
 const glassScan = { t: 0, k: 0, mats: [] as THREE.MeshPhysicalMaterial[] }
 
@@ -41,20 +42,23 @@ export function TimeOfDayController() {
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.1)
     const target = ambienceTarget(useMuseum.getState().timeOfDay)
-    const k = 1 - Math.exp(-EASE_PER_S * dt)
+    const k = 1 - Math.exp(-dt / setting('sky', 'dayLength'))
     for (const key of Object.keys(ambience) as AmbienceKey[]) {
       const d = target[key] - ambience[key]
       ambience[key] = Math.abs(d) < 1e-4 ? target[key] : ambience[key] + d * k
     }
     gl.toneMappingExposure = LIGHTING.exposure * brightness(dt) * (1 + nightEyes(dt) * ambience.night) * ambience.exposure
+    const evening = sunset(dt)
+    const clouds = cloudShare(dt)
     for (const u of nightSkyUniforms) {
+      curatedSky(u, evening, dt)
       u.nightMix.value = ambience.night * ambience.night
       u.twilightMix.value = ambience.twilight
     }
     // Thinner cloud at night so the stars read (clouds are unlit and would just be black).
     const sky = scene.children.find((o) => (o as THREE.Mesh & { isSky?: boolean }).isSky) as THREE.Mesh | undefined
     const cu = (sky?.material as THREE.ShaderMaterial | undefined)?.uniforms?.cloudCoverage
-    if (cu && LIGHTING.sky.clouds.enabled) cu.value = LIGHTING.sky.clouds.coverage * (1 - 0.55 * ambience.night)
+    if (cu && LIGHTING.sky.clouds.enabled) cu.value = Math.min(1, LIGHTING.sky.clouds.coverage * clouds) * (1 - 0.55 * ambience.night)
 
     // Glowing facade: seen from OUTSIDE at night (arrival flight, forecourt) the glazing — atrium
     // facade and roof lights — carries the warm interior glow. From inside it stays clear glass.

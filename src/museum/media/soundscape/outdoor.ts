@@ -23,6 +23,7 @@ import type { ZoneId } from '../../config/layout'
 import { MUSEUM } from '../../config/museum'
 import { SCENE_OBJECTS } from '../../config/objects'
 import type { TimeOfDay } from '../../state/store'
+import { setting } from '../../sutradhar/settings'
 import { debug } from './debug'
 import { ambienceUrl, knownFirst, loadFirst } from './files'
 import { Kit, birdPhrase, burst, hdist, pick, pulse, rand, randInt, safe, tone, type Vec3 } from './synth'
@@ -167,7 +168,12 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
   const near = (lx: number, lz: number, s: { pos: Vec3 }) => hdist(lx, lz, s.pos) < EVENT_RADIUS
 
   // Breeze bed (non-positional; the site bus already carries location/muffling).
-  const bed = (level: number, cutoff: number, sway: number) => {
+  const wind = setting('sound', 'wind', { hour: tod })
+  const birdsong = setting('sound', 'birds', { hour: tod })
+  const nightlife = setting('sound', 'crickets', { hour: tod })
+  const bed = (made: number, cutoff: number, sway: number) => {
+    const level = made * wind
+    if (level <= 0) return
     const src = k.loop(noiseBufs.pink)
     const lp = k.filter('lowpass', cutoff, 0.5)
     k.lfo(rand(0.05, 0.09), cutoff * 0.35, lp.frequency)
@@ -178,7 +184,9 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
 
   const parts: Schedule[] = []
 
-  const birds = (points: typeof canopy, minGap: number, maxGap: number, species: number[], pitch: number, level: number) => {
+  const birds = (points: typeof canopy, minGap: number, maxGap: number, species: number[], pitch: number, made: number) => {
+    const level = made * birdsong
+    if (level <= 0) return
     const st = points.map((s, i) => ({ s, next: 0, sp: species[i % species.length] }))
     parts.push((now, horizon, lx, lz) => {
       for (const b of st) {
@@ -194,7 +202,9 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
   }
 
   /** Persistent-oscillator insects: chirps are gated pulses on each voice's gain. */
-  const crickets = (count: number, level: number, sparse: boolean) => {
+  const crickets = (count: number, made: number, sparse: boolean) => {
+    const level = made * nightlife
+    if (level <= 0) return
     const voices = ground.slice(0, count).map((s) => {
       const o = k.osc('sine', rand(4200, 5000))
       const g = k.gain(0.0001)
@@ -217,7 +227,9 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
     })
   }
 
-  const frogs = (count: number, level: number) => {
+  const frogs = (count: number, made: number) => {
+    const level = made * nightlife
+    if (level <= 0) return
     const pts = def.water ? [...makePanners(k, [def.water.pos], out, false, 2), ...ground] : ground
     const voices = pts.slice(0, count).map((s) => {
       const o = k.osc('sawtooth', rand(150, 240))
@@ -260,8 +272,8 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
       const f = rand(640, 760)
       for (let i = 0; i < reps; i++) {
         const at = t + i * 0.75
-        tone(ctx, dest, at, { f0: f, f1: f * 0.98, peak: 0.014, attack: 0.03, decay: 0.2 })
-        tone(ctx, dest, at + 0.32, { f0: f * 0.8, f1: f * 0.78, peak: 0.012, attack: 0.03, decay: 0.28 })
+        tone(ctx, dest, at, { f0: f, f1: f * 0.98, peak: 0.014 * birdsong, attack: 0.03, decay: 0.2 })
+        tone(ctx, dest, at + 0.32, { f0: f * 0.8, f1: f * 0.78, peak: 0.012 * birdsong, attack: 0.03, decay: 0.28 })
       }
       debug.events.cuckoos++
     })
@@ -270,7 +282,7 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
     occasional(10, 25, (t) => {
       const dest = pick(far).p
       const reps = randInt(1, 3)
-      for (let i = 0; i < reps; i++) tone(ctx, dest, t + i * rand(0.8, 1.1), { f0: rand(1700, 1950), f1: rand(1150, 1300), peak: 0.012, attack: 0.06, decay: 0.55 })
+      for (let i = 0; i < reps; i++) tone(ctx, dest, t + i * rand(0.8, 1.1), { f0: rand(1700, 1950), f1: rand(1150, 1300), peak: 0.012 * birdsong, attack: 0.06, decay: 0.55 })
       debug.events.calls++
     })
 
@@ -278,7 +290,7 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
     occasional(25, 60, (t) => {
       const dest = pick([...far, ...canopy]).p
       const f = rand(370, 420)
-      const hoot = (at: number, d: number) => tone(ctx, dest, at, { f0: f, f1: f * 0.93, peak: 0.02, attack: 0.06, decay: d })
+      const hoot = (at: number, d: number) => tone(ctx, dest, at, { f0: f, f1: f * 0.93, peak: 0.02 * nightlife, attack: 0.06, decay: d })
       hoot(t, 0.32)
       hoot(t + 0.9, 0.16)
       hoot(t + 1.18, 0.34)
@@ -293,7 +305,7 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
         const s = pick(canopy)
         if (near(lx, lz, s)) {
           const d = rand(0.8, 1.8)
-          burst(ctx, s.p, Math.max(now, next), { type: 'highpass', f: rand(2000, 2800), q: 0.5, peak: rand(0.008, 0.014), attack: d * 0.4, decay: d * 0.6 })
+          burst(ctx, s.p, Math.max(now, next), { type: 'highpass', f: rand(2000, 2800), q: 0.5, peak: rand(0.008, 0.014) * wind, attack: d * 0.4, decay: d * 0.6 })
           debug.events.leaves++
         }
         next += rand(3, 8)
@@ -306,17 +318,17 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
       bed(0.016, 1800, 0.3)
       birds(canopy, 0.8, 3.2, [0, 1, 2, 3], 1, 1)
       birds(ground, 3, 8, [2, 0, 1], 1.05, 0.7)
-      cuckooLike()
+      if (birdsong > 0) cuckooLike()
       break
     case 'midday':
       bed(0.035, 1100, 0.45)
       birds(canopy, 5, 14, [0, 2], 1, 0.8)
-      leaves()
+      if (wind > 0) leaves()
       break
     case 'golden':
       bed(0.02, 1200, 0.35)
       birds(canopy, 2.5, 8, [0, 3], 0.88, 0.9)
-      distantCalls()
+      if (birdsong > 0) distantCalls()
       break
     case 'dusk':
       bed(0.02, 900, 0.35)
@@ -327,7 +339,7 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
       bed(0.025, 600, 0.4)
       crickets(ground.length, 1, false)
       frogs(3, 1)
-      owlLike()
+      if (nightlife > 0) owlLike()
       break
   }
 
@@ -339,7 +351,8 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
 
 /** Time-independent part of a site (the courtyard's trickling water). */
 function buildStatic(ctx: AudioContext, def: SiteDef, out: GainNode, white: AudioBuffer): { kit: Kit; schedule: Schedule } | null {
-  if (!def.water) return null
+  const share = setting('sound', 'water')
+  if (!def.water || share <= 0) return null
   const k = new Kit(ctx)
   const w = def.water
   const ps = [-w.half, 0, w.half].map((dx) => {
@@ -348,9 +361,9 @@ function buildStatic(ctx: AudioContext, def: SiteDef, out: GainNode, white: Audi
     return p
   })
   const trickle = k.loop(white)
-  const g = k.gain(0.035)
-  k.lfo(5.3, 0.009, g.gain)
-  k.lfo(7.9, 0.007, g.gain)
+  const g = k.gain(0.035 * share)
+  k.lfo(5.3, 0.009 * share, g.gain)
+  k.lfo(7.9, 0.007 * share, g.gain)
   trickle.connect(k.filter('bandpass', 2300, 0.6)).connect(k.filter('highpass', 800, 0.5)).connect(g)
   for (const p of ps) g.connect(p)
   let next = 0
@@ -359,7 +372,7 @@ function buildStatic(ctx: AudioContext, def: SiteDef, out: GainNode, white: Audi
     if (next < now - 0.5) next = now + rand(0, 0.1)
     while (next < horizon) {
       const f0 = rand(480, 1300)
-      tone(ctx, pick(ps), Math.max(now, next), { f0, f1: f0 * rand(1.5, 2.4), peak: rand(0.004, 0.013), attack: 0.002, decay: rand(0.018, 0.06) })
+      tone(ctx, pick(ps), Math.max(now, next), { f0, f1: f0 * rand(1.5, 2.4), peak: rand(0.004, 0.013) * share, attack: 0.002, decay: rand(0.018, 0.06) })
       debug.events.bubbles++
       next += Math.random() < 0.3 ? rand(0.02, 0.06) : rand(0.05, 0.25)
     }

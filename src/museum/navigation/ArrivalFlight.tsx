@@ -183,7 +183,7 @@ export function ArrivalFlight() {
     }
     visitor.frozen = true
     clock.t += Math.min(rawDt, 0.05)
-    const t = Math.min(1, clock.t / ARRIVAL_SECONDS)
+    const t = Math.min(1, clock.t / setting('walking', 'filmLength'))
     // Ease in/out (smootherstep) along the key frames.
     const u = t * t * t * (t * (t * 6 - 15) + 10)
     path.pos.getPoint(u, tmpP)

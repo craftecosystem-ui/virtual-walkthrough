@@ -117,7 +117,7 @@ export const TOUR_MAX_STOPS = 80
 
 /**
  * Validate a tour (PUT /api/admin/content/tour): every stop `{ id, place, title, text, view: { x, z, yawDeg,
- * pitchDeg? }, item?: { kind, id }, dwellSec?, i18n?, narrationAudio? }`. Throws a 400 whose body names the
+ * pitchDeg? }, item?: { kind, id }, dwellSec?, i18n?, narrationAudio?, cue?: { time } }`. Throws a 400 whose body names the
  * field (`stops[2].view.x`); returns the stops as stored (unknown keys dropped).
  */
 export function validateTour(input: unknown): Record<string, unknown>[] {
@@ -154,6 +154,10 @@ export function validateTour(input: unknown): Record<string, unknown>[] {
       if (!isItemKind(s.item.kind)) return bad(`${at}.item.kind`, `Stop ${n}: “item.kind” must be one of ${ITEM_KINDS.join(', ')}.`)
       if (typeof s.item.id !== 'string' || !ID_RE.test(s.item.id)) return bad(`${at}.item.id`, `Stop ${n}: “item.id” must be an item id.`)
       out.item = { kind: s.item.kind, id: s.item.id }
+    }
+    if (s.cue !== undefined) {
+      if (!isRecord(s.cue) || (s.cue.time !== undefined && !['morning', 'midday', 'golden', 'dusk', 'night'].includes(s.cue.time as string))) return bad(`${at}.cue`, `Stop ${n}: “cue.time” must be morning, midday, golden, dusk or night.`)
+      if (s.cue.time !== undefined) out.cue = { time: s.cue.time }
     }
     const i18n = cleanI18n(s.i18n, ['place', 'title', 'text'])
     if (i18n) out.i18n = i18n

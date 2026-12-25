@@ -16,6 +16,7 @@
 import { en, type Dict, type DictKey } from './en'
 import { LANGUAGES, languageOf, type AltLang, type Lang, type Language } from './languages'
 import { over } from './over'
+import { setting } from '../sutradhar/settings'
 
 export type { AltLang, Lang, Language } from './languages'
 export { languageOf } from './languages'
@@ -30,6 +31,9 @@ export interface Words {
 export const LANGS: (Language & { id: Lang; value: Lang; english: string; bcp47: string })[] = LANGUAGES.filter((l) => l.shown).map((l) => ({ ...l, value: l.id, english: l.name, bcp47: l.tag }))
 export const isLang = (v: unknown): v is Lang => LANGS.some((l) => l.id === v)
 export const bcp47 = (lang: Lang) => languageOf(lang).tag
+/** Those the curators offer, in their order; all when they named none. */
+export const offered = (only: readonly string[]) => (only.length ? only.flatMap((v) => LANGS.filter((l) => l.id === v)) : LANGS)
+export const langsOffered = () => offered(setting('languages', 'list'))
 
 const NONE: Words = { text: {}, more: {}, works: {} }
 const FIRST: Partial<Record<Lang, () => Promise<Partial<Dict>>>> = { hi: () => import('./hi').then((m) => m.hi), bn: () => import('./bn').then((m) => m.bn) }
@@ -78,7 +82,7 @@ export function format(s: string, vars?: Vars, lang: Lang = 'en') {
 }
 
 export function translate(lang: Lang, key: DictKey, vars?: Vars): string {
-  const own = wordsOf(lang).text[key]
+  const own = setting('words', key, { lang }) || wordsOf(lang).text[key]
   return own ? format(own, vars, lang) : format(en[key] ?? key, vars)
 }
 

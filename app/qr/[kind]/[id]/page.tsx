@@ -3,10 +3,9 @@ import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { AMENITY_OBJECTS } from '../../../../src/museum/config/amenities'
 import { ZONES } from '../../../../src/museum/config/layout'
-import { loc, type Lang } from '../../../../src/museum/i18n/core'
-import { zoneName } from '../../../../src/museum/i18n/zones'
+import { loc } from '../../../../src/museum/i18n/core'
 import { pages } from '../../../../src/museum/i18n/more/pages'
-import { spoken } from '../../../../src/museum/i18n/page'
+import { spoken, type Spoken } from '../../../../src/museum/i18n/page'
 import { deepLinkUrl, isLinkKind, type LinkKind } from '../../../../src/museum/share/deepLink'
 import { encodeQR, qrSvgPath } from '../../../../src/museum/share/qr'
 import { loadGuideContent } from '../../../guide/guideData'
@@ -41,27 +40,27 @@ async function origin(): Promise<string> {
   return `${proto}://${host}`
 }
 
-async function resolve(kindRaw: string, idRaw: string, lang: Lang) {
+async function resolve(kindRaw: string, idRaw: string, s: Spoken) {
   if (!isLinkKind(kindRaw)) return null
   const kind = kindRaw
   const id = decodeURIComponent(idRaw)
   if (kind === 'zone') {
     const z = ZONES.find((x) => x.id === id)
-    return z ? { kind, id, title: zoneName(z.id, lang) } : null
+    return z ? { kind, id, title: s.room(z.id) } : null
   }
   const c = await loadGuideContent()
   const list: { id: string; title: string }[] =
     kind === 'artwork' ? c.artworks : kind === 'exhibit' ? c.exhibits : kind === 'object' ? c.objects : kind === 'infographic' ? c.infographics : c.videos
   // amenity fixtures (shop, library, credits) may be missing from an older server content set
   const item = (list ?? []).find((x) => x.id === id) ?? (kind === 'object' ? AMENITY_OBJECTS.find((x) => x.id === id) : undefined)
-  return item ? { kind, id, title: loc(item, 'title', lang) ?? item.title } : null
+  return item ? { kind, id, title: loc(item, 'title', s.lang) ?? item.title } : null
 }
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const s = await spoken(searchParams)
   const p = s.part(pages)
   const { kind, id } = await params
-  const it = await resolve(kind, id, s.lang)
+  const it = await resolve(kind, id, s)
   return { title: it ? p('label.of', { title: it.title }) : p('label.none'), robots: { index: false, follow: false } }
 }
 
@@ -69,7 +68,7 @@ export default async function QrLabelPage({ params, searchParams }: Props) {
   const s = await spoken(searchParams)
   const p = s.part(pages)
   const { kind, id } = await params
-  const it = await resolve(kind, id, s.lang)
+  const it = await resolve(kind, id, s)
   if (!it) notFound()
   const sp = await searchParams
   const size = sp.size === 'large' ? 'large' : 'small'

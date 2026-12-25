@@ -17,6 +17,7 @@
  */
 import * as THREE from 'three'
 import { useMuseum } from '../state/store'
+import { setting } from '../sutradhar/settings'
 
 type Ctor = typeof AudioContext
 
@@ -36,7 +37,6 @@ let userGestured = false
 const audibility = new Map<string, number>()
 
 const MASTER_FADE = 0.35 // setTargetAtTime time constant (s)
-const DUCK_DEPTH = 0.72 // ambience reduced by up to 72 % while a film is audible
 const DUCK_TC = 0.6
 
 function safe<T>(fn: () => T, fallback: T): T {
@@ -55,7 +55,7 @@ function audioCtor(): Ctor | undefined {
 function wantedMaster() {
   const st = useMuseum.getState()
   const hidden = typeof document !== 'undefined' && document.hidden
-  return st.soundOn && !hidden ? 1 : 0
+  return st.soundOn && !hidden ? setting('sound', 'all') : 0
 }
 
 function applyMaster(timeConstant = MASTER_FADE) {
@@ -208,7 +208,7 @@ export function setVideoAudibility(id: string, level: number) {
   else audibility.set(id, Math.min(1, level))
   let max = 0
   for (const v of audibility.values()) max = Math.max(max, v)
-  const target = 1 - DUCK_DEPTH * Math.min(1, max * 1.6)
+  const target = 1 - setting('sound', 'hush') * Math.min(1, max * 1.6)
   if (Math.abs(target - duckTarget) < 0.02) return
   duckTarget = target
   const { ctx, ambienceDuck } = S

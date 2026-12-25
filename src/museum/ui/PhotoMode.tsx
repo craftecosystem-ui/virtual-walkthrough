@@ -14,6 +14,7 @@ import { awaitRayTraceForCapture, useRayTrace } from '../effects/rayTraceStore'
 import { QUALITY_PRESETS } from '../config/quality'
 import { SITE } from '../../site'
 import { setting } from '../sutradhar/settings'
+import { toned } from '../sutradhar/look'
 
 
 export const usePhoto = create<{ on: boolean; flash: number }>(() => ({ on: false, flash: 0 }))
@@ -74,7 +75,10 @@ function grabFrame(tries = 4): Promise<HTMLCanvasElement | null> {
         out.height = src.height
         const ctx = out.getContext('2d')
         if (!ctx || !out.width || !out.height) return resolve(null)
+        // the canvas itself knows nothing of the filter the page lays over it
+        ctx.filter = toned() || 'none'
         ctx.drawImage(src, 0, 0)
+        ctx.filter = 'none'
         if (!looksBlank(ctx, out.width, out.height)) return resolve(out)
         if (left > 0) return attempt(left - 1)
         resolve(null)
@@ -245,7 +249,7 @@ function RayTraceToggle() {
   const samples = useRayTrace((s) => s.samples)
   const total = useRayTrace((s) => s.target)
   const setEnabled = useRayTrace((s) => s.setEnabled)
-  if (status === 'unsupported') return null
+  if (status === 'unsupported' || !setting('quality', 'traced')) return null
   const on = choice ?? QUALITY_PRESETS[tier].pathTracing
   const label =
     !on || status === 'off'

@@ -8,7 +8,7 @@ import { linkCard } from '../linkCard'
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
   const s = await spoken(searchParams)
   const w = await searchWords(s.lang)
-  return { title: titled(s, s.part(pages)('page.gallery')), ...(w.description ? { description: w.description } : {}), alternates: alternates('/gallery'), ...linkCard(w, s) }
+  return { title: titled(s, s.part(pages)('page.gallery')), ...(w.description ? { description: w.description } : {}), alternates: alternates('/gallery', s.langs), ...linkCard(w, s) }
 }
 
 /** The 3D museum (default exhibition). A fully client-side WebGL experience; this page is its host. */

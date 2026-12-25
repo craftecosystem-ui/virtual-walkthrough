@@ -8,6 +8,7 @@ import { Minimap, TravelFade } from './Minimap'
 import { HelpOverlay } from './HelpOverlay'
 import { DeepLinkHandler } from '../share/DeepLinkHandler'
 import { TrailLayer } from '../trail/TrailUI'
+import { ClosedNotice } from '../exhibits/ClosedRooms'
 import { ProximityPrompt } from './ProximityPrompt'
 import { TouchJoystick } from './TouchJoystick'
 import { useAmbientAudio } from './audio'
@@ -136,6 +137,7 @@ export function UIOverlay() {
       </ErrorBoundary>
       <ErrorBoundary fallback={null}>
         <ProximityPrompt />
+        <ClosedNotice />
       </ErrorBoundary>
       <ErrorBoundary fallback={null}>
         <TouchJoystick />

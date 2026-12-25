@@ -16,6 +16,9 @@ import { ItemLinks } from './ItemLinks'
 import { ShareButton } from '../share/ShareButton'
 import { StaffEditLink } from '../staff/StaffGate'
 import { setting } from '../sutradhar/settings'
+import { relatedTo, workOf } from '../sutradhar/works'
+import { itemTitle } from '../i18n/content'
+import { itemSummary } from './items'
 import { Listen } from './Listen'
 
 /**
@@ -187,6 +190,8 @@ export function InfoPanel() {
   const lang = useLang()
   const vm = shown ? resolve(shown, t, lang) : null
   const open = entered && !!selection && !!vm
+  const seeAlso = shown ? relatedTo(shown.kind, shown.id).filter((x) => itemSummary(x.kind, x.id)) : []
+  const sale = shown ? setting('works', 'sale', workOf(shown.kind, shown.id)) : ''
 
   // A selection that resolves to nothing (item removed from the content, stale tour stop…)
   // would leave an invisible "open" panel that hides the joystick, map and prompts: drop it.
@@ -315,6 +320,18 @@ export function InfoPanel() {
                 )}{' '}
                 · {vm.credit.license}
               </p>
+            )}
+
+            {seeAlso.length > 0 && <div className="ui-kicker ui-info__section">{t('info.seeAlso')}</div>}
+            {seeAlso.map((x) => (
+              <button key={`${x.kind}:${x.id}`} type="button" className="ui-info__link" tabIndex={open ? 0 : -1} onClick={() => select(x)}>
+                {itemTitle(x.kind, x.id, lang)} →
+              </button>
+            ))}
+            {sale && (
+              <a className="ui-btn ui-btn--ghost ui-links__btn" href={sale} target="_blank" rel="noopener noreferrer" tabIndex={open ? 0 : -1}>
+                {t('info.buy')} {sale.startsWith('https:') ? '↗' : '→'}
+              </a>
             )}
 
             <ItemLinks selection={shown} tabIndex={open ? 0 : -1} />

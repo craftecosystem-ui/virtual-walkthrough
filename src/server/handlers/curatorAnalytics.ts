@@ -17,6 +17,8 @@ import { defaultExhibitionRow, findExhibition, getMeta, setMeta } from '../conte
 import { type Db, nowIso, type Param, type Queryable } from '../db'
 import { type Call, route } from '../http'
 import { currentSite, metaKey, siteId } from '../site'
+import { settingIn } from '../../museum/sutradhar/settings'
+import { known } from '../sutradhar'
 import { fail, isRecord } from '../util'
 
 export const HEAT_CELL_M = 0.5
@@ -314,6 +316,11 @@ export const exportRoute = route(async (c) => {
 /* ------------------------------------------------------------------ */
 
 export async function retentionDays(db: Db): Promise<number> {
+  // counts are deleted for good by this number: never by a guess
+  const rows = await known()
+  if (!rows) throw new Error('What is set in Sutradhar cannot be read now')
+  const set = settingIn(rows, 'visitors', 'countingDays', {})
+  if (set) return set
   const v = Number(await getMeta(db, metaKey('analytics_retention_days')))
   return Number.isFinite(v) && v >= 1 ? Math.round(v) : DEFAULT_RETENTION_DAYS
 }

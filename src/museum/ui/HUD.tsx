@@ -9,8 +9,9 @@ import { requestAmbientStart } from './audio'
 import { AccountMenu } from './Social'
 import { isCoarsePointer } from './HelpOverlay'
 import { tour, useTour } from '../tour/engine'
+import { chooseWalk } from '../tour/walks'
 import { enterPhotoMode } from './PhotoMode'
-import { TIME_OPTIONS } from './timeOfDay'
+import { hoursOffered } from './timeOfDay'
 import { useLang, useLoc, useT } from '../i18n'
 import type { DictKey } from '../i18n/en'
 import { zoneName } from '../i18n/content'
@@ -108,6 +109,8 @@ function TimeMenu() {
   const { open, setOpen, rootRef } = usePopover()
   const t = useT()
   const timeLabel = (v: string) => t(`time.${v}` as DictKey)
+  const hours = hoursOffered()
+  if (!hours.length) return null
   return (
     <div className="ui-quality ui-time" ref={rootRef}>
       <button
@@ -124,7 +127,7 @@ function TimeMenu() {
       {open && (
         <div className="ui-quality__menu ui-panel" role="menu" aria-label={t('time.title')}>
           <div className="ui-kicker ui-quality__menu-title">{t('time.title')}</div>
-          {TIME_OPTIONS.map((o) => (
+          {hours.map((o) => (
             <button
               key={o.value}
               type="button"
@@ -247,7 +250,12 @@ export function HUD() {
             aria-label={touring ? t('hud.tourEnd') : t('hud.tourStart')}
             data-tip={touring ? t('hud.tourEndTip') : t('hud.tourStartTip')}
             aria-pressed={touring}
-            onClick={() => (touring ? tour.exit() : tour.start(0))}
+            onClick={() => {
+              if (touring) return tour.exit()
+              // here the whole walk; the shorter ones are offered at the way in
+              chooseWalk()
+              tour.start(0)
+            }}
           >
             <IconTour />
           </button>

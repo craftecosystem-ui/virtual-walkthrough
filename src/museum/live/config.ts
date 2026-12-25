@@ -1,4 +1,5 @@
 import { SITE } from '../../site'
+import { setting } from '../sutradhar/settings'
 
 /**
  * Live presence / guided tours configuration (Supabase Realtime).
@@ -11,7 +12,7 @@ export const SUPABASE_ANON_KEY = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '
 export const LIVE_ROOM = ((process.env.NEXT_PUBLIC_LIVE_ROOM ?? '').trim() || SITE.liveRoom).toLowerCase()
 
 export function liveConfigured() {
-  if (!SUPABASE_URL || !SUPABASE_ANON_KEY) return false
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !setting('visitors', 'live')) return false
   if (typeof window === 'undefined') return false
   const q = new URLSearchParams(window.location.search)
   return !q.has('static') && !q.has('nolive')
@@ -25,7 +26,9 @@ export const LIVE = {
   /** Peers silent for this long are dropped (presence leave usually arrives first). */
   staleMs: 20_000,
   /** Visible avatar cap. */
-  maxVisible: 40,
+  get maxVisible() {
+    return setting('visitors', 'liveMost')
+  },
   /** Full silhouette + name tag within this distance; orb only beyond; hidden past `farM`. */
   nearM: 14,
   farM: 32,

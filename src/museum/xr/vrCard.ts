@@ -6,7 +6,7 @@ import { INFOGRAPHICS } from '../config/infographics'
 import { SCENE_OBJECTS } from '../config/objects'
 import { VIDEOS } from '../config/videos'
 import type { SelectionKind } from '../state/store'
-import { LANGS, getLang, languageOf, loc, numberIn, tr, type Lang } from '../i18n'
+import { langsOffered, getLang, languageOf, loc, numberIn, tr, type Lang } from '../i18n'
 import { NAMES, airy, brush, cutIn, facesOf, lined, readIn } from '../i18n/paint'
 
 export interface CardInfo {
@@ -70,7 +70,7 @@ const WIDE = 0.42
 export const turns = (u: number, v: number, rtl: boolean) => v < 0.1 && (rtl ? u < WIDE : u > 1 - WIDE)
 const TOP = 44
 /** The language at that place of the list, or null. */
-export function tongueAt(u: number, v: number, n: number = LANGS.length): number | null {
+export function tongueAt(u: number, v: number, n: number = langsOffered().length): number | null {
   const rows = Math.ceil(n / 2)
   const r = Math.floor(((1 - v) * PX_H - TOP) / ((PX_H - 2 * TOP) / rows))
   const i = r * 2 + (u > 0.5 ? 1 : 0)
@@ -105,14 +105,14 @@ function cardOf(draw: (canvas: HTMLCanvasElement) => void, letters: Promise<unkn
 
 /** Every language by its own name, with the English one beside it. */
 export function drawTongues(): THREE.CanvasTexture {
-  const now = getLang()
+  const now = getLang(), langs = langsOffered()
   return cardOf(
     (canvas) => {
       const ctx = sheet(canvas)
       ctx.textBaseline = 'middle'
-      const h = (PX_H - 2 * TOP) / Math.ceil(LANGS.length / 2)
+      const h = (PX_H - 2 * TOP) / Math.ceil(langs.length / 2)
       const w = PX_W / 2 - 48
-      LANGS.forEach((l, i) => {
+      langs.forEach((l, i) => {
         const x = i % 2 ? PX_W / 2 + 10 : 38
         const y = TOP + Math.floor(i / 2) * h
         const on = l.id === now
@@ -133,7 +133,7 @@ export function drawTongues(): THREE.CanvasTexture {
         ctx.fillText(l.name, x + w - 16, y + h / 2)
       })
     },
-    document.fonts.load('500 36px "Cloth Names"', LANGS.map((l) => l.native).join(' ')).catch(() => []),
+    document.fonts.load('500 36px "Cloth Names"', langs.map((l) => l.native).join(' ')).catch(() => []),
   )
 }
 
@@ -206,7 +206,7 @@ function paintCard(canvas: HTMLCanvasElement, info: CardInfo, lang: Lang) {
   ctx.fillStyle = '#6f665c'
   ctx.font = `500 24px ${read}`
   ctx.fillText(tr('vr.close'), x0, PX_H - 34, PX_W * (1 - WIDE) - pad - 12)
-  if (LANGS.length < 2) return
+  if (langsOffered().length < 2) return
   const own = languageOf(lang).native
   ctx.fillStyle = '#8a5a3b'
   ctx.font = `500 26px ${NAMES}`

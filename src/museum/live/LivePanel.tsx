@@ -23,6 +23,7 @@ import {
 } from './session'
 import { liveToast, shownName, useLive } from './store'
 import './live.css'
+import { setting } from '../sutradhar/settings'
 
 const STAFF = new Set(['curator', 'admin', 'master'])
 
@@ -41,7 +42,7 @@ export function LiveHudButton() {
   const online = useLive((s) => s.status === 'online')
   const hosting = useLive((s) => s.hosting)
   const starting = useLive((s) => s.hostingStarting)
-  if (!online || !role || !STAFF.has(role)) return null
+  if (!online || !role || !STAFF.has(role) || !setting('visitors', 'school')) return null
   return (
     <button
       type="button"

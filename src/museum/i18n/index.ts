@@ -12,10 +12,9 @@
  */
 import { useCallback } from 'react'
 import { create } from 'zustand'
-import { bcp47, isLang, languageOf, loadWords, loc as locFor, translate, type Lang, type Vars } from './core'
+import { bcp47, isLang, langsOffered, languageOf, loadWords, loc as locFor, translate, type Lang, type Vars } from './core'
 import type { DictKey } from './en'
-
-import { stand } from '../sutradhar/settings'
+import { held, setting, stand } from '../sutradhar/settings'
 
 export * from './core'
 export { rich } from './rich'
@@ -102,4 +101,21 @@ export function useT(): T {
 export function useLoc() {
   const lang = useLang()
   return useCallback(<O extends object, K extends keyof O & string>(item: O | null | undefined, field: K) => locFor(item, field, lang), [lang])
+}
+
+/** Once the curators' values are there: their language for a visitor who has not chosen one, and never one they do not offer. Resolves when its words are here. */
+export function startLang(): Promise<boolean> {
+  if (typeof window === 'undefined' || !held().some((r) => r.key.startsWith('languages.'))) return ready
+  const ids = langsOffered().map((l) => l.id)
+  const fits = (l: unknown): l is Lang => isLang(l) && ids.includes(l)
+  let chosen: Lang | undefined
+  try {
+    chosen = [new URLSearchParams(window.location.search).get('lang'), localStorage.getItem(KEY)].find(fits)
+  } catch {
+    /* storage unavailable */
+  }
+  const wish = setting('languages', 'start')
+  const device = wish === 'device' ? navigator.languages?.map((l) => l.split('-')[0]).find(fits) : wish
+  const next = chosen ?? (fits(device) ? device : fits('en') ? 'en' : ids[0])
+  return next === useLangStore.getState().asked ? ready : speak(next)
 }

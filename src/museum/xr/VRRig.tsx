@@ -23,12 +23,12 @@ import { resolveCircle, segmentBlocked } from '../navigation/collision'
 import { isZoneVisible } from '../navigation/zoneCulling'
 import type { SelectionKind } from '../state/store'
 import { visitor } from '../state/visitor'
-import { LANGS, getLang, languageOf, setLang, useLang } from '../i18n'
+import { langsOffered, getLang, languageOf, setLang, useLang } from '../i18n'
 import { CARD_H, CARD_W, cardInfo, drawCard, drawTongues, tongueAt, turns } from './vrCard'
+import { setting } from '../sutradhar/settings'
 
 const R = MUSEUM.visitor.collisionRadius
-const SNAP = (30 * Math.PI) / 180
-const ARC_SPEED = 7.5
+const snapTurn = () => (setting('walking', 'headsetTurn') * Math.PI) / 180
 const GRAVITY = 9.8
 const ARC_STEPS = 48
 const ARC_DT = 0.035
@@ -284,7 +284,7 @@ export function VRRig() {
         // snap turn
         if (!h.snapArmed && Math.abs(ax) > 0.7) {
           h.snapArmed = true
-          const d = ax > 0 ? -SNAP : SNAP
+          const d = ax > 0 ? -snapTurn() : snapTurn()
           const dx = o.position.x - head.x
           const dz = o.position.z - head.z
           const c = Math.cos(d)
@@ -305,9 +305,9 @@ export function VRRig() {
         if (onCard !== null) {
           const pick = tongues ? tongueAt(_at.x, _at.y) : null
           if (tongues) {
-            if (pick !== null) void setLang(LANGS[pick].id)
+            if (pick !== null) void setLang(langsOffered()[pick].id)
             setTongues(false)
-          } else if (LANGS.length > 1 && turns(_at.x, _at.y, languageOf(getLang()).dir === 'rtl')) setTongues(true)
+          } else if (langsOffered().length > 1 && turns(_at.x, _at.y, languageOf(getLang()).dir === 'rtl')) setTongues(true)
           else setCard(null)
         } else if (hit) {
           setTongues(false)
@@ -399,9 +399,10 @@ function computeArc(h: Hand, arc: THREE.Line) {
   let x = h.origin.x
   let y = h.origin.y
   let z = h.origin.z
-  const vx = h.dir.x * ARC_SPEED
-  let vy = h.dir.y * ARC_SPEED
-  const vz = h.dir.z * ARC_SPEED
+  const thrown = setting('walking', 'headsetReach')
+  const vx = h.dir.x * thrown
+  let vy = h.dir.y * thrown
+  const vz = h.dir.z * thrown
   let n = 0
   pos.setXYZ(n++, x, y, z)
   h.valid = false

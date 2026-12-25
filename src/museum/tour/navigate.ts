@@ -12,6 +12,7 @@ import { VIDEOS } from '../config/videos'
 import { SURFACES, ZONES, surfacePoint, type SurfaceId, type ZoneId } from '../config/layout'
 import { getItem } from '../interaction/registry'
 import { resolveCircle } from '../navigation/collision'
+import { closedAt } from '../sutradhar/rooms'
 import type { SelectionKind } from '../state/store'
 import { teleport, visitor, type WalkTarget } from '../state/visitor'
 import { travel } from '../ui/Minimap'
@@ -144,7 +145,7 @@ export function goToPose(pose: Pose, onArrive?: () => void) {
 
 export function goToItem(kind: SelectionKind, id: string, onArrive?: () => void) {
   const pose = poseFor(kind, id)
-  if (!pose) return false
+  if (!pose || closedAt(pose.x, pose.z)) return false
   goToPose(pose, onArrive)
   return true
 }

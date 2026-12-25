@@ -20,6 +20,8 @@ import { audit } from '../audit'
 import { nowIso, type Param, parseJson } from '../db'
 import { route } from '../http'
 import { siteId } from '../site'
+import { settingIn } from '../../museum/sutradhar/settings'
+import { settled } from '../sutradhar'
 import type { StorageDriver } from '../storage'
 import { createRateLimiter, fail, inList, isRecord, readBulkIds } from '../util'
 
@@ -146,6 +148,7 @@ export const submitPrint = route(async (c) => {
     return fail(400, `Image must be 64–${PRINT_MAX_SIDE} px on each side`)
   }
 
+  if (!settingIn(await settled(), 'visitors', 'prints', {})) return tell(403, 'said.printsClosed')
   if (!perIp(c.ip) || !perSession(sessionId)) return tell(429, 'said.prints')
   const pending = await c.db.one<{ n: number }>("SELECT COUNT(*) AS n FROM visitor_prints WHERE site = $1 AND status = 'pending'", [siteId()])
   if (Number(pending?.n ?? 0) >= MAX_PENDING) return tell(503, 'said.queue')
@@ -180,7 +183,8 @@ export const submitPrint = route(async (c) => {
 export const listPrints = route(async (c) => {
   const status = c.url.searchParams.get('status') ?? 'approved'
   if (status !== 'approved') return fail(403, 'Only approved prints are public')
-  const limit = Math.max(1, Math.min(PUBLIC_LIMIT, Number(c.url.searchParams.get('limit')) || PUBLIC_LIMIT))
+  const most = Math.min(PUBLIC_LIMIT, settingIn(await settled(), 'visitors', 'printsShown', {}))
+  const limit = Math.max(1, Math.min(most, Number(c.url.searchParams.get('limit')) || most))
   const rows = await c.db.query<Row>(
     "SELECT * FROM visitor_prints WHERE site = $2 AND status = 'approved' ORDER BY reviewed_at DESC, created_at DESC LIMIT $1",
     [limit, siteId()],

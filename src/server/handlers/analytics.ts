@@ -4,6 +4,8 @@ import type { Db, Param } from '../db'
 import { EVENT_MAX_AGE_MS, EVENT_MAX_AHEAD_MS, HeatBatch, maybeAutoCleanup, resolveEventExhibition, summaryExhibition } from './curatorAnalytics'
 import { route } from '../http'
 import { siteId } from '../site'
+import { settingIn } from '../../museum/sutradhar/settings'
+import { settled } from '../sutradhar'
 import { createRateLimiter, fail, isRecord } from '../util'
 
 const EVENT_TYPES = new Set([
@@ -103,6 +105,7 @@ export const postEvents = route(
     if (!ipLimit(c.ip) || !sessionLimit(sessionId)) return fail(429, 'Too many analytics batches')
     if (!Array.isArray(b.events)) return fail(400, '"events" must be an array')
     if (b.events.length > MAX_BATCH) return fail(413, `Max ${MAX_BATCH} events per batch`)
+    if (!settingIn(await settled(), 'visitors', 'counting', {})) return { accepted: 0, duplicate: false }
     // Absent only from a tracker older than batch ids: still stored, without the duplicate check.
     let batchId: string | null = null
     if (b.batchId !== undefined && b.batchId !== null) {

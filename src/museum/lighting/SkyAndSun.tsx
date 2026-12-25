@@ -129,7 +129,7 @@ export function SkyAndSun() {
   // gets crisp sun shadows without an enormous shadow map. Re-rendered only on change.
   const currentZone = useRef<string>('')
   useFrame((_, dt) => {
-    if (!VR_MODE) (sky.material as THREE.ShaderMaterial).uniforms.time.value += dt
+    if (!VR_MODE) (sky.material as THREE.ShaderMaterial).uniforms.time.value += dt * setting('sky', 'cloudSpeed')
     const z = zoneAt(visitor.x, visitor.z)
     const id = z?.id ?? currentZone.current
     if (id && id !== currentZone.current) {

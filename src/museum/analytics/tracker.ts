@@ -24,6 +24,7 @@ import { visitor } from '../state/visitor'
 import { startCuratorTracking } from './curatorTracking'
 import { newSessionId } from './ids'
 import { createOutbox } from './outbox'
+import { setting } from '../sutradhar/settings'
 
 const FLUSH_MS = 10000
 const POLL_MS = 500
@@ -185,7 +186,7 @@ function startVideoTracking() {
 export function startAnalytics() {
   if (started || typeof window === 'undefined') return
   try {
-    if (new URLSearchParams(window.location.search).has('noanalytics')) return
+    if (new URLSearchParams(window.location.search).has('noanalytics') || !setting('visitors', 'counting')) return
     started = true
     enabled = true // provisional until the probe answers
     const closeZone = startZoneTracking()

@@ -7,7 +7,7 @@
 import { MUSEUM } from '../config/museum'
 import { NAV_WAYPOINTS } from '../config/tour'
 import { segmentClear } from '../tour/pathing'
-import { COLLIDERS, resolveCircle } from './collision'
+import { COLLIDERS, resolveCircle, whenGatesChange } from './collision'
 
 export interface Spot {
   x: number
@@ -26,6 +26,10 @@ const dist = (a: Spot, b: Spot) => Math.hypot(a.x - b.x, a.z - b.z)
 
 let nodes: Spot[] | null = null
 const links = new Map<number, number[]>()
+whenGatesChange(() => {
+  nodes = null
+  links.clear()
+})
 
 function allNodes(): Spot[] {
   if (nodes) return nodes

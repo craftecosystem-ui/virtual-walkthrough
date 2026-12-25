@@ -6,29 +6,16 @@ import type { ExhibitConfig } from '../../src/museum/config/exhibits'
 import type { InfographicConfig } from '../../src/museum/config/infographics'
 import type { SceneObjectConfig } from '../../src/museum/config/objects'
 import type { VideoConfig } from '../../src/museum/config/videos'
-import { bcp47, isLang, languageOf, LANGS, loadWords, loc, translate, type DictKey, type Lang } from '../../src/museum/i18n/core'
+import { loc, type DictKey, type Lang } from '../../src/museum/i18n/core'
+import { spoken, type Search, type Spoken } from '../../src/museum/i18n/page'
 import { groupByRoom, loadGuideContent, roomCount, type GuideContent, type RoomItems } from './guideData'
 import { PrintButton } from './PrintButton'
 import { PageLang } from '../PageLang'
 import './guide.css'
 
-type SearchParams = Promise<Record<string, string | string[] | undefined>>
-
-const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v)
-const langOf = (v: string | string[] | undefined): Lang => {
-  const l = first(v)
-  return isLang(l) ? l : 'en'
-}
-
-
-export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
-  const lang = langOf((await searchParams).lang)
-  await loadWords(lang)
-  return {
-    title: `${translate(lang, 'guide.title')} — ${translate(lang, 'site.name')}`,
-    description: translate(lang, 'guide.lede'),
-    alternates: { languages: Object.fromEntries(LANGS.map((l) => [l.bcp47, `/guide?lang=${l.value}`])) },
-  }
+export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
+  const s = await spoken(searchParams)
+  return { title: `${s.t('guide.title')} — ${s.t('site.name')}`, description: s.t('guide.lede'), alternates: { languages: Object.fromEntries(s.langs.map((l) => [l.bcp47, `/guide?lang=${l.id}`])) } }
 }
 
 const str = (v: unknown): string | undefined => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
@@ -61,10 +48,10 @@ function Facts({ facts }: { facts: [string, ReactNode | undefined][] }) {
   )
 }
 
-function Alt({ lang, text }: { lang: Lang; text: string }) {
+function Alt({ t, text }: { t: Ctx['t']; text: string }) {
   return (
     <p className="guide-alt">
-      <span className="guide-label">{translate(lang, 'guide.alt')}: </span>
+      <span className="guide-label">{t('guide.alt')}: </span>
       {text}
     </p>
   )
@@ -75,6 +62,7 @@ const itemId = (kind: string, id: string) => `${kind}-${id}`.replace(/[^A-Za-z0-
 interface Ctx {
   lang: Lang
   t: (key: DictKey, vars?: Record<string, string | number>) => string
+  roomName: (id: string) => string
   artworkTitle: (id: string | undefined) => { title: string; href: string } | undefined
   artisanName: (item: { artisan?: string; artisanId?: string }, localised: string | undefined) => string | undefined
 }
@@ -106,7 +94,7 @@ function ArtworkItem({ a, ctx }: { a: ArtworkConfig; ctx: Ctx }) {
             <Paragraphs text={context} />
           </div>
         )}
-        <Alt lang={lang} text={alt} />
+        <Alt t={ctx.t} text={alt} />
       </div>
       {image && (
         <figure className="guide-thumb">
@@ -140,7 +128,7 @@ function ExhibitItem({ e, ctx }: { e: ExhibitConfig; ctx: Ctx }) {
             <a href={printed.href}>{t('info.printsTextile', { title: printed.title })}</a>
           </p>
         )}
-        <Alt lang={lang} text={str(loc(e, 'alt', lang)) ?? title} />
+        <Alt t={ctx.t} text={str(loc(e, 'alt', lang)) ?? title} />
       </div>
     </article>
   )
@@ -171,7 +159,7 @@ function InfographicItem({ g, ctx }: { g: InfographicConfig; ctx: Ctx }) {
             </ol>
           </>
         )}
-        {alt && <Alt lang={lang} text={alt} />}
+        {alt && <Alt t={ctx.t} text={alt} />}
       </div>
     </article>
   )
@@ -185,7 +173,7 @@ function VideoItem({ v, ctx }: { v: VideoConfig; ctx: Ctx }) {
       <div className="guide-item__body">
         <h4 id={`${itemId('film', v.id)}-h`}>{title}</h4>
         <Paragraphs text={str(loc(v, 'description', lang))} />
-        <Alt lang={lang} text={str(loc(v, 'alt', lang)) ?? title} />
+        <Alt t={ctx.t} text={str(loc(v, 'alt', lang)) ?? title} />
       </div>
     </article>
   )
@@ -199,7 +187,7 @@ function ObjectItem({ o, ctx }: { o: SceneObjectConfig; ctx: Ctx }) {
       <div className="guide-item__body">
         <h4 id={`${itemId('object', o.id)}-h`}>{title}</h4>
         <Paragraphs text={str(loc(o, 'description', lang))} />
-        <Alt lang={lang} text={str(loc(o, 'alt', lang)) ?? title} />
+        <Alt t={ctx.t} text={str(loc(o, 'alt', lang)) ?? title} />
       </div>
     </article>
   )
@@ -221,7 +209,7 @@ function Room({ room, ctx }: { room: RoomItems; ctx: Ctx }) {
   const hid = `room-${z}-h`
   return (
     <section className="guide-room" id={`room-${z}`} aria-labelledby={hid}>
-      <h2 id={hid}>{t(`zone.${z}` as DictKey)}</h2>
+      <h2 id={hid}>{ctx.roomName(z)}</h2>
       {roomCount(room) === 0 && <p className="guide-empty">{t('guide.empty')}</p>}
       <Group id={`room-${z}-works`} heading={t('guide.works')}>
         {room.artworks.map((a) => (
@@ -252,13 +240,13 @@ function Room({ room, ctx }: { room: RoomItems; ctx: Ctx }) {
   )
 }
 
-function makeCtx(lang: Lang, content: GuideContent): Ctx {
-  const t = (key: DictKey, vars?: Record<string, string | number>) => translate(lang, key, vars)
+function makeCtx({ lang, t, room: roomName }: Spoken, content: GuideContent): Ctx {
   const artworks = new Map((content.artworks ?? []).map((a) => [a.id, a]))
   const artisans = new Map((Array.isArray(content.artisans) ? content.artisans : []).map((p) => [p.id, p]))
   return {
     lang,
     t,
+    roomName,
     artworkTitle: (id) => {
       const a = id ? artworks.get(id) : undefined
       return a ? { title: str(loc(a, 'title', lang)) ?? a.id, href: `#${itemId('artwork', a.id)}` } : undefined
@@ -271,12 +259,12 @@ function makeCtx(lang: Lang, content: GuideContent): Ctx {
   }
 }
 
-export default async function GuidePage({ searchParams }: { searchParams: SearchParams }) {
-  const lang = langOf((await searchParams).lang)
-  await loadWords(lang)
+export default async function GuidePage({ searchParams }: { searchParams: Search }) {
+  const s = await spoken(searchParams)
+  const { lang } = s
   await connection() // content can change at any time: always render at request time
   const content = await loadGuideContent()
-  const ctx = makeCtx(lang, content)
+  const ctx = makeCtx(s, content)
   const { t } = ctx
   const rooms = groupByRoom(content)
   const ex = content.exhibition
@@ -289,10 +277,10 @@ export default async function GuidePage({ searchParams }: { searchParams: Search
   const museumHref = lang === 'en' ? '/' : `/gallery?lang=${lang}`
 
   return (
-    <div className="guide-root" lang={bcp47(lang)} dir={languageOf(lang).dir}>
-      <PageLang tag={bcp47(lang)} dir={languageOf(lang).dir} />
+    <div className="guide-root" lang={s.tag} dir={s.dir}>
+      <PageLang tag={s.tag} dir={s.dir} />
       <a className="guide-skip" href="#main">
-        {translate(lang, 'guide.skip')}
+        {t('guide.skip')}
       </a>
       <header className="guide-header">
         <div className="guide-bar">
@@ -302,7 +290,7 @@ export default async function GuidePage({ searchParams }: { searchParams: Search
           </a>
           <nav className="guide-langs" aria-label={t('lang.choose')}>
             <ul>
-              {LANGS.map((l) => (
+              {s.langs.map((l) => (
                 <li key={l.value}>
                   <a
                     href={`/guide?lang=${l.value}`}
@@ -339,7 +327,7 @@ export default async function GuidePage({ searchParams }: { searchParams: Search
           </li>
           {rooms.map((r) => (
             <li key={r.zone}>
-              <a href={`#room-${r.zone}`}>{t(`zone.${r.zone}` as DictKey)}</a>
+              <a href={`#room-${r.zone}`}>{ctx.roomName(r.zone)}</a>
             </li>
           ))}
         </ol>

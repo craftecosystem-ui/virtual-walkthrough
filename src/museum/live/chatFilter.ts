@@ -2,6 +2,7 @@
  * Chat hygiene: a deliberately small profanity mask (whole words, common leetspeak), control-char
  * stripping and length clamp. Applied by the sender AND every receiver (never trust the sender).
  */
+import { setting } from '../sutradhar/settings'
 const WORDS = [
   'fuck', 'fucking', 'fucker', 'shit', 'bullshit', 'bitch', 'bastard', 'asshole', 'arsehole', 'dick', 'cunt', 'cock',
   'pussy', 'slut', 'whore', 'wanker', 'twat', 'prick', 'motherfucker', 'nigger', 'nigga', 'faggot', 'retard',
@@ -24,6 +25,7 @@ function normalise(w: string) {
 }
 
 export function cleanChat(input: string, maxLen: number) {
+  const more = new Set(setting('visitors', 'badWords').map((w) => w.toLowerCase()))
   const text = input
     // control chars, zero-width and bidi overrides
     .replace(CONTROL_RE, ' ')
@@ -32,7 +34,7 @@ export function cleanChat(input: string, maxLen: number) {
     .slice(0, maxLen)
   return text.replace(/[\p{L}\p{N}@$!]+/gu, (w) => {
     const n = normalise(w)
-    const hit = BAD.has(n) || STEMS.some((b) => n.startsWith(b))
+    const hit = BAD.has(n) || more.has(n) || more.has(w.toLowerCase()) || STEMS.some((b) => n.startsWith(b))
     return hit ? w[0] + '•'.repeat(Math.max(2, w.length - 1)) : w
   })
 }

@@ -208,7 +208,7 @@ export function VisitorController() {
     }
     const manual = Math.abs(fwd) + Math.abs(strafe) > 0.05
     if (manual || turn !== 0) visitor.walkTarget = null
-    L.yaw += turn * TURN_SPEED * setting('walking', 'look') * dt
+    L.yaw += turn * TURN_SPEED * setting('walking', 'turnKeys') * setting('walking', 'look') * dt
 
     // ── Desired velocity ─────────────────────────────────────────────
     const sinY = Math.sin(visitor.yaw)
@@ -262,7 +262,7 @@ export function VisitorController() {
       stuck.current.x = NaN
     }
 
-    const a = 1 - Math.exp(-V.acceleration * dt)
+    const a = 1 - Math.exp((-V.acceleration / setting('walking', 'soft')) * dt)
     visitor.vx += (tvx - visitor.vx) * a
     visitor.vz += (tvz - visitor.vz) * a
 

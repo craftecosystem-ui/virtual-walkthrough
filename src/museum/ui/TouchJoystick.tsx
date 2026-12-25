@@ -3,8 +3,8 @@ import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { usePhoto } from './PhotoMode'
 import { tr } from '../i18n'
+import { setting } from '../sutradhar/settings'
 
-const DEADZONE = 0.08
 
 function useCoarsePointer() {
   const [coarse, setCoarse] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches)
@@ -62,12 +62,13 @@ export function TouchJoystick() {
     let nx = dx / travel
     let ny = -dy / travel
     const mag = Math.hypot(nx, ny)
-    if (mag < DEADZONE) {
+    const dead = setting('walking', 'touch')
+    if (mag < dead || mag === 0) {
       nx = 0
       ny = 0
     } else {
       // Re-map past the dead-zone for a smooth start.
-      const k = (mag - DEADZONE) / (1 - DEADZONE) / mag
+      const k = (mag - dead) / (1 - dead) / mag
       nx *= k
       ny *= k
     }

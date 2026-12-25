@@ -9,6 +9,7 @@ import { ZONES } from '../config/layout'
 import { skipArrival, useArrival } from '../navigation/ArrivalFlight'
 import { useMuseum } from '../state/store'
 import { teleport } from '../state/visitor'
+import { arrival, isClosed } from '../sutradhar/rooms'
 import { goToItem } from '../tour/navigate'
 import { useTour } from '../tour/engine'
 import { itemSummary } from '../ui/items'
@@ -20,9 +21,10 @@ function follow(link: DeepLink) {
   if (useTour.getState().active) return
   if (link.kind === 'zone') {
     const z = ZONES.find((x) => x.id === link.id)
-    if (!z) return
+    if (!z || isClosed(z.id)) return
+    const a = arrival(z)
     s.select(null)
-    travel(() => teleport(z.spawn.x, z.spawn.z, z.spawn.yawDeg, 0))
+    travel(() => teleport(a.x, a.z, a.yawDeg, 0))
     return
   }
   const kind = link.kind

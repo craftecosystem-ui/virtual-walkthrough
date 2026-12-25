@@ -191,7 +191,8 @@ function rememberedAutoTier(): QualityTier | null {
 /** The starting tier from coarse device signals alone. */
 function detectDeviceTier(): QualityTier {
   if (typeof window === 'undefined') return 'high'
-  const own = ownTier(), wish = setting('quality', 'start')
+  const own = ownTier(), phone = window.matchMedia?.('(pointer: coarse)').matches ? setting('quality', 'startPhone') : 'auto'
+  const wish = phone === 'auto' ? setting('quality', 'start') : phone
   if (wish === 'auto') return own
   // never above what the device can hold: a touch device stays at its own tier, others may climb as far as Auto may
   const coarse = window.matchMedia?.('(pointer: coarse)').matches

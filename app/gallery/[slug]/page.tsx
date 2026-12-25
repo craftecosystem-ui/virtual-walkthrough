@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
+import { goneTo } from '../../../src/server/gone'
 import { exhibitionForPage } from '@/server/pages'
 import { pages } from '../../../src/museum/i18n/more/pages'
 import { spoken, type Search } from '../../../src/museum/i18n/page'
@@ -27,7 +28,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return {
     title: w.title || `${ex.title} — ${s.t('site.short')}`,
     description: w.description || ex.subtitle || undefined,
-    ...(w.title || w.description || w.picture ? linkCard(w, s) : {}),
+    ...(w.title || w.description || w.picture || w.hidden ? linkCard({ title: ex.title, description: ex.subtitle || undefined, ...w }, s) : {}),
     ...(ex.status !== 'published' ? { robots: { index: false, follow: false } } : {}),
   }
 }
@@ -35,7 +36,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function ExhibitionPage({ params, searchParams }: Props) {
   const { slug } = await params
   const ex = await exhibitionForPage(slug)
-  if (!ex) notFound()
+  if (!ex) {
+    const to = await goneTo(`/gallery/${slug}`)
+    if (to) permanentRedirect(to)
+    notFound()
+  }
   if (!ex.visible) {
     const s = await spoken(searchParams)
     const p = s.part(pages)

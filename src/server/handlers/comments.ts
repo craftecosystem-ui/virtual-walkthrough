@@ -9,6 +9,8 @@ import { audit } from '../audit'
 import { nowIso } from '../db'
 import { route } from '../http'
 import { siteId } from '../site'
+import { settingIn } from '../../museum/sutradhar/settings'
+import { known, settled } from '../sutradhar'
 import { createRateLimiter, fail, ID_RE, inList, isItemKind, isRecord, readBulkIds } from '../util'
 
 const commentLimit = createRateLimiter(5, 60_000) // 5 per minute per user
@@ -41,6 +43,7 @@ export const listComments = route(async (c) => {
   const id = c.url.searchParams.get('itemId') ?? ''
   if (Boolean(kind) !== Boolean(id)) return fail(400, 'Pass both itemKind and itemId, or neither for the guestbook')
   if (kind && !isItemKind(kind)) return fail(400, 'Invalid itemKind')
+  if (!settingIn(await settled(), 'visitors', 'comments', {})) return []
   const rows = await c.db.query<Row>(
     `SELECT c.*, u.display_name FROM comments c JOIN users u ON u.id = c.user_id
      WHERE c.site = $3 AND c.item_kind = $1 AND c.item_id = $2 AND c.hidden = 0
@@ -62,11 +65,16 @@ export const postComment = route(async (c) => {
   if (kind && !isItemKind(kind)) return fail(400, 'Invalid itemKind')
   if (id && !ID_RE.test(id)) return fail(400, 'Invalid itemId')
   const body = typeof b.body === 'string' ? b.body.trim() : ''
+  // when it cannot be told what is set, a comment waits: better read once too often than shown unread
+  const told = await known(), set = told ?? []
+  if (!settingIn(set, 'visitors', 'comments', {})) return tell(403, 'said.commentsClosed')
+  const longest = settingIn(set, 'visitors', 'commentsLongest', {})
+  if (body.length > longest && longest < 1000) return tell(400, 'said.commentLong')
   if (body.length < 1 || body.length > 1000) return tell(400, 'said.comment')
   if (!commentLimit(user.id)) return tell(429, 'said.comments')
   // Password accounts are not email-verified: their posts wait for moderation (anti-spam).
   const v = await c.db.one<{ email_verified: number }>('SELECT email_verified FROM users WHERE id = $1', [user.id])
-  const hidden = user.role === 'visitor' && !Number(v?.email_verified) ? 1 : 0
+  const hidden = user.role === 'visitor' && (!Number(v?.email_verified) || !told || settingIn(set, 'visitors', 'commentsHeld', {})) ? 1 : 0
   const row: Row = { id: randomUUID(), item_kind: kind, item_id: id, body, hidden, created_at: nowIso(), display_name: user.displayName }
   // The id is minted just above, so only a second run of this same statement can conflict with it, and
   // that must store nothing rather than report a saved comment as failed (23505). Nothing sends a write

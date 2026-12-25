@@ -4,6 +4,7 @@
  * Robust, allocation-free and far cheaper than a physics engine.
  */
 import { BENCHES, BENCH_SIZE, RECEPTION_DESK, WALLS } from '../config/layout'
+import type { Door } from '../config/doors'
 import { EXHIBITS } from '../config/exhibits'
 import { SCENE_OBJECTS } from '../config/objects'
 import { VIDEOS } from '../config/videos'
@@ -45,6 +46,17 @@ function build(): Collider[] {
 }
 
 export const COLLIDERS: Collider[] = build()
+
+const told = new Set<() => void>()
+/** For who keeps something reckoned from the colliders (navigation/way.ts). */
+export const whenGatesChange = (f: () => void) => void told.add(f)
+/** The doorways that are shut now (exhibits/ClosedRooms.tsx). */
+export function setGates(doors: readonly Door[]) {
+  const others = COLLIDERS.filter((c) => !c.id.startsWith('gate-'))
+  if (!doors.length && others.length === COLLIDERS.length) return
+  COLLIDERS.splice(0, COLLIDERS.length, ...others, ...doors.map((d) => ({ id: `gate-${d.x},${d.z}`, minX: d.x - (d.ux ? d.half : 0.06), maxX: d.x + (d.ux ? d.half : 0.06), minZ: d.z - (d.uz ? d.half : 0.06), maxZ: d.z + (d.uz ? d.half : 0.06) })))
+  told.forEach((f) => f())
+}
 
 /** Push a circle out of all colliders. Mutates and returns `out`. */
 export function resolveCircle(x: number, z: number, radius: number, out = { x: 0, z: 0 }) {

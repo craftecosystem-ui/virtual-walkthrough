@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
+import { goneTo } from '../../../src/server/gone'
 import { hasRole } from '@/server/auth'
 import { makerForPage, pageUser } from '@/server/pages'
 import { inWords } from '../../../src/museum/i18n/core'
@@ -49,8 +50,13 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function MakerPage({ params, searchParams }: Props) {
   const s = await spoken(searchParams)
   const p = s.part(pages)
-  const data = await load((await params).id)
-  if (!data) notFound()
+  const { id } = await params
+  const data = await load(id)
+  if (!data) {
+    const to = await goneTo(`/makers/${id}`)
+    if (to) permanentRedirect(to)
+    notFound()
+  }
   const { maker: m, works } = data
   const portrait = safeImg(m.portrait)
   const links = [

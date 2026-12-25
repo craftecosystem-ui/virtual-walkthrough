@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useProgress } from '@react-three/drei'
 import { useMuseum } from '../state/store'
+import { chooseWalk, walksOffered, type Walk } from '../tour/walks'
 import { EXHIBITION_TITLE } from '../config/infographics'
 import { ExhibitionPicker } from './ExhibitionPicker'
 import { requestAmbientStart } from './audio'
@@ -150,12 +151,13 @@ export function EntryScreen() {
     return () => window.clearInterval(id)
   }, [phase])
 
-  const enter = (withTour = false) => {
+  const enter = (withTour = false, walk?: Walk) => {
     if (useMuseum.getState().phase === 'entered') return
     // the tour takes over the camera: skip the arrival flight rather than cut it after 1.3 s
     if (withTour) suppressArrival()
     setPhase('entered')
     if (useMuseum.getState().soundOn) requestAmbientStart()
+    chooseWalk(walk)
     if (withTour) window.setTimeout(() => tour.start(0), TOUR_DELAY_MS)
   }
 
@@ -225,7 +227,7 @@ export function EntryScreen() {
         {/* Plain <img>: tiny static brand marks from /public (next/image adds nothing here). */}
         <img
           className="ui-entry__logo ui-entry__logo--dc"
-          src="/brand/dc-handicrafts.png"
+          src={setting('look', 'logo') || '/brand/dc-handicrafts.png'}
           width={642}
           height={240}
           alt={t('entry.logoDc')}
@@ -234,7 +236,7 @@ export function EntryScreen() {
         />
         <img
           className="ui-entry__logo ui-entry__logo--iit"
-          src="/brand/iit-kharagpur.svg"
+          src={setting('look', 'logoSecond') || '/brand/iit-kharagpur.svg'}
           width={268}
           height={300}
           alt={t('entry.logoIit')}
@@ -303,6 +305,12 @@ export function EntryScreen() {
                     {t('entry.tour')}
                   </button>
                 )}
+                {setting('visit', 'tour') &&
+                  walksOffered().map((w) => (
+                    <button key={w} type="button" className="ui-btn ui-btn--ghost ui-entry__tour" onClick={() => enter(true, w)} disabled={leaving}>
+                      {t(`walk.${w}`)}
+                    </button>
+                  ))}
                 <TrailEntryLink onStart={() => enter()} disabled={leaving} />
               </div>
             )}

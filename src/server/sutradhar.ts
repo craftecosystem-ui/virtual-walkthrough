@@ -11,8 +11,8 @@
  */
 import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { nearest, readScope, type Row } from '../museum/sutradhar/reach'
-import { cleanRows, LINES } from '../museum/sutradhar/settings'
+import type { Row } from '../museum/sutradhar/reach'
+import { cleanRows, LINES, settingIn } from '../museum/sutradhar/settings'
 import type { ContentDoc } from './contentStore'
 import type { Queryable } from './db'
 import { SITE } from '../site'
@@ -134,11 +134,13 @@ function putIn(doc: ContentDoc, rows: readonly ChangeRow[]) {
 
 type Db = Queryable & { dialect: string }
 const parsed = (db: Db, v: unknown) => (db.dialect === 'sqlite' && typeof v === 'string' ? (JSON.parse(v) as unknown) : v)
-/** What is set for these lines, here and for every museum. Only their keys: others are not for visitors. */
-async function rowsOf(db: Db, keys: string[]): Promise<Row[]> {
-  const rows = await db.query<Row>(`SELECT scope, key, json FROM sd_values WHERE ((museum = $1 AND scope NOT LIKE '*%') OR (museum = '*' AND scope LIKE '*%')) AND key IN (${keys.map((_, i) => `$${i + 2}`).join(', ')}) ORDER BY key, scope`, [siteId(), ...keys])
-  return rows.map((r) => ({ scope: r.scope, key: r.key, json: parsed(db, r.json) }))
+/** What is set for lines this museum has, here and for every museum. Of others nothing leaves the server. */
+async function rowsOf(db: Db, wanted: (key: string) => boolean = () => true): Promise<Row[]> {
+  const rows = await db.query<Row>("SELECT scope, key, json FROM sd_values WHERE (museum = $1 AND scope NOT LIKE '*%') OR (museum = '*' AND scope LIKE '*%') ORDER BY key, scope", [siteId()])
+  return rows.flatMap((r) => (LINES.has(r.key) && wanted(r.key) ? [{ scope: r.scope, key: r.key, json: parsed(db, r.json) }] : []))
 }
+/** The pages of the server read these themselves; the scene has no use for them. */
+const FOR_PAGES = /^(search|home|front)\./
 
 export type Seen = ContentDoc & { values?: Row[]; preview?: 'drafts' | 'ended' }
 export async function seenThrough(db: Db, url: URL, doc: ContentDoc, env: Record<string, string | undefined> = process.env): Promise<Seen> {
@@ -151,7 +153,7 @@ export async function seenThrough(db: Db, url: URL, doc: ContentDoc, env: Record
   let raw: Row[] = []
   if (readValues) {
     try {
-      raw = await rowsOf(db, [...LINES.keys()].filter((k) => !k.startsWith('search.')))
+      raw = await rowsOf(db, (k) => !FOR_PAGES.test(k))
     } catch (e) {
       // never the museum's harm: without them it is as it was built
       console.error('[museum] Sutradhar’s values could not be read:', e)
@@ -177,20 +179,39 @@ export async function seenThrough(db: Db, url: URL, doc: ContentDoc, env: Record
   return out
 }
 
-let words: { at: number; is: Promise<Row[]> } | null = null
+/** What is set, for a page the server makes itself; nothing when it is not switched on or cannot be read. */
+export async function valuesFor(db: Db, env: Record<string, string | undefined> = process.env): Promise<Row[]> {
+  if (env.SUTRADHAR_VALUES !== '1') return []
+  return cleanRows(await rowsOf(db, (k) => /^(works|rooms)\./.test(k)).catch(() => [])) ?? []
+}
+
+let kept: { at: number; is: Promise<Row[] | null> } | null = null
 /**
- * The curators' words for search engines and shared links, for the pages' `generateMetadata`. Asked for once a minute at most,
- * and never waited for longer than two seconds: without them the page has its own. Without an exhibition: this museum's own.
+ * Everything that is set, for pages and answers the server makes; null when that cannot be told now. Asked for once a minute at
+ * most, after a failure once in five seconds, and never waited for longer than two seconds.
+ */
+export function known(env: Record<string, string | undefined> = process.env): Promise<Row[] | null> {
+  if (env.SUTRADHAR_VALUES !== '1') return Promise.resolve([])
+  if (!kept || Date.now() - kept.at > 60_000) {
+    const ask = async (): Promise<Row[]> => cleanRows(await rowsOf((await (await import('./services')).services()).db)) ?? []
+    const late = new Promise<null>((done) => setTimeout(done, 2000, null).unref?.())
+    const mine = { at: Date.now(), is: Promise.race([ask().catch(() => null), late]) }
+    kept = mine
+    void mine.is.then((r) => { if (!r) mine.at -= 55_000 })
+  }
+  return kept.is
+}
+/** The same, where a page is better shown as it was made than not at all. */
+export const settled = async (env: Record<string, string | undefined> = process.env): Promise<Row[]> => (await known(env)) ?? []
+/** For tests: what was kept is asked for again. */
+export const forget = () => void (kept = null)
+
+/**
+ * The curators' words for search engines and shared links, for the pages' `generateMetadata`. Without an exhibition: this museum's own.
  * A title or a description set without a language is the English page's; the picture is everybody's.
  */
-export async function searchWords(lang: string, exhibition: string = SITE.defaultExhibitionId, env: Record<string, string | undefined> = process.env): Promise<{ title?: string; description?: string; picture?: string }> {
-  if (env.SUTRADHAR_VALUES !== '1') return {}
-  if (!words || Date.now() - words.at > 60_000) {
-    const ask = async (): Promise<Row[]> => cleanRows(await rowsOf((await (await import('./services')).services()).db, [...LINES.keys()].filter((k) => k.startsWith('search.')))) ?? []
-    const late = new Promise<Row[]>((done) => setTimeout(done, 2000, []).unref?.())
-    words = { at: Date.now(), is: Promise.race([ask().catch(() => []), late]) }
-  }
-  const rows = await words.is, said = lang === 'en' ? rows : rows.filter((r) => readScope(r.scope)?.lang)
-  const of = (k: string) => nearest(k === 'picture' ? rows : said, `search.${k}`, { exhibition, lang })?.json as string | undefined
-  return Object.fromEntries((['title', 'description', 'picture'] as const).flatMap((k) => (of(k) ? [[k, of(k)]] : [])))
+export async function searchWords(lang: string, exhibition: string = SITE.defaultExhibitionId, env: Record<string, string | undefined> = process.env): Promise<{ title?: string; description?: string; picture?: string; hidden?: true }> {
+  const w = await settled(env), at = { exhibition, lang }
+  const title = settingIn(w, 'search', 'title', at), description = settingIn(w, 'search', 'description', at), picture = settingIn(w, 'search', 'picture', at)
+  return { ...(title ? { title } : {}), ...(description ? { description } : {}), ...(picture ? { picture } : {}), ...(settingIn(w, 'search', 'found', at) ? {} : { hidden: true as const }) }
 }

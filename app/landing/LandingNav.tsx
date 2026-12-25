@@ -39,7 +39,7 @@ export interface NavWords {
  * The landing page scrolls inside `.lp` (the museum's global stylesheet locks <body>), so
  * every scroll listener / observer here is rooted on that element.
  */
-export function LandingNav({ lang, links, to, words }: { lang: Lang; links: NavLink[]; to: { gallery: string; tour: string; guide: string }; words: NavWords }) {
+export function LandingNav({ lang, langs, links, to, words }: { lang: Lang; langs: Lang[]; links: NavLink[]; to: { gallery: string; tour: string; guide: string }; words: NavWords }) {
   const barRef = useRef<HTMLElement>(null)
   const menuBtnRef = useRef<HTMLButtonElement>(null)
   const sheetRef = useRef<HTMLDivElement>(null)
@@ -203,7 +203,7 @@ export function LandingNav({ lang, links, to, words }: { lang: Lang; links: NavL
         </nav>
 
         <div className="lp-nav__end">
-          <LangMenu lang={lang} label={words.language} />
+          <LangMenu lang={lang} langs={langs} label={words.language} />
           <a className="lp-nav__cta" href={to.gallery}>
             {words.enter}
           </a>

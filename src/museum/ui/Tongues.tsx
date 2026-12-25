@@ -1,7 +1,7 @@
 'use client'
 /** The choice of a language: every one by its own name, in its own letters, with the English name beside it. */
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { LANGS, languageOf, setLang, useLang, useLangStore, useT, type Lang } from '../i18n'
+import { langsOffered, languageOf, setLang, useLang, useLangStore, useT, type Lang } from '../i18n'
 import { stepTo } from './stepTo'
 import './tongues.css'
 
@@ -22,6 +22,7 @@ export function DraftNote() {
 export function Tongues({ onPick }: { onPick: () => void }) {
   const lang = useLangStore((s) => s.asked)
   const t = useT()
+  const langs = langsOffered()
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const b = box.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')
@@ -32,7 +33,7 @@ export function Tongues({ onPick }: { onPick: () => void }) {
     if (e.ctrlKey || e.metaKey || e.altKey) return
     const all = [...e.currentTarget.querySelectorAll('button')]
     const cols = getComputedStyle(e.currentTarget).gridTemplateColumns.split(' ').length
-    const to = stepTo(e.key, Math.max(0, all.indexOf(document.activeElement as HTMLButtonElement)), cols, LANGS.map((l) => l.name))
+    const to = stepTo(e.key, Math.max(0, all.indexOf(document.activeElement as HTMLButtonElement)), cols, langs.map((l) => l.name))
     if (to === null) return
     e.preventDefault()
     e.stopPropagation()
@@ -45,7 +46,7 @@ export function Tongues({ onPick }: { onPick: () => void }) {
   return (
     <>
       <div ref={box} className="ui-tongues" role="menu" aria-label={t('lang.choose')} onKeyDown={key}>
-        {LANGS.map((l) => (
+        {langs.map((l) => (
           <button key={l.id} type="button" role="menuitemradio" aria-checked={lang === l.id} tabIndex={lang === l.id ? 0 : -1} className="ui-tongues__one" onClick={() => choose(l.id)}>
             <span className="ui-tongues__own" lang={l.tag} dir={l.dir}>
               {l.native}

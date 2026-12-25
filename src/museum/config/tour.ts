@@ -42,6 +42,8 @@ export interface TourStop {
    * Without a file for the chosen language the caption is read with speechSynthesis.
    */
   narrationAudio?: Partial<Record<Lang, string>>
+  /** Time of day to show from this stop on: 'morning', 'midday', 'golden', 'dusk' or 'night'. */
+  cue?: { time?: string }
 }
 
 export const TOUR = {

@@ -7,8 +7,8 @@ import { rich, useT } from '../i18n'
 import { api, errorMessage, type Comment, type ItemKind } from '../api/client'
 import { useMuseum } from '../state/store'
 import { formatDate } from './items'
+import { setting } from '../sutradhar/settings'
 
-const MAX = 1000
 
 interface Props {
   item?: { kind: ItemKind; id: string }
@@ -53,7 +53,8 @@ export function CommentThread({ item, title: titleProp, placeholder: placeholder
       })
   }, [online, kind, id])
 
-  if (!online) return null
+  if (!online || !setting('visitors', 'comments')) return null
+  const MAX = setting('visitors', 'commentsLongest')
 
   const body = draft.trim()
   const submit = async () => {

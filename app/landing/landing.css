@@ -1698,3 +1698,19 @@
 .lp[dir='rtl'] .lp-nav__links a:is(:hover, [aria-current='true'])::after {
   transform-origin: 100% 50%;
 }
+
+/* A notice of the curators, above everything (Sutradhar, “Notice above everything”) */
+.lp-news {
+  position: relative;
+  z-index: 5;
+  margin: 0;
+  padding: 0.7rem 1.25rem;
+  background: var(--lp-accent-2);
+  color: var(--lp-light);
+  font-size: 0.95rem;
+  text-align: center;
+}
+.lp-news a {
+  color: inherit;
+  text-underline-offset: 3px;
+}

@@ -13,7 +13,7 @@ import { Suspense, use, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import type { ArtworkConfig } from '../config/artworks'
 import { resolveFrame, type FrameStyle } from '../config/frames'
-import { surfacePoint } from '../config/layout'
+import { surfacePoint, SURFACES } from '../config/layout'
 import { LIGHTING } from '../config/lighting'
 import { MUSEUM, type Vec3 } from '../config/museum'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
@@ -26,6 +26,8 @@ import { loc, useLang } from '../i18n'
 import { createLabelTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
 import { useMuseum } from '../state/store'
+import { setting } from '../sutradhar/settings'
+import { framed, workOf } from '../sutradhar/works'
 import { openExamine } from '../ui/deepzoom/deepZoomStore'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
@@ -132,7 +134,7 @@ export function ArtworkFrame({ layout, frame, texture, full, hovered }: { layout
   )
 }
 
-function WallLabel({ config, position }: { config: ArtworkConfig; position: Vec3 }) {
+function WallLabel({ config, position, size }: { config: ArtworkConfig; position: Vec3; size: number }) {
   const w = 0.2
   const h = 0.12
   const lang = useLang()
@@ -152,7 +154,7 @@ function WallLabel({ config, position }: { config: ArtworkConfig; position: Vec3
   )
   if (!tex) return null
   return (
-    <mesh position={position} castShadow={false} receiveShadow>
+    <mesh position={position} scale={[size, size, 1]} castShadow={false} receiveShadow>
       <boxGeometry args={[w, h, 0.004]} />
       <meshStandardMaterial attach="material" map={tex} roughness={0.85} />
     </mesh>
@@ -176,7 +178,7 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
     res.texture.needsUpdate = true
   }, [res.texture, preset.textureAnisotropy])
 
-  const frame = useMemo(() => resolveFrame(config.frame), [config.frame])
+  const frame = useMemo(() => framed(resolveFrame(config.frame), config.id, SURFACES[config.placement.surface]?.zone), [config.frame, config.id, config.placement.surface])
   const layout = useMemo(
     () => computeArtworkLayout(res.width, res.height, frame, { maxWidth: config.maxWidth, maxHeight: config.maxHeight, physicalWidth: config.physicalWidth }),
     [res.width, res.height, frame, config.maxWidth, config.maxHeight, config.physicalWidth],
@@ -243,9 +245,12 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
     document.body.style.cursor = ''
   }
 
-  // Wall label: to the right of the work, just below centre (museum convention).
-  const labelOffset = layout.outer.w / 2 + 0.22
-  const labelPos: Vec3 = [labelOffset, -Math.min(0.25, layout.outer.h / 2 - 0.1), 0.002]
+  // Wall label: to the right of the work, just below centre (museum convention), unless the curators want it elsewhere.
+  const own = { ...workOf('artwork', config.id), room: SURFACES[config.placement.surface]?.zone }
+  const side = setting('works', 'labelSide', own)
+  const labelSize = setting('works', 'labelSize', own)
+  const labelOffset = layout.outer.w / 2 + 0.22 + 0.1 * (labelSize - 1)
+  const labelPos: Vec3 = [side === 'left' ? -labelOffset : labelOffset, -Math.min(0.25, layout.outer.h / 2 - 0.1), 0.002]
 
   return (
     <group>
@@ -253,7 +258,7 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
         <group onClick={onClick} onDoubleClick={onDoubleClick} onPointerOver={onOver} onPointerOut={onOut}>
           <ArtworkFrame layout={layout} frame={frame} texture={res.texture} full={full} hovered={hovered} />
         </group>
-        {config.label !== false && <WallLabel config={config} position={labelPos} />}
+        {config.label !== false && side !== 'none' && <WallLabel config={config} position={labelPos} size={labelSize} />}
       </group>
       {spot && <TrackSpot position={spot.mount} target={spot.target} intensity={spot.intensity} angle={spot.angle} works={[{ type: 'artworks', id: config.id }]} />}
     </group>

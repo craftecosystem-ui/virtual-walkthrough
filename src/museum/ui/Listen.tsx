@@ -12,6 +12,7 @@ import { SCENE_OBJECTS } from '../config/objects'
 import { VIDEOS } from '../config/videos'
 import { useLang, useT, type Lang } from '../i18n'
 import { setting } from '../sutradhar/settings'
+import { workOf } from '../sutradhar/works'
 import { readAloud, tour, useTour } from '../tour/engine'
 import type { Selection } from '../state/store'
 import { IconNarration, IconPause } from './icons'
@@ -24,7 +25,7 @@ function spoken(s: Selection, lang: Lang, title: string, paragraphs: string[]): 
   const work = (LISTS[s.kind] as Work[]).find((x) => x.id === s.id)
   const english = new Set([work?.title, work?.description, work?.context, work?.body, ...(work?.steps ?? [])])
   const texts = [title, ...paragraphs].map((text) => ({ text, as: english.has(text) ? 'en' as const : lang }))
-  const own = work?.narrationAudio?.[lang]
+  const own = setting('works', 'spoken', { ...workOf(s.kind, s.id), lang }) || work?.narrationAudio?.[lang]
   return { url: own ?? (texts.slice(1).every((x) => x.as === 'en') ? work?.narrationAudio?.en : undefined), texts }
 }
 
