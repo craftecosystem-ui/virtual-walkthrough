@@ -1,6 +1,6 @@
 import { EXHIBITION_TITLE } from '../config/infographics'
 import type { VideoConfig } from '../config/videos'
-import { loc, type Lang } from '../i18n/core'
+import { loc, translate, type Lang } from '../i18n/core'
 
 type Span = readonly [from: number, to: number, fade: number]
 
@@ -29,6 +29,7 @@ export function filmFile(url: string | undefined) {
 export interface FilmCard {
   title: string
   line: string
+  note?: string
 }
 
 export interface FilmWords {
@@ -49,8 +50,9 @@ export function filmWords(cfg: VideoConfig, lang: Lang): FilmWords | null {
       : film.says === 'part' && tail
         ? { title: tail, line: head }
         : { title: head, line: tail }
-  const note = loc(cfg, 'description', lang) ?? ''
-  return { still: film.still, spans: [film.first, film.last], cards: [first, { title: name, line: note.length <= 90 ? note : '' }] }
+  const says = loc(cfg, 'description', lang) ?? ''
+  const note = translate(lang, 'film.placeholder')
+  return { still: film.still, spans: [film.first, film.last], cards: [{ ...first, note }, { title: name, line: says.length <= 90 ? says : '', note }] }
 }
 
 const smooth = (x: number) => {

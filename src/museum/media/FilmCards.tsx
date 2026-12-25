@@ -32,6 +32,10 @@ function drawCard(g: CanvasRenderingContext2D, card: FilmCard, lang: Lang) {
     middled(g, lang === 'en' ? card.line.toUpperCase() : card.line, WIDE / 2, FRAME * (tall ? 0.578 : 0.56) - TOP, px, (p) => `400 ${p}px ${readIn(lang)}`, WIDE * 0.8, FRAME * 0.06)
     space(g, 0)
   }
+  if (card.note) {
+    g.fillStyle = 'rgba(243,236,223,0.6)'
+    middled(g, card.note, WIDE / 2, FRAME * 0.655 - TOP, FRAME * 0.024, (p) => `400 ${p}px ${readIn(lang)}`, WIDE * 0.8, FRAME * 0.05)
+  }
   g.fillStyle = 'rgba(214,190,150,0.55)'
   g.fillRect(WIDE / 2 - FRAME * 0.05, FRAME * 0.39 - TOP, FRAME * 0.1, 1.5)
 }
