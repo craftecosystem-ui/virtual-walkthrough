@@ -32,6 +32,21 @@ html[dir='rtl'] :is(input[type='email'], input[type='password'], input[type='url
   text-align: right;
 }
 
+/* the joystick lies under the right thumb in every language: where there is one, the plan takes the left corner */
+html[dir='rtl'] body:has(.ui-joy) .ui-map {
+  inset-inline: auto calc(var(--edge) + var(--safe-r));
+}
+html[dir='rtl'] .ui-joy {
+  inset-inline-end: calc(var(--edge) + var(--safe-l) + 8px);
+}
+@media (min-width: 641px) and (max-width: 1400px) {
+  html[dir='rtl'] body:has(.ui-joy) .ui-tour {
+    --safe-l: env(safe-area-inset-left, 0px);
+    --safe-r: env(safe-area-inset-right, 0px);
+    inset-inline: var(--tour-clear-r) var(--tour-clear-l);
+  }
+}
+
 /* turns round */
 [dir='rtl'][lang] .ui-onward {
   display: inline-block;

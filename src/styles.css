@@ -518,11 +518,27 @@ button {
 
 @media (max-width: 720px) {
   .ui-hud__title {
-    padding: 8px 12px 9px;
-    max-width: calc(100vw - 2 * var(--edge) - 56px);
+    padding: 6px 12px 7px;
+    max-width: calc(100vw - 2 * var(--edge) - var(--safe-l) - var(--safe-r) - 56px);
   }
   .ui-hud__name {
     font-size: 17px;
+    white-space: normal;
+  }
+  html:not(:lang(en)) .ui-hud__name {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  /* a room's name is never shortened: it takes a second line */
+  .ui-hud__zone {
+    margin-top: 3px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow: visible;
+  }
+  .ui-hud__zone span {
+    overflow: visible;
+    overflow-wrap: anywhere;
   }
   .ui-quality__label {
     display: none;
@@ -531,6 +547,86 @@ button {
     width: 38px;
     padding: 0;
     justify-content: center;
+  }
+}
+
+/* Between a phone and a tablet the row of tools would lie over the name: two columns, their menus beside them */
+@media (min-width: 521px) and (max-width: 720px) {
+  .ui-hud__title {
+    max-width: calc(100vw - 2 * var(--edge) - var(--safe-l) - var(--safe-r) - 160px);
+  }
+  .ui-hud__actions {
+    display: grid;
+    grid-template-columns: repeat(2, 38px);
+  }
+  .ui-hud__sep {
+    display: none;
+  }
+  .ui-hud__actions .ui-quality {
+    position: static;
+  }
+  .ui-hud__actions .ui-quality__menu {
+    top: 0;
+    inset-inline-end: calc(100% + 8px);
+  }
+}
+
+/* Tablets and small windows: the name wraps beside the tools, whose graphics button is without its word */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .ui-hud__title {
+    padding: 6px 12px 7px;
+    max-width: calc(100vw - 2 * var(--edge) - var(--safe-l) - var(--safe-r) - 647px);
+  }
+  .ui-hud__name {
+    white-space: normal;
+  }
+  html:not(:lang(en)) .ui-hud__name {
+    font-size: 15px;
+    line-height: 1.2;
+  }
+  .ui-hud__zone {
+    margin-top: 3px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow: visible;
+  }
+  .ui-hud__zone span {
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+  .ui-quality__label {
+    display: none;
+  }
+  .ui-quality__btn {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+
+/* there the tools stand in two rows of eight, and what hangs under them begins 40 px lower */
+@media (min-width: 721px) and (max-width: 960px) {
+  .ui-hud__title {
+    max-width: calc(100vw - 2 * var(--edge) - var(--safe-l) - var(--safe-r) - 392px);
+  }
+  .ui-hud__actions {
+    display: grid;
+    grid-template-columns: repeat(8, 38px);
+  }
+  .ui-hud__sep {
+    display: none;
+  }
+  .ui-hud .ui-lang .ui-tongues {
+    max-height: min(440px, calc(100dvh - 230px));
+  }
+  body :is(.ui-info, .ui-drawer, .live-invite) {
+    top: calc(var(--edge) + var(--safe-t) + 104px);
+  }
+  body .ui-drawer {
+    max-height: calc(100dvh - 2 * var(--edge) - 104px - var(--safe-t) - var(--safe-b));
+  }
+  body .live-toasts {
+    top: calc(var(--edge) + var(--safe-t) + 156px);
   }
 }
 
@@ -1207,6 +1303,11 @@ button {
 .ui-hint .ui-icon-btn svg {
   width: 13px;
   height: 13px;
+}
+
+/* it does not shine through an open menu or panel */
+body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-map__card, .staff-dock, .live-panel:not(.is-collapsed)) .ui-hint {
+  visibility: hidden;
 }
 
 @media (max-width: 1100px) {
@@ -2485,6 +2586,17 @@ a.ui-account__opt {
   }
   .ui-tour__more-long {
     display: none;
+  }
+}
+
+/* beside the two columns of tools */
+@media (min-width: 521px) and (max-width: 640px) {
+  .ui-hint,
+  .ui-prompt {
+    max-width: calc(100vw - 2 * var(--edge) - 96px - var(--safe-l) - var(--safe-r));
+  }
+  .ui-tour {
+    width: calc(100vw - 2 * var(--edge) - 96px - var(--safe-l) - var(--safe-r));
   }
 }
 
