@@ -30,6 +30,8 @@ import { visitor } from '../state/visitor'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { VR_MODE } from '../utils/vr'
 import { inverseDistanceGain, isAudioUnsupported, onAudioUnlock, onUserGesture, setVideoAudibility } from './audioEngine'
+import { FilmCards } from './FilmCards'
+import { filmFile } from './filmWords'
 import { curveRadius, DEFAULT_ASPECT, MASK, screenDepth, screenPlacement } from './screenMath'
 import { routeVideoAudio, type VideoAudioRoute } from './videoAudio'
 import { wasDrag } from '../navigation/tap'
@@ -110,7 +112,7 @@ function getMedia(cfg: VideoConfig): Media {
       m.hasFrame = false
       notify(m)
     })
-    el.src = cfg.src
+    el.src = filmFile(cfg.src)
     m.el = el
     const tex = new THREE.VideoTexture(el)
     tex.colorSpace = THREE.SRGBColorSpace
@@ -211,7 +213,7 @@ function loadPoster(url: string | undefined): Promise<Poster | null> {
   if (!url) return Promise.resolve(null)
   let p = posters.get(url)
   if (!p) {
-    p = new THREE.TextureLoader().loadAsync(url).then(
+    p = new THREE.TextureLoader().loadAsync(filmFile(url)).then(
       (t) => {
         t.colorSpace = THREE.SRGBColorSpace
         const img = t.image as { width?: number; height?: number } | undefined
@@ -535,6 +537,12 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
   const fallback = portrait
     ? portraitCard(shortTitle(cfg, lang))
     : (poster?.texture ?? (posterDone && (m.status === 'failed' || !cfg.poster) ? unavailableCard(title) : null))
+  const curvedCards = useMemo(() => {
+    if (cfg.screen !== 'curved') return null
+    const R = curveRadius(cfg)
+    const a = Math.asin(Math.min(0.999, W / 2 / R))
+    return (h: number) => curvedPanel(R - 0.01, depth + R, -a, a, h, 0, 64)
+  }, [cfg, W, depth])
   const failedNoPoster = m.status === 'failed' && !poster && !portrait
   const map = failedNoPoster ? unavailableCard(title) : showVideo ? m.texture : fallback
 
@@ -676,6 +684,9 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
             </mesh>
           ))}
         </group>
+      )}
+      {(showVideo || poster) && (
+        <FilmCards config={cfg} film={m.el} playing={showVideo} brightness={BRIGHTNESS[cfg.screen]} width={W} height={H} z={depth + 0.003} curved={curvedCards} />
       )}
       {cfg.screen === 'led-wall' && <LedSeams w={W} h={H} z={depth + 0.0022} />}
       {portrait && <PortraitStand w={W} h={H} centerHeight={cfg.placement.centerHeight} title={shortTitle(cfg, lang)} />}

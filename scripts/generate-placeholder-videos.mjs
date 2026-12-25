@@ -74,8 +74,11 @@ try {
   const page = await browser.newPage()
   page.on('console', (m) => m.type() === 'error' && console.error('[page]', m.text()))
   page.on('pageerror', (e) => console.error('[page error]', e.message))
-  await page.goto(PAGE, { waitUntil: 'load', timeout: 120_000 })
-  await page.waitForFunction('window.filmGenReady === true', { timeout: 120_000 })
+  const fresh = async () => {
+    await page.goto(PAGE, { waitUntil: 'load', timeout: 120_000 })
+    await page.waitForFunction('window.filmGenReady === true', { timeout: 120_000 })
+  }
+  await fresh()
   await mkdir(OUT, { recursive: true })
 
   let ids = await page.evaluate(() => window.FILM_IDS)
@@ -86,6 +89,7 @@ try {
 
   if (!process.env.VERIFY_ONLY) {
     for (const id of ids) {
+      await fresh()
       const t0 = Date.now()
       const r = await page.evaluate((i) => window.renderFilm(i), id)
       const parts = []
