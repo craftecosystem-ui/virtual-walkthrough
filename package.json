@@ -51,7 +51,7 @@
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",
     "@react-three/xr": "^6.6.32",
-    "@supabase/supabase-js": "^2.120.0",
+    "@supabase/supabase-js": "^2.121.0",
     "@vercel/functions": "^4.0.8",
     "busboy": "^1.6.0",
     "jose": "^6.3.1",
@@ -68,7 +68,7 @@
     "three-mesh-bvh": "^0.10.1",
     "tsx": "^4.23.16",
     "xatlas-web": "^0.1.0",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "engines": {
     "node": "24.x"
