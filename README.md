@@ -169,7 +169,7 @@ Visitors can switch tiers from the HUD at any time.
 | App | Next.js 16 (App Router, Route Handlers), React 19.3, zustand 5, OpenSeadragon 6 |
 | Data | `pg` against Supabase Postgres 17, or `node:sqlite` locally; AWS SDK v3 for S3 |
 | Capture | glTF Transform 4 and meshoptimizer in Web Workers, DZI tiling in the browser |
-| Tooling | Node.js 24, TypeScript 7 for `typecheck` and TypeScript 6 for ESLint and `next build`, ESLint 10, `node:test` via `tsx` |
+| Tooling | Node.js 26, TypeScript 7 for `typecheck` and TypeScript 6 for ESLint and `next build`, ESLint 10, `node:test` via `tsx` |
 
 Two TypeScripts are installed side by side, as the TypeScript 7 release recommends: `@typescript/native` is
 TypeScript 7, which `npm run typecheck` runs, and `typescript` is TypeScript 6 (`@typescript/typescript6`),
@@ -179,7 +179,7 @@ npm links only one of them.
 
 ## <img src="docs/readme-kit/assets/icons/rocket.svg" width="32" align="top" alt="">&nbsp; Quick start
 
-1. Install Node.js 24 and the dependencies.
+1. Install Node.js 26 and the dependencies.
 
    ```bash
    npm install
