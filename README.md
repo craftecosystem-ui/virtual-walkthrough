@@ -165,8 +165,8 @@ Visitors can switch tiers from the HUD at any time.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=nextjs,react,ts,threejs,nodejs,postgres,supabase,sqlite,aws,vercel,githubactions&theme=dark&perline=11">
-    <img src="https://skillicons.dev/icons?i=nextjs,react,ts,threejs,nodejs,postgres,supabase,sqlite,aws,vercel,githubactions&theme=light&perline=11" alt="Next.js, React, TypeScript, Three.js, Node.js, Postgres, Supabase, SQLite, AWS, Vercel, GitHub Actions">
+    <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=nextjs%2Creact%2Cts%2Cthreejs%2Cnodejs%2Cpostgres%2Csupabase%2Csqlite%2Caws%2Cvercel%2Cgithubactions&theme=dark&perline=11">
+    <img src="https://skillicons.dev/icons?i=nextjs%2Creact%2Cts%2Cthreejs%2Cnodejs%2Cpostgres%2Csupabase%2Csqlite%2Caws%2Cvercel%2Cgithubactions&theme=light&perline=11" alt="Next.js, React, TypeScript, Three.js, Node.js, Postgres, Supabase, SQLite, AWS, Vercel, GitHub Actions">
   </picture>
 </p>
 
@@ -326,7 +326,6 @@ flowchart TB
 | What material is the workshop still to send? | [docs/CONTENT_STILL_NEEDED.md](docs/CONTENT_STILL_NEEDED.md) |
 | How is Vercel, Supabase or S3 set up? | [infra/deploy-vercel.md](infra/deploy-vercel.md), [infra/setup-supabase.md](infra/setup-supabase.md), [infra/setup-s3.sh](infra/setup-s3.sh) |
 | How do visual baselines work? | [tests/visual/README.md](tests/visual/README.md) |
-| How do I measure and mend a slow or flickering walkthrough? | [.claude/skills/walkthrough-performance](.claude/skills/walkthrough-performance/SKILL.md) |
 | How is this README built? | [docs/readme-kit/README_STYLE.md](docs/readme-kit/README_STYLE.md) |
 
 ## <img src="docs/readme-kit/assets/icons/activity.svg" width="32" align="top" alt="">&nbsp; Status

@@ -56,7 +56,7 @@ CSRF: state-changing requests (POST/PUT/PATCH/DELETE) carrying an `Origin` heade
 stone (`'stone'`), each a build of its own repo (`src/site.ts`). Every endpoint below answers for **its own site only**: exhibitions, content, makers,
 media, prints, comments, favourites, analytics, errors and the activity log of the other sites are invisible to it
 (by-id routes answer 404 for another site's rows). Users, sessions and the access list are shared, so staff keep one
-login and one role across all. Exhibition slugs and maker ids are still unique across all sites: one the other site
+login and one role across all. Exhibition slugs and maker ids are still unique across all sites: one another site
 uses is refused with 409.
 
 ## Roles (RBAC)
@@ -117,9 +117,9 @@ create-only (`new`) save never replaces an item, even one created a moment earli
 The building is shared; each exhibition has its own content set (artworks, exhibits, infographics, videos, objects), reveal-wall text, welcome, tour stops and theme. The default exhibition is served at `/gallery`, the others at `/gallery/<slug>` (legacy `/e/<slug>` redirects). Existing content was migrated into `hand-block-printing`.
 
 Exhibitions belong to a site: each site lists, edits and deletes only its own, and has its own default (making one the
-default never touches the other site's). On first start each app creates its own default exhibition
+default never touches another site's). On first start each app creates its own default exhibition
 (`SITE.defaultExhibitionId`: `hand-block-printing` here, `clay-traditions` in the clay app) and seeds its bundled content
-into it — never into the other site's. A slug (or id) the other site already uses → **409** "…already used by the other
+into it — never into another site's. A slug (or id) another site already uses → **409** "…already used by the other
 museum that shares this database". Create, duplicate, edit, publish, default and delete are recorded in the activity log.
 
 Deleting an exhibition also deletes everything kept under its id: its items' history and trash, and its visitor
@@ -152,7 +152,7 @@ app refuses to start (it does not create its default exhibition) while hand-bloc
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/api/admin/artisans` | `Artisan[]` (this site's) |
-| PUT | `/api/admin/artisans/:id` | full profile → saved `Artisan` (create or replace). URLs must be http(s). An id the other site's maker uses → **409**. |
+| PUT | `/api/admin/artisans/:id` | full profile → saved `Artisan` (create or replace). URLs must be http(s). An id another site's maker uses → **409**. |
 | DELETE | `/api/admin/artisans/:id` | `{ ok: true }` |
 | GET | `/api/admin/artisans/:id/usage` | `{ usage: [{ exhibitionId, collection, id, title }] }` — the items of this site's exhibitions whose `artisanId` names the maker (show it before deleting) |
 
@@ -201,8 +201,8 @@ restore | reset | exhibitionText | welcome | tour`, `exhibition.create | duplica
 delete | bulk`, `errors.resolve | reopen | delete | bulk`, `users.role`, `access.put | update | delete`,
 `analytics.retention | cleanup` (a scheduled cleanup has no actor). Content items use the collection as `targetKind`
 and the item id as `targetId`. `summary` is one plain sentence (“Saved artwork “Ajrakh yardage””). Entries are per site,
-except changes to what both sites share (`users.role`, `access.*`): those are kept once, under site `'shared'`, and
-listed by both sites.
+except changes to what all sites share (`users.role`, `access.*`): those are kept once, under site `'shared'`, and
+listed by all sites.
 
 Each reader sees only the entries about areas their role can open: **curators** the changes to content, exhibitions,
 makers, media and prints (`targetKind` one of the collections, `exhibition`, `artisan`, `media`, `print`);
@@ -240,7 +240,7 @@ words are gone from the database once the comment is deleted.
 | GET | `/api/admin/comments` | admin; all incl. hidden: comment + `{ hidden, userId, userEmail }` (curators: 403) |
 | PATCH | `/api/admin/comments/:id` | admin; `{ hidden: boolean }` |
 | DELETE | `/api/admin/comments/:id` | admin |
-| POST | `/api/admin/comments/bulk` | admin; `{ ids: string[] (1–200), action: 'hide' \| 'unhide' \| 'delete' }` → `{ updated }` (ids of the other site are ignored) |
+| POST | `/api/admin/comments/bulk` | admin; `{ ids: string[] (1–200), action: 'hide' \| 'unhide' \| 'delete' }` → `{ updated }` (ids of other sites are ignored) |
 
 ## Visitor prints ("Print it yourself" → Visitors' Wall)
 | Method | Path | Notes |
@@ -250,7 +250,7 @@ words are gone from the database once the comment is deleted.
 | GET | `/api/admin/prints?status=pending|approved|rejected|all` | curator+; moderation queue (max 1000, newest first): `PublicPrint` + `{ status, size, sessionId, userId, reviewedAt, reviewedBy }` |
 | PATCH | `/api/admin/prints/:id` | curator+; `{ status: 'approved' | 'rejected' | 'pending' }` → the admin print. Rejecting removes the stored image; **409** once a print is rejected and the new status is `approved` or `pending` |
 | DELETE | `/api/admin/prints/:id` | curator+; removes the stored image and the row |
-| POST | `/api/admin/prints/bulk` | curator+; `{ ids: string[] (1–200), action: 'approve' \| 'reject' \| 'pending' \| 'delete' }` → `{ updated }` (ids of the other site are ignored; reject and delete also remove the images; approve and pending skip prints that are already rejected) |
+| POST | `/api/admin/prints/bulk` | curator+; `{ ids: string[] (1–200), action: 'approve' \| 'reject' \| 'pending' \| 'delete' }` → `{ updated }` (ids of other sites are ignored; reject and delete also remove the images; approve and pending skip prints that are already rejected) |
 
 Every moderation change (single or bulk) is recorded in the activity log.
 
@@ -288,7 +288,7 @@ Curator analytics (role ≥ admin; all take `exhibition` (id|slug, default when 
 | GET | `/api/admin/analytics/curator?kind=` | `{ funnel: { starts, completes, steps: { stopId, index, sessions }[] }, attention: { itemKind, itemId, views, viewers, dwellSec, avgDwellSec }[] }` |
 | GET | `/api/admin/analytics/export?dataset=heatmap\|zones\|attention\|funnel` | `text/csv` download (UTF-8 BOM; formula-injection safe) |
 | GET / PUT | `/api/admin/analytics/retention` | `{ days, defaultDays: 180, lastCleanup }` / PUT `{ days: 7–1825 }` — per site |
-| POST | `/api/admin/analytics/cleanup` | deletes **this site's** events / heatmap rows older than its retention (the other site follows its own), and batch markers (`analytics_batches`) older than 31 days → `{ retentionDays, cutoff, deletedEvents, deletedHeatRows, deletedBatchMarkers, ranAt }`. Admin session, **or** `Authorization: Bearer $CRON_SECRET` (GET accepted too, for a Vercel Cron Job). Also runs automatically at most once a day from event ingestion. |
+| POST | `/api/admin/analytics/cleanup` | deletes **this site's** events / heatmap rows older than its retention (other sites follow their own), and batch markers (`analytics_batches`) older than 31 days → `{ retentionDays, cutoff, deletedEvents, deletedHeatRows, deletedBatchMarkers, ranAt }`. Admin session, **or** `Authorization: Bearer $CRON_SECRET` (GET accepted too, for a Vercel Cron Job). Also runs automatically at most once a day from event ingestion. |
 
 ## Errors / monitoring
 Built-in client error reporting (no SDK). The browser side (`src/museum/utils/errorReporter.ts`, installed by `app/MuseumClient.tsx`)
@@ -308,7 +308,7 @@ It samples (`NEXT_PUBLIC_ERROR_SAMPLE_RATE`, 0–1, default 1), dedupes (same ki
 `ErrorGroup = { fingerprint, kind, message, count, last24h, firstSeen, lastSeen, resolvedAt: string | null, lastStack, lastUrl, lastUa, lastTier, lastGpu, lastRelease }`.
 The fingerprint is `sha1(kind + message with digits normalised + first stack frame without query/line)`, with the site
 in front for every site but hand-block (whose fingerprints stay as they were before sites existed) — so the same error in
-both museums is two groups, each listed only by its own app. A resolved group that
+two museums is two groups, each listed only by its own app. A resolved group that
 receives a new report is **reopened** (regression). Tables: `client_error_groups` (one row per fingerprint) and `client_errors`
 (raw occurrences, kept 30 days / last 50 per group) — `supabase/migrations/20260923040000_client_errors.sql`, SQLite migration #4.
 Admin UI: **/admin#/errors** (admin+).
@@ -328,8 +328,8 @@ Sentry's own inbound filters / rate limits apply; add the site origin to the pro
 
 `AdminUser = { id, email, displayName, role, manualRole: ManualRole | null, accessRole: 'curator' | 'admin' | null, emailVerified, google: boolean, hasPassword: boolean, isMaster, createdAt, lastLoginAt: string | null }`
 
-Users and the access list are shared by both sites; role and access-list changes are recorded once in the activity log,
-as shared entries that both sites' admins see (access-list entries: master admins only).
+Users and the access list are shared by all sites; role and access-list changes are recorded once in the activity log,
+as shared entries that every site's admins see (access-list entries: master admins only).
 
 ## Access list (role = master)
 Allowlist of emails / whole domains that receive an elevated role on sign-in; everyone else is a visitor.
