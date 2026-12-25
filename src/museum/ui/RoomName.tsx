@@ -1,10 +1,11 @@
 import { useLayoutEffect, useState, type RefObject } from 'react'
 import type { Lang } from '../i18n'
-import { LINE, placeNames, type Name, type Place } from './placeNames'
+import { lettered, LINE, placeNames, waysToBreak, type Name, type Place } from './placeNames'
 import { planGround, roomNames } from './planRooms'
 
 let pen: CanvasRenderingContext2D | null = null
 
+/** `letters`: the curators' size of the names (Sutradhar, map.letters); the names are placed as large as they are drawn. */
 export function useRoomNames(svg: RefObject<SVGSVGElement | null>, lang: Lang, shown: boolean, letters: number) {
   const now = roomNames(lang)
   const [names, setNames] = useState<Name[]>(now)
@@ -12,6 +13,7 @@ export function useRoomNames(svg: RefObject<SVGSVGElement | null>, lang: Lang, s
   const [places, setPlaces] = useState<Map<string, Place>>(() => new Map())
   useLayoutEffect(() => {
     if (!shown) return
+    let before = ''
     const place = () => {
       const plan = svg.current
       pen ??= document.createElement('canvas').getContext('2d')
@@ -25,7 +27,11 @@ export function useRoomNames(svg: RefObject<SVGSVGElement | null>, lang: Lang, s
         }
         return ink.measureText(line).width / 100
       }
-      setPlaces(new Map(placeNames(planGround(), names.map((n) => ({ ...n, size: n.size * letters })), width).map((p) => [p.room, p])))
+      // fonts arrive one by one, and most of them change no name
+      const widths = names.flatMap((n) => waysToBreak(n.text).flat().map((line) => width(line, n))).join()
+      if (widths === before) return
+      before = widths
+      setPlaces(new Map(placeNames(planGround(), lettered(names, letters), width).map((p) => [p.room, p])))
     }
     place()
     document.fonts?.addEventListener('loadingdone', place)

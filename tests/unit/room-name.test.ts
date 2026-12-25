@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { LANGS, loadWords } from '../../src/museum/i18n/core'
-import { placeNames, type Box, type Ground, type Name, type Solid } from '../../src/museum/ui/placeNames'
+import { lettered, placeNames, type Box, type Ground, type Name, type Solid } from '../../src/museum/ui/placeNames'
 import { planGround, roomNames } from '../../src/museum/ui/planRooms'
 
 const block = (x0: number, y0: number, x1: number, y1: number): Solid => ({
@@ -69,7 +69,7 @@ const estimate = (line: string) => {
   return w
 }
 
-test('on the plan no name of a room touches a wall, in any language', async (t) => {
+for (const letters of [1, 0.7, 1.6]) test(`on the plan no name of a room touches a wall, in any language, with letters of ${letters}`, async (t) => {
   const ground = planGround()
   const wrong: string[] = []
   const outside: string[] = []
@@ -77,8 +77,9 @@ test('on the plan no name of a room touches a wall, in any language', async (t) 
   assert.ok(LANGS.length >= 23)
   for (const { id: lang } of LANGS) {
     await loadWords(lang)
-    const names: Name[] = roomNames(lang)
+    const names: Name[] = lettered(roomNames(lang), letters)
     const places = placeNames(ground, names, estimate)
+    if (letters > 1) assert.ok(places.filter((p, n) => p.size > names[n].size / letters).length > places.length / 2, `${lang}: most names are larger`)
     assert.equal(places.length, ground.rooms.length)
     places.forEach((p, n) => {
       const told = `${lang} ${p.room} "${p.lines.join(' / ')}"`

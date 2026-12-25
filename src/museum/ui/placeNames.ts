@@ -33,6 +33,8 @@ export interface Name {
   at: [number, number]
   vertical?: boolean
   letter?: { text: string; size: number; word: number; base: number }
+  /** The smallest part of its size it may take where nothing larger is clear of the walls; half without this. */
+  least?: number
 }
 
 export interface Place {
@@ -56,6 +58,9 @@ const BROKEN = 0.1
 const AWAY = 0.02
 const OVER_THINGS = 0.12
 
+/** The names as large as the curators want them. Where that finds no place a name may shrink as far as it could without their wish. */
+export const lettered = (names: Name[], letters: number): Name[] => (letters === 1 ? names : names.map((n) => ({ ...n, size: n.size * letters, least: LAST / Math.max(1, letters) })))
+
 const steps = (from: number, to: number) => Array.from({ length: Math.round((from - to) / STEP) + 1 }, (_, i) => from - i * STEP)
 const meets = (a: Box, b: Box) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0
 
@@ -63,6 +68,9 @@ export function waysToBreak(text: string): string[][] {
   const words = text.split(' ')
   return [[text], ...words.slice(1).map((_, i) => [words.slice(0, i + 1).join(' '), words.slice(i + 1).join(' ')])]
 }
+
+const hullOf = (boxes: Box[]): Box => ({ x0: Math.min(...boxes.map((b) => b.x0)), x1: Math.max(...boxes.map((b) => b.x1)), y0: boxes[0].y0, y1: boxes[boxes.length - 1].y1 })
+const extent = (boxes: Box[]) => [Math.max(...boxes.map((b) => b.x1 - b.x0)), Math.max(...boxes.map((b) => b.y1 - b.y0))]
 
 export function boxesOf(name: Name, wide: number[], size: number, x: number, y: number, vertical: boolean, pad = PAD): Box[] {
   if (name.letter) {
@@ -179,6 +187,9 @@ export function placeNames(ground: Ground, names: Name[], measure: (line: string
         const top = k - (lines.length - 1) * BROKEN
         if (top <= most + 1e-9) break
         const size = name.size * k
+        // larger than the room itself: no spot in it can be clear of the walls
+        const [far, tall] = extent(boxesOf(name, wide, size, 0, 0, vertical))
+        if (far > x1 - x0 + 2 * cell || tall > y1 - y0 + 2 * cell) continue
         for (const [x, y] of spots) {
           let score = top - (AWAY * Math.hypot(x - name.at[0], y - name.at[1])) / name.size
           if (score <= most) continue
@@ -206,6 +217,13 @@ export function placeNames(ground: Ground, names: Name[], measure: (line: string
       if (deep.length) break
     }
     if (!deep.length) return null
+    const around = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }
+    for (const [x, y] of deep) {
+      around.x0 = Math.min(around.x0, x)
+      around.x1 = Math.max(around.x1, x)
+      around.y0 = Math.min(around.y0, y)
+      around.y1 = Math.max(around.y1, y)
+    }
     const step = Math.max(2 * cell, name.size / 2)
     for (const k of [1, 0.9, 0.8]) {
       const size = name.size * k
@@ -213,16 +231,16 @@ export function placeNames(ground: Ground, names: Name[], measure: (line: string
       let least = Infinity
       for (const lines of waysToBreak(name.text)) {
         const wide = lines.map((l) => measure(l, name))
+        const more = (lines.length - 1) * name.size * 0.5
+        const [far, tall] = extent([boxesOf(name, wide, size, 0, 0, false)].map(hullOf))
         for (let y = bounds.y0; y <= bounds.y1; y += step)
           for (let x = bounds.x0; x <= bounds.x1; x += step) {
+            // no line into the room can be shorter than the way to the nearest edge of it: too far already
+            const nearest = Math.hypot(Math.max(0, around.x0 - x - far / 2, x - far / 2 - around.x1), Math.max(0, around.y0 - y - tall / 2, y - tall / 2 - around.y1))
+            if (nearest + more >= least + 1e-6) continue
             const boxes = boxesOf(name, wide, size, x, y, false)
             if (!free(boxes, outdoors)) continue
-            const hull = {
-              x0: Math.min(...boxes.map((b) => b.x0)),
-              x1: Math.max(...boxes.map((b) => b.x1)),
-              y0: boxes[0].y0,
-              y1: boxes[boxes.length - 1].y1,
-            }
+            const hull = hullOf(boxes)
             const edge = (p: [number, number]): [number, number] => [Math.max(hull.x0, Math.min(hull.x1, p[0])), Math.max(hull.y0, Math.min(hull.y1, p[1]))]
             let to = deep[0]
             let gap = Infinity
@@ -234,7 +252,7 @@ export function placeNames(ground: Ground, names: Name[], measure: (line: string
                 to = p
               }
             }
-            let cost = gap + (lines.length - 1) * name.size * 0.5
+            let cost = gap + more
             if (cost >= least) continue
             const start = edge(to)
             const parts = Math.max(1, Math.ceil(Math.hypot(to[0] - start[0], to[1] - start[1]) / cell))
@@ -273,8 +291,8 @@ export function placeNames(ground: Ground, names: Name[], measure: (line: string
     const p =
       outside(name, n) ??
       (name.letter ? null : inside(name, n, !way, 1, SMALLEST)) ??
-      inside(name, n, way, SMALLEST - STEP, LAST) ??
-      (name.letter ? null : inside(name, n, !way, SMALLEST - STEP, LAST))
+      inside(name, n, way, SMALLEST - STEP, name.least ?? LAST) ??
+      (name.letter ? null : inside(name, n, !way, SMALLEST - STEP, name.least ?? LAST))
     if (p) keep(p)
     else {
       const [x, y] = name.at
