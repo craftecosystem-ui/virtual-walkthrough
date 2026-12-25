@@ -1,9 +1,12 @@
 # Artwork images
 
-All images in this folder are **placeholders**: procedurally generated stand-ins
-used for layout and lighting calibration. They do not depict any documented
-traditional design and make no cultural or historical claim. Replace them with the
-workshop's photographed textiles.
+Every frame holds a real textile: twenty photographs of the workshop's own cloths, and 21 open-access Indian printed
+textiles from the Art Institute of Chicago, the Cleveland Museum of Art and Cooper Hewitt (all CC0). Slots, titles and
+credits are in `src/museum/config/workshopTextiles.ts` and `sourcedTextiles.ts`; see
+[docs/MUSEUM.md](../../docs/MUSEUM.md#the-textiles-that-hang-now).
+
+The generated stand-ins (`hero-…`, `feature-…`, `study-…` and the like) depict no documented design and make no cultural or
+historical claim.
 
 ## Replacing an image
 

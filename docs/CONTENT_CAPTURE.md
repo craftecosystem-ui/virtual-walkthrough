@@ -134,7 +134,7 @@ LiDAR is too coarse for 1–2 mm carving).
 ## 3. Writing the curatorial text
 
 Each artwork / block has these fields (all optional except the title). Write them in plain English;
-Hindi and Bengali translations have their own fields (*Translations* group in the Content editor).
+every other language of the museum has its own fields (*Translations* group in the Content editor).
 
 | Field | Guidance |
 |---|---|
