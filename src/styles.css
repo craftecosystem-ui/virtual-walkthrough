@@ -1410,10 +1410,19 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
     max-width: calc(100vw - 2 * var(--edge));
     bottom: calc(var(--edge) + var(--safe-b) + 64px);
   }
+  .ui-prompt__title {
+    white-space: normal;
+  }
 }
 
+/* on a phone the whole title stands above what to press */
 @media (max-width: 640px) {
   .ui-prompt {
+    display: inline-grid;
+    grid-template-columns: auto 1fr;
+    gap: 2px 0;
+    padding-inline: 14px 18px;
+    border-radius: 22px;
     top: calc(var(--edge) + var(--safe-t) + 70px);
     bottom: auto;
     inset-inline-start: calc(var(--edge) + var(--safe-l));
@@ -1426,8 +1435,25 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
   .ui-prompt.is-visible {
     transform: none;
   }
+  .ui-prompt__mark {
+    grid-row: 1 / 3;
+    margin-inline-end: 10px;
+  }
+  .ui-prompt__title,
+  .ui-prompt__action {
+    grid-column: 2;
+  }
   .ui-prompt__title {
     font-size: 16px;
+    line-height: 1.35;
+    overflow-wrap: break-word;
+  }
+  .ui-prompt__sep {
+    display: none;
+  }
+  .ui-prompt__action {
+    display: block;
+    line-height: 1.7;
   }
 }
 
