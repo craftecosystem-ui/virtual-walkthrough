@@ -23,20 +23,35 @@ const REGISTER = '/api/auth/register'
 const LOGIN = '/api/auth/login'
 const newcomer = () => register('somebody@example.org', 'a long password', 'Somebody')
 
-it('says one and the same when registering fails, whatever the reason', async () => {
-  const done: Answer = [200, { ok: true }]
-  const reasons: Record<string, Record<string, Answer>> = {
-    'the address has an account': { [REGISTER]: done, [LOGIN]: wrongLogin },
-    'the address is not one': { [REGISTER]: [400, { error: en['said.email'], key: 'said.email' }] },
-    'too many': { [REGISTER]: [429, { error: en['said.registrations'], key: 'said.registrations' }] },
-    'too many, at the second step': { [REGISTER]: done, [LOGIN]: [429, { error: en['said.logins'], key: 'said.logins' }] },
-    'the server is in trouble': { [REGISTER]: [500, { error: 'Something went wrong. Please try again.' }] },
-    'no connection': { [REGISTER]: 'no connection' },
-  }
-  for (const [why, answers] of Object.entries(reasons)) {
+const done: Answer = [200, { ok: true }]
+const refused = (status: number, key: 'said.email' | 'said.password' | 'said.displayName' | 'said.registrations' | 'said.logins' | 'said.taken'): Answer => [status, { error: en[key], key }]
+
+it('points to signing in when the address has an account', async () => {
+  const there: Record<string, Answer>[] = [{ [REGISTER]: done, [LOGIN]: wrongLogin }, { [REGISTER]: refused(409, 'said.taken') }]
+  for (const answers of there) {
     server(answers)
-    assert.equal(await newcomer(), en['auth.notRegistered'], why)
-    assert.equal(useMuseum.getState().user, null, why)
+    assert.equal(await newcomer(), en['auth.notRegistered'])
+    assert.equal(useMuseum.getState().user, null)
+  }
+})
+
+it('says what is wrong when that has nothing to do with an account', async () => {
+  const trouble: Answer = [500, { error: 'Something went wrong. Please try again.' }]
+  const reasons: [Record<string, Answer>, string][] = [
+    [{ [REGISTER]: refused(400, 'said.email') }, en['said.email']],
+    [{ [REGISTER]: refused(400, 'said.password') }, en['said.password']],
+    [{ [REGISTER]: refused(400, 'said.displayName') }, en['said.displayName']],
+    [{ [REGISTER]: refused(429, 'said.registrations') }, en['said.registrations']],
+    [{ [REGISTER]: trouble }, en['said.wrong']],
+    [{ [REGISTER]: 'no connection' }, en['said.noConnection']],
+    [{ [REGISTER]: done, [LOGIN]: refused(429, 'said.logins') }, en['said.logins']],
+    [{ [REGISTER]: done, [LOGIN]: trouble }, en['said.wrong']],
+    [{ [REGISTER]: done, [LOGIN]: 'no connection' }, en['said.noConnection']],
+  ]
+  for (const [answers, words] of reasons) {
+    server(answers)
+    assert.equal(await newcomer(), words)
+    assert.equal(useMuseum.getState().user, null)
   }
 })
 

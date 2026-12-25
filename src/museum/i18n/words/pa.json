@@ -255,7 +255,7 @@
   "auth.or": "ਜਾਂ",
   "auth.orEmail": "ਜਾਂ ਈਮੇਲ ਨਾਲ",
   "auth.passwordHint": "ਘੱਟੋ-ਘੱਟ 8 ਅੱਖਰ",
-  "auth.notRegistered": "ਇਹ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਜੇ ਪਹਿਲਾਂ ਹੀ ਖਾਤਾ ਹੈ ਤਾਂ ਸਾਈਨ ਇਨ ਕਰੋ ਜਾਂ ਨਵਾਂ ਪਾਸਵਰਡ ਚੁਣੋ।",
+  "auth.notRegistered": "ਇਹ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਜੇ ਪਹਿਲਾਂ ਹੀ ਖਾਤਾ ਹੈ ਤਾਂ ਸਾਈਨ ਇਨ ਕਰੋ।",
   "auth.note": "ਅਜਾਇਬ ਘਰ ਦੇਖਣ ਲਈ ਕਦੇ ਵੀ ਖਾਤੇ ਦੀ ਲੋੜ ਨਹੀਂ।",
   "social.account": "ਖਾਤਾ: {name}",
   "social.visitorAccount": "ਦਰਸ਼ਕ ਦਾ ਖਾਤਾ",

@@ -5,7 +5,7 @@
  */
 import { itemKey, useMuseum, type SelectionKind } from '../state/store'
 import { tr } from '../i18n'
-import { api, checkBackend, errorMessage, type User } from './client'
+import { api, ApiError, checkBackend, errorMessage, type User } from './client'
 import { googleSignedOut } from './google'
 
 let started = false
@@ -66,8 +66,9 @@ export async function register(email: string, password: string, displayName: str
     await api.auth.register(email.trim(), password, displayName.trim())
     await onSignedIn(await api.auth.login(email.trim(), password))
     return null
-  } catch {
-    return tr('auth.notRegistered')
+  } catch (e) {
+    const taken = e instanceof ApiError && (e.status === 401 || e.key === 'said.taken')
+    return taken ? tr('auth.notRegistered') : errorMessage(e)
   }
 }
 

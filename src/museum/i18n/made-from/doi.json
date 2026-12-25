@@ -255,7 +255,7 @@
   "auth.or": "or",
   "auth.orEmail": "or with email",
   "auth.passwordHint": "at least 8 characters",
-  "auth.notRegistered": "That did not work. If you already have an account, sign in or choose a new password.",
+  "auth.notRegistered": "That did not work. If you already have an account, sign in.",
   "auth.note": "Browsing the museum never requires an account.",
   "social.account": "Account: {name}",
   "social.visitorAccount": "Visitor account",

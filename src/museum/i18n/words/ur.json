@@ -255,7 +255,7 @@
   "auth.or": "یا",
   "auth.orEmail": "یا ای میل سے",
   "auth.passwordHint": "کم از کم 8 حروف",
-  "auth.notRegistered": "یہ نہیں ہو سکا۔ اگر پہلے سے اکاؤنٹ ہے تو سائن ان کریں یا نیا پاس ورڈ چنیں۔",
+  "auth.notRegistered": "یہ نہیں ہو سکا۔ اگر پہلے سے اکاؤنٹ ہے تو سائن ان کریں۔",
   "auth.note": "عجائب گھر دیکھنے کے لیے کبھی اکاؤنٹ کی ضرورت نہیں۔",
   "social.account": "اکاؤنٹ: {name}",
   "social.visitorAccount": "زائر کا اکاؤنٹ",

@@ -206,12 +206,12 @@ describe('registering', () => {
     }
   })
 
-  it('refuses alike, whether or not the address has an account', async () => {
+  it('says what is wrong with what was typed, alike whether or not the address has an account', async () => {
     await auth.createUser(db, 'has.password@example.org', 'their own password', 'One')
     const [there, not] = [await register('has.password@example.org', 'short'), await register('nobody.yet@example.org', 'short')]
     assert.equal(there.status, 400)
     assert.deepEqual(there, not)
-    assert.doesNotMatch(there.text, /account|exist/i)
+    assert.equal((JSON.parse(there.text) as { key: string }).key, 'said.password')
   })
 
   it('gives the same answer when two register the same address at once', async () => {
