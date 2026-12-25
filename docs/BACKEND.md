@@ -170,7 +170,7 @@ flowchart TD
   M -->|yes| MA["master"]
   M -->|no| V{"Verified address?<br/>Google or env admin"}
   V -->|yes| AL["max of access-list role<br/>and manual role"]
-  V -->|no| MR["manual role only"]
+  V -->|no| MR["visitor, until it is proved"]
   classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
   class AL accent
 ```
