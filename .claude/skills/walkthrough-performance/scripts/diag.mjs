@@ -65,7 +65,7 @@ try {
     }
     await new Promise((r) => setTimeout(r, 2000))
   }
-  await page.screenshot({ path: 'C:/Users/anujk/AppData/Local/Temp/claude/f3daeb0ce4a3c898/e0114da7-a983-4e19-9a07-2cecf243c37c/scratchpad/diag-end.png' })
+  await page.screenshot({ path: 'diag-end.png' })
 } finally {
   await browser.close()
 }

@@ -6,14 +6,14 @@ matched by name or Comment and reused.
 
 | Resource | Value |
 |---|---|
-| Bucket | `hand-block-museum-media-626159998512` (ap-south-1) |
-| Distribution | `EBRZGDB556TTY` with Comment `hand-block-museum-media-626159998512 media CDN` |
-| Domain | **`https://d3rtt6mxyznwx8.cloudfront.net`** |
-| Origin | `hand-block-museum-media-626159998512.s3.ap-south-1.amazonaws.com` (the S3 REST endpoint, not the website endpoint) |
-| Origin Access Control | `E29CNCG6JT3L4M` (`…-oac`, sigv4, always sign) |
+| Bucket | `<bucket>`, the name in `S3_BUCKET` (ap-south-1) |
+| Distribution | `<distribution-id>` with Comment `<bucket> media CDN` |
+| Domain | `https://<distribution-domain>.cloudfront.net`, the value of `S3_PUBLIC_BASE_URL` |
+| Origin | `<bucket>.s3.ap-south-1.amazonaws.com` (the S3 REST endpoint, not the website endpoint) |
+| Origin Access Control | `<bucket>-oac` (sigv4, always sign) |
 | Cache policy | managed **CachingOptimized** (`658327ea-f89d-4fab-a63d-7e88639e58f6`): honours the object `Cache-Control`, gzip + brotli |
 | Origin request policy | managed **CORS-S3Origin** (`88a5eaf4-2fd4-4709-b370-b4c650ea3fcf`) |
-| Response headers policy | custom `hand-block-museum-media-626159998512-cors` (`410dbbed-a8d2-4043-8f12-ceff5039bf3e`): `Access-Control-Allow-Origin: *`, methods GET/HEAD/OPTIONS, all request headers allowed, exposes `Content-Length, Content-Range, Accept-Ranges, ETag`, max-age 86400, origin override on |
+| Response headers policy | custom `<bucket>-cors`: `Access-Control-Allow-Origin: *`, methods GET/HEAD/OPTIONS, all request headers allowed, exposes `Content-Length, Content-Range, Accept-Ranges, ETag`, max-age 86400, origin override on |
 | Protocols | HTTP/2 + HTTP/3 (`Alt-Svc: h3`), IPv6, redirect-to-https, compression on |
 | Price class | `PriceClass_200` (includes India edge locations) |
 
@@ -24,8 +24,8 @@ The `AllowCloudFrontOAC` statement is merged into the existing policy:
 ```json
 { "Sid": "AllowCloudFrontOAC", "Effect": "Allow",
   "Principal": { "Service": "cloudfront.amazonaws.com" },
-  "Action": "s3:GetObject", "Resource": "arn:aws:s3:::hand-block-museum-media-626159998512/*",
-  "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::626159998512:distribution/EBRZGDB556TTY" } } }
+  "Action": "s3:GetObject", "Resource": "arn:aws:s3:::<bucket>/*",
+  "Condition": { "StringEquals": { "AWS:SourceArn": "arn:aws:cloudfront::<account-id>:distribution/<distribution-id>" } } }
 ```
 
 The public-read statement `PublicReadMedia` is **kept**, so any absolute
@@ -38,7 +38,7 @@ straight to S3, and direct S3 GETs.
 
 ## App configuration
 
-`S3_PUBLIC_BASE_URL=https://d3rtt6mxyznwx8.cloudfront.net` is set in Vercel for production, preview and
+`S3_PUBLIC_BASE_URL=https://<distribution-domain>.cloudfront.net` is set in Vercel for production, preview and
 development. It is also in `.env.local` as `REMOTE_S3_PUBLIC_BASE_URL`, which the app reads only when
 `USE_REMOTE=1` (see `src/server/config.ts`). `S3Storage.urlFor()` then returns CloudFront URLs, so **new
 uploads get CloudFront URLs**. Existing records keep the URL they were saved with. Uploads keep going to S3 through presigned PUTs.
@@ -47,12 +47,12 @@ Env changes only take effect after a redeploy.
 ## Verification
 
 ```bash
-D=d3rtt6mxyznwx8.cloudfront.net
-aws s3 cp hello.txt s3://hand-block-museum-media-626159998512/_cdn-test/hello.txt --content-type text/plain --cache-control "public, max-age=60"
+D=<distribution-domain>.cloudfront.net; BUCKET=<bucket>
+aws s3 cp hello.txt s3://$BUCKET/_cdn-test/hello.txt --content-type text/plain --cache-control "public, max-age=60"
 curl -sI -H 'Origin: https://example.com' https://$D/_cdn-test/hello.txt     # 200, Access-Control-Allow-Origin: *, X-Cache: Miss → Hit
 curl -s -D - -o /dev/null -H 'Range: bytes=0-99' https://$D/_cdn-test/big.jpg  # 206 + Content-Range (video seeking)
 curl -s -X OPTIONS -D - -o /dev/null -H 'Origin: https://example.com' -H 'Access-Control-Request-Method: GET' https://$D/_cdn-test/hello.txt
-aws s3 rm s3://hand-block-museum-media-626159998512/_cdn-test/ --recursive
+aws s3 rm s3://$BUCKET/_cdn-test/ --recursive
 ```
 
 Results observed on 2026-09-23:
@@ -68,7 +68,7 @@ Uploaded objects have unique names and `Cache-Control: public, max-age=31536000,
 overwrite a key in place:
 
 ```bash
-aws cloudfront create-invalidation --distribution-id EBRZGDB556TTY --paths "/artworks/hero-01.jpg"   # or "/*"
+aws cloudfront create-invalidation --distribution-id <distribution-id> --paths "/artworks/hero-01.jpg"   # or "/*"
 ```
 
 The first 1,000 invalidation paths each month are free.
@@ -77,5 +77,5 @@ The first 1,000 invalidation paths each month are free.
 
 1. Request a certificate in ACM in **us-east-1**, which CloudFront requires, for e.g. `media.example.org`, and validate it with DNS.
 2. Update the distribution: add `Aliases` = `media.example.org` and set `ViewerCertificate` to that ACM certificate with `sni-only` and `TLSv1.2_2021`.
-3. Create a DNS CNAME `media.example.org` → `d3rtt6mxyznwx8.cloudfront.net` (or a Route 53 ALIAS record).
+3. Create a DNS CNAME `media.example.org` → `<distribution-domain>.cloudfront.net` (or a Route 53 ALIAS record).
 4. Set `S3_PUBLIC_BASE_URL=https://media.example.org` and redeploy.

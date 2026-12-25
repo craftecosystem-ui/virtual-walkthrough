@@ -31,7 +31,7 @@ contrast, are set per route with `export const maxDuration`.
 | `S3_BUCKET` | yes | `hbp-museum-media` |
 | `AWS_REGION` | yes | `ap-south-1` |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | yes | least-privilege IAM user from `setup-s3.sh` |
-| `S3_PUBLIC_BASE_URL` | recommended | `https://d3rtt6mxyznwx8.cloudfront.net`, the CloudFront CDN in front of the bucket (set for production, preview and development). Created by `infra/setup-cloudfront.sh`; see `infra/cloudfront.md` |
+| `S3_PUBLIC_BASE_URL` | recommended | `https://<distribution-domain>.cloudfront.net`, the CloudFront CDN in front of the bucket (set for production, preview and development). Created by `infra/setup-cloudfront.sh`; see `infra/cloudfront.md` |
 | `S3_ENDPOINT` | no | S3-compatible storage (Supabase Storage, R2) |
 | `S3_PREFIX` | no | key prefix, e.g. `museum/` |
 | `DATABASE_POOL_MAX` | no | default 2 on Vercel. Never 1: under Fluid compute one instance serves several requests at once, and a transaction holds its client until it commits |
@@ -112,8 +112,11 @@ To have the project name its repository in the Vercel dashboard as well, connect
 
 ## The second app: the clay pavilion
 
+> The museum of stone is a third project on the same database and bucket, with a guide of its own in
+> [its repository](https://github.com/craftecosystem-ui/virtual-walkthrough-stone).
+
 `virtual-walkthrough-clay` is a second Vercel project on the **same** Supabase database and S3 bucket (`docs/BACKEND.md` →
-*Two museums, one database*). Set its env vars like this project's, with these rules:
+*Three museums, one database*). Set its env vars like this project's, with these rules:
 
 - **Identical in both projects:** `DATABASE_URL` (and the CI `DATABASE_URL` / `DIRECT_DATABASE_URL` secrets),
   `ADMIN_EMAIL`, `ADMIN_PASSWORD`, `MASTER_ADMIN_EMAILS`, `LIVE_TOKEN_SECRET`, `S3_BUCKET`, `S3_PREFIX`,
@@ -154,7 +157,7 @@ There is no custom domain yet; the app is served from `*.vercel.app`. To add one
 3. **S3 CORS for admin uploads.** Presigned `PUT`s go straight from the browser to S3, so the new origin must be in
    the bucket CORS rules:
    ```bash
-   BUCKET=hand-block-museum-media-626159998512 REGION=ap-south-1 CREATE_KEY=0 \
+   BUCKET=<bucket> REGION=ap-south-1 CREATE_KEY=0 \
      APP_ORIGINS=https://museum.example.org,https://hand-block-museum.vercel.app,https://hand-block-museum-*.vercel.app \
      ./infra/setup-s3.sh
    ```
