@@ -5,6 +5,7 @@ import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, WALLS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
 import { SCENE_OBJECTS } from '../config/objects'
 import { IconMap, IconMinus } from './icons'
+import { RoomName } from './RoomName'
 import { translate, useLang, useT, type Lang } from '../i18n'
 import { zoneName } from '../i18n/content'
 import { setting } from '../sutradhar/settings'
@@ -268,16 +269,7 @@ export function Minimap() {
                       </text>
                     </>
                   ) : (
-                    <text
-                      className={`ui-map__label${l.size >= 1.2 ? ' ui-map__label--room' : ''}`}
-                      x={cx}
-                      y={cy}
-                      dominantBaseline="middle"
-                      style={{ fontSize: l.size * setting('map', 'letters') }}
-                      transform={l.vertical ? `rotate(-90 ${cx} ${cy})` : undefined}
-                    >
-                      {l.small}
-                    </text>
+                    <RoomName text={l.small} size={l.size * setting('map', 'letters')} x={cx} y={cy} vertical={l.vertical} className={`ui-map__label${l.size >= 1.2 ? ' ui-map__label--room' : ''}`} />
                   )}
                 </g>
               )
