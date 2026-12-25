@@ -1345,6 +1345,7 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  width: max-content;
   max-width: calc(100vw - 2 * var(--edge) - 300px);
   padding-block: 9px;
   padding-inline: 10px 18px;
@@ -1373,8 +1374,7 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
   font-family: var(--font-display);
   font-size: 17px;
   font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
 
 .ui-prompt__sep {
@@ -1410,9 +1410,6 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
     max-width: calc(100vw - 2 * var(--edge));
     bottom: calc(var(--edge) + var(--safe-b) + 64px);
   }
-  .ui-prompt__title {
-    white-space: normal;
-  }
 }
 
 /* on a phone the whole title stands above what to press */
@@ -1425,6 +1422,7 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
     border-radius: 22px;
     top: calc(var(--edge) + var(--safe-t) + 70px);
     bottom: auto;
+    left: auto;
     inset-inline-start: calc(var(--edge) + var(--safe-l));
     max-width: calc(100vw - 2 * var(--edge) - 56px - var(--safe-l) - var(--safe-r));
     transform: translateY(-6px);
