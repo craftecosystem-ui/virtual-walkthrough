@@ -458,7 +458,7 @@ export function drawMotif(
   s.setTransform(1, 0, 0, 1, 0, 0)
   s.globalCompositeOperation = 'source-over'
   s.globalAlpha = 1
-  s.clearRect(0, 0, S, S)
+  s.clearRect(0, 0, cv.width, cv.height)
 
   // motif space: y up, unit square scaled to `size`
   s.setTransform(size * (mirror ? -1 : 1), 0, 0, -size, S / 2, S / 2)
