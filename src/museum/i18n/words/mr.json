@@ -255,6 +255,7 @@
   "auth.or": "किंवा",
   "auth.orEmail": "किंवा ईमेलने",
   "auth.passwordHint": "किमान ८ अक्षरे",
+  "auth.notRegistered": "ते जमले नाही. आधीच खाते असेल तर साइन इन करा किंवा नवा पासवर्ड निवडा.",
   "auth.note": "संग्रहालय पाहण्यासाठी खात्याची गरज कधीच नसते.",
   "social.account": "खाते: {name}",
   "social.visitorAccount": "अभ्यागताचे खाते",

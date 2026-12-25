@@ -255,6 +255,7 @@
   "auth.or": "वा",
   "auth.orEmail": "वा ईमेल सँ",
   "auth.passwordHint": "कम सँ कम 8 अक्षर",
+  "auth.notRegistered": "ई नहि भऽ सकल। पहिने सँ खाता हो तँ साइन इन करू वा नव पासवर्ड चुनू।",
   "auth.note": "संग्रहालय देखबा लेल कहियो खाताक आवश्यकता नहि होइत अछि।",
   "social.account": "खाता: {name}",
   "social.visitorAccount": "दर्शक खाता",
