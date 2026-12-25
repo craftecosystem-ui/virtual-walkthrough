@@ -56,8 +56,59 @@ jobs:
       - run: npm ci
       - run: npm test
 
+  build:
+    name: production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # No DATABASE_URL / S3 env: the app falls back to SQLite + local disk; the test uses ?static content.
+      - run: npm run build
+      - run: tar -cf build.tar --exclude=.next/cache .next
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build
+          path: build.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  entry:
+    name: opening screen (${{ matrix.langs }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        langs: ['en,ta', 'ml,ur', 'ks,sat']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build
+      - run: tar -xf build.tar && rm build.tar
+      - name: start production server
+        run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/robots.txt >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - run: node scripts/look/still.mjs http://localhost:3000 --langs=${{ matrix.langs }} --pages=2
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+
   visual:
     name: visual regression
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -73,9 +124,12 @@ jobs:
           cache: npm
       - if: steps.baselines.outputs.present == '1'
         run: npm ci
-      # No DATABASE_URL / S3 env: the app falls back to SQLite + local disk; the test uses ?static content.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.baselines.outputs.present == '1'
+        with:
+          name: build
       - if: steps.baselines.outputs.present == '1'
-        run: npm run build
+        run: tar -xf build.tar && rm build.tar
       - name: start production server
         if: steps.baselines.outputs.present == '1'
         run: |

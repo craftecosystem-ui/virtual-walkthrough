@@ -5,7 +5,9 @@
 import pp from 'puppeteer-core'
 import { LANGUAGES } from '../../src/museum/i18n/languages.ts'
 const [base = 'http://localhost:3000', ...flags] = process.argv.slice(2), opt = (n, d) => flags.find((f) => f.startsWith(`--${n}=`))?.slice(n.length + 3) ?? d
-const LANGS = opt('langs', LANGUAGES.filter((l) => l.shown).map((l) => l.id).join()).split(','), SIZES = [[1440, 900], [1536, 695], [390, 844]], wrong = []
+const LANGS = opt('langs', LANGUAGES.filter((l) => l.shown).map((l) => l.id).join()).split(','), SIZES = [[1440, 900], [1536, 695], [390, 844]], wrong = [], strange = LANGS.filter((id) => !LANGUAGES.some((l) => l.id === id && l.shown))
+if (strange.length) { console.log(`WRONG no such language: ${strange.join(', ')}`); process.exit(1) }
+let looks = 0
 const wait = (ms) => new Promise((k) => setTimeout(k, ms))
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 600000, args: ['--enable-unsafe-swiftshader', '--mute-audio', '--no-sandbox'] })
 const watch = (p, what, ms) => p.evaluate(async ([what, ms]) => {
@@ -33,6 +35,8 @@ async function look(lang, motion) {
       window.__hold = () => { const { phase } = st.getState(); if (phase === 'entered') window.__entered = true; if (phase !== window.__want) st.setState({ phase: window.__want }) }
       st.subscribe(window.__hold); window.__hold()
     }); await wait(1500)
+    const is = await p.evaluate(() => document.documentElement.lang), tag = lang === 'en' ? 'en' : LANGUAGES.find((l) => l.id === lang).tag
+    if (is !== tag) throw new Error(`the page speaks ${is}, not ${tag}`)
     for (const phase of ['loading', 'ready']) {
       await p.evaluate((v) => { window.__want = v; window.__hold() }, phase); await wait(1500)
       for (const [w, h] of SIZES) {
@@ -42,6 +46,7 @@ async function look(lang, motion) {
         const r = await watch(p, phase === 'ready' ? '.ui-entry__enter' : '.ui-entry__title', phase === 'ready' ? 5000 : 2500)
         if (r.lost) bad.push('not there')
         else {
+          if (r.looks < 10) bad.push(`only ${r.looks} looks`)
           if (r.moves > (phase === 'ready' ? 0 : 3)) bad.push(`moves ${r.moves} times in ${r.looks} looks: ${r.boxes.join(', ')}`)
           if (phase === 'ready') {
             await p.evaluate(() => { window.__entered = false }); await p.mouse.click(r.at[0] + r.at[2] / 2, r.at[1] + r.at[3] / 2); await wait(300)
@@ -49,6 +54,7 @@ async function look(lang, motion) {
             await p.mouse.move(2, 2)
           }
         }
+        looks++
         if (bad.length) { wrong.push(name); console.log('WRONG', name, bad.join('; ')) } else console.log('ok   ', name, r.boxes.join(', '))
       }
     }
@@ -56,4 +62,6 @@ async function look(lang, motion) {
 }
 const todo = LANGS.flatMap((l) => [[l, 'reduce'], [l, 'no-preference']])
 await Promise.all(Array.from({ length: +opt('pages', 4) }, async () => { while (todo.length) await look(...todo.shift()) }))
+const due = LANGS.length * 2 * 2 * SIZES.length
+if (looks !== due) { wrong.push('looks'); console.log(`WRONG ${looks} of ${due} looks were taken`) }
 await b.close(); console.log(wrong.length ? `WRONG: ${wrong.length}` : 'all good'); process.exit(wrong.length ? 1 : 0)
