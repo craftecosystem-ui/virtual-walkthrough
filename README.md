@@ -22,12 +22,12 @@
 A real-time 3D museum of India's hand block printing that runs in any modern browser, with no install and
 no plug-in. Visitors walk thirteen rooms built around drawing GA-101 of the *3D Virtual Walkthrough Design
 Concept Note, Rev 03*, examine textiles down to the thread, print their own cloth and join live docent
-tours. Curators run every exhibition, maker, film and tour stop from one admin, and the same database
-serves a second museum, the clay pavilion.
+tours, in English or any of twenty-two languages of India. Curators run every exhibition, maker, film and
+tour stop from one admin, and the clay pavilion and the museum of stone share the same database.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/stats-dark.svg">
-  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: thirteen rooms, four quality tiers, three languages, two museums on one database">
+  <img src="docs/readme-kit/assets/stats-light.svg" width="100%" alt="At a glance: thirteen rooms, four quality tiers, twenty-three languages, three museums on one database">
 </picture>
 
 <picture>
@@ -44,8 +44,10 @@ serves a second museum, the clay pavilion.
 
 | Feature | For | Where it lives | Read more |
 |---|---|---|---|
-| Walk, minimap, guided tour, click-to-walk | visitors | `src/museum/navigation`, `src/museum/tour` | [Museum guide](docs/MUSEUM.md#controls-and-url-parameters) |
+| Walk, minimap, guided tour, click-to-walk with a way round obstacles | visitors | `src/museum/navigation`, `src/museum/tour` | [Museum guide](docs/MUSEUM.md#controls-and-url-parameters) |
 | Time of day, path-traced photos, WebGPU, quality tiers | visitors | `src/museum/lighting`, `src/museum/effects` | [Graphics](docs/MUSEUM.md#graphics) |
+| English and the twenty-two languages of the Eighth Schedule | visitors | `src/museum/i18n` | [Languages](docs/MUSEUM.md#languages) |
+| Sutradhar, one office for every museum: light, sound, rooms, walks and words | curators | `src/museum/sutradhar`, `src/server/sutradhar.ts` | [Sutradhar](docs/BACKEND.md#sutradhar-the-common-office) |
 | Deep zoom and 3D scan import | curators | `src/admin/pipeline`, `src/server/handlers/deepzoom.ts` | [Capture guide](docs/CONTENT_CAPTURE.md) |
 | Print studio and Visitors' Wall | visitors, curators | `src/museum/studio`, `/api/prints` | [Backend](docs/BACKEND.md#print-it-yourself-and-the-visitors-wall) |
 | Presence, live docent tours, VR and AR | visitors, staff | `src/museum/live`, `src/museum/xr` | [Live and XR](docs/MUSEUM.md#live-tours-presence-vr-and-ar) |
@@ -68,7 +70,7 @@ presigned URLs, so a large film never passes through a function.
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
-flowchart LR
+flowchart TB
   subgraph Visitors
     B["Browser<br/>3D museum"]
     H["Headset<br/>WebXR"]
@@ -80,7 +82,8 @@ flowchart LR
   PG[("Supabase<br/>Postgres 17")]
   S3[("S3 bucket<br/>media")]
   RT["Supabase<br/>Realtime"]
-  CP["Clay pavilion<br/>second app"]
+  CP["Clay and stone<br/>sister museums"]
+  SU["Sutradhar<br/>the common office"]
   B --> N
   H --> N
   C --> N
@@ -89,12 +92,14 @@ flowchart LR
   C -->|direct upload| S3
   B -->|textures, films| S3
   B <-->|presence, docent| RT
-  CP -->|site = clay| PG
+  CP -->|own rows| PG
   CP --> S3
+  N -->|for staff| SU
+  SU --> PG
   classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
   classDef gold fill:#FAEECD,stroke:#CD9200,color:#1E1B2E
   class N accent
-  class PG,S3,RT,CP gold
+  class PG,S3,RT,CP,SU gold
 ```
 
 ### Inside the building
@@ -151,7 +156,9 @@ flowchart TD
 
 The starting tier comes from `detectInitialTier()` (pointer, screen, memory and the WebGL renderer string, or the
 tier an earlier visit settled on). A tier change rebuilds the canvas and recompiles every shader, so a device with
-headroom starts higher on its next visit rather than mid-walk; one that cannot hold about 32 fps steps down once.
+headroom starts higher on its next visit rather than mid-walk; one that cannot hold its frame rate
+first draws at the tier's lower resolution, never below the page's own from Medium up, and then steps down once.
+A tier that a visitor picks is always drawn in full.
 Visitors can switch tiers from the HUD at any time.
 
 ## <img src="docs/readme-kit/assets/icons/layers.svg" width="32" align="top" alt="">&nbsp; Built with
@@ -209,7 +216,8 @@ npm links only one of them.
    npm run build
    ```
 
-Controls: drag to look (**L** for mouse-look), **WASD** or arrows to walk, click the floor to walk there,
+Controls: drag to look (**L** for mouse look), **WASD** or **↑ ↓** to walk, **← →** to turn,
+**Shift** to walk briskly, click the floor to walk there,
 click a work for its details, **E** for the nearest item, **M** map, **T** time of day, **H** help.
 
 <picture>
@@ -217,17 +225,19 @@ click a work for its details, **E** for the nearest item, **M** map, **T** time 
   <img src="docs/readme-kit/assets/divider-light.svg" width="100%" alt="">
 </picture>
 
-## <img src="docs/readme-kit/assets/icons/building-2.svg" width="32" align="top" alt="">&nbsp; Two museums, one database
+## <img src="docs/readme-kit/assets/icons/building-2.svg" width="32" align="top" alt="">&nbsp; Three museums, one database
 
-This app and [`virtual-walkthrough-clay`](https://github.com/craftecosystem-ui/virtual-walkthrough-clay)
-are two Vercel projects on one Supabase database and one S3 bucket. `src/site.ts` is the only file that
-differs between the repositories by design.
+This app, the clay pavilion
+([`virtual-walkthrough-clay`](https://github.com/craftecosystem-ui/virtual-walkthrough-clay)) and the museum of stone
+([`virtual-walkthrough-stone`](https://github.com/craftecosystem-ui/virtual-walkthrough-stone)) are three Vercel
+projects on one Supabase database and one S3 bucket. `src/site.ts` says which museum a build is.
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
 flowchart LR
   HB["Hand block museum<br/>SITE.id = hand-block"]
   CL["Clay pavilion<br/>SITE.id = clay"]
+  ST["Museum of stone<br/>SITE.id = stone"]
   subgraph PG["One Postgres database"]
     direction TB
     PS["Per site<br/>exhibitions, makers, media,<br/>prints, comments, analytics,<br/>errors, activity log"]
@@ -235,23 +245,26 @@ flowchart LR
   end
   HB -->|own rows only| PS
   CL -->|own rows only| PS
+  ST -->|own rows only| PS
   HB --> SH
   CL --> SH
+  ST --> SH
   classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
   classDef gold fill:#FAEECD,stroke:#CD9200,color:#1E1B2E
   class HB accent
-  class CL gold
+  class CL,ST gold
 ```
 
 | Rule | Why |
 |---|---|
-| `supabase/migrations/` and the SQLite mirror stay byte-identical in both repos | the runner pins each applied file by sha256 and refuses to start on a changed file |
-| Every migration is additive, with constant defaults | the other app's deployed code keeps running against the new schema |
-| `ADMIN_*`, `MASTER_ADMIN_EMAILS`, `LIVE_TOKEN_SECRET`, `S3_PREFIX` match in both deployments | otherwise each cold start re-syncs masters and revokes the other app's admin sessions |
+| An applied migration is never edited, and the older two museums carry the same files; stone adds two for its Bazaar | the runner pins each applied file by sha256 and refuses to start on a changed file |
+| Every migration is additive, with constant defaults | the other apps' deployed code keeps running against the new schema |
+| `MASTER_ADMIN_EMAILS` and `ADMIN_*` match in all deployments; `LIVE_TOKEN_SECRET` and `S3_PREFIX` match here and in the clay pavilion | otherwise each cold start re-syncs masters and revokes the other apps' admin sessions |
 | `NEXT_PUBLIC_LIVE_ROOM` differs, or is left unset | docent tokens are minted for one room only |
 | Deploy hand-block first | the clay app refuses to start until `sites_aware:hand-block` is recorded |
+| Sutradhar is forwarded from `/sutradhar` on each site | staff of every museum work in one place; with nothing set there, the museum is as it was made |
 
-The full contract, deploy order and env vars are in [docs/BACKEND.md](docs/BACKEND.md#two-museums-one-database).
+The full contract, deploy order and env vars are in [docs/BACKEND.md](docs/BACKEND.md#three-museums-one-database).
 
 ## <img src="docs/readme-kit/assets/icons/shield-check.svg" width="32" align="top" alt="">&nbsp; Roles and security
 
@@ -277,14 +290,17 @@ The full contract, deploy order and env vars are in [docs/BACKEND.md](docs/BACKE
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
-flowchart LR
+flowchart TB
   P([Push to main]) --> V["Verify<br/>typecheck, lint, unit tests"]
+  P --> E["Opening screen<br/>six languages"]
   V --> M["Migrate<br/>schema only"]
+  E --> M
   M --> D["Deploy<br/>prebuilt, production"]
   D --> S{"Smoke test<br/>db = postgres?"}
   S -->|yes| L([Live])
   S -->|no| F["Fail the run"]
   PR([Pull request]) --> V
+  PR --> E
   V --> PV["Preview deploy<br/>URL commented"]
   classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF
   class D accent
@@ -292,8 +308,10 @@ flowchart LR
 
 | Workflow | Runs on | Does |
 |---|---|---|
-| `deploy.yml` | push to `main`, pull requests, dispatch | typecheck, lint and unit tests; production migrations, a prebuilt Vercel deploy and a smoke test on `main`; a preview deploy per pull request. Pushes that change only Markdown or `docs/` skip it. |
-| `ci.yml` | pull requests, dispatch | unit tests again with a Postgres 17 service, so the query-count tests check real SQL; visual regression once baselines are committed in `tests/visual/baseline` |
+| `deploy.yml` | push to `main`, pull requests, dispatch | typecheck, lint and unit tests; a look whether the opening screen rests and opens at the first click; production migrations, a prebuilt Vercel deploy and a smoke test on `main`; a preview deploy per pull request. Pushes that change only Markdown or `docs/` skip it. |
+| `ci.yml` | pull requests, dispatch | unit tests again with a Postgres 17 service, so the query-count tests check real SQL; the opening screen in six languages (`entry.yml`); visual regression once baselines are committed in `tests/visual/baseline` |
+| `look.yml` | branches `check/…` | types, lint and tests, and on a Mac with a graphics chip whether the picture holds still, beside `main` |
+| `fit.yml` | branches `fit/…` | the loading screen in every window size and language |
 | `readme-check.yml` | README, `docs/` or kit changes | kit assets match `kit.json`, SVG safety rules, xmllint, image budgets, every mermaid block renders, GitHub renders the Markdown, preview PNGs |
 | CodeQL | default setup | code scanning on every push |
 
@@ -308,13 +326,14 @@ flowchart LR
 | What material is the workshop still to send? | [docs/CONTENT_STILL_NEEDED.md](docs/CONTENT_STILL_NEEDED.md) |
 | How is Vercel, Supabase or S3 set up? | [infra/deploy-vercel.md](infra/deploy-vercel.md), [infra/setup-supabase.md](infra/setup-supabase.md), [infra/setup-s3.sh](infra/setup-s3.sh) |
 | How do visual baselines work? | [tests/visual/README.md](tests/visual/README.md) |
+| How do I measure and mend a slow or flickering walkthrough? | [.claude/skills/walkthrough-performance](.claude/skills/walkthrough-performance/SKILL.md) |
 | How is this README built? | [docs/readme-kit/README_STYLE.md](docs/readme-kit/README_STYLE.md) |
 
 ## <img src="docs/readme-kit/assets/icons/activity.svg" width="32" align="top" alt="">&nbsp; Status
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme-kit/assets/timeline-dark.svg">
-  <img src="docs/readme-kit/assets/timeline-light.svg" width="100%" alt="The museum so far: opened 23 September, hardened in October, sharing its database with the clay pavilion since 1 November">
+  <img src="docs/readme-kit/assets/timeline-light.svg" width="100%" alt="The museum so far: opened 23 September, hardened in October, sharing its database with the clay pavilion since 1 November, hung with forty-one real textiles on 21 November, twenty-two languages and Sutradhar on 25 December, the scans, films and texts next">
 </picture>
 
 Production is [hand-block-museum.vercel.app](https://hand-block-museum.vercel.app), deployed from `main` by
@@ -322,7 +341,8 @@ Production is [hand-block-museum.vercel.app](https://hand-block-museum.vercel.ap
 Gallery D with their descriptions, and the other 21 frames hold open-access Indian printed textiles from the Art
 Institute of Chicago, the Cleveland Museum of Art and Cooper Hewitt, credited. The blocks' scans, the films and
 most texts are still to arrive; until they do, items show neutral stand-ins that visitors never see labelled as
-missing. The list is in
+missing. The twenty-two languages beside English are drafts that no fluent reader has gone through yet, and the
+museum says so. The list of what is to come is in
 [docs/CONTENT_STILL_NEEDED.md](docs/CONTENT_STILL_NEEDED.md).
 
 <picture>

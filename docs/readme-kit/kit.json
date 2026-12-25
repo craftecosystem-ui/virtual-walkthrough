@@ -17,7 +17,7 @@
       { "icon": "search", "tag": "Examine", "title": "Down to the thread", "body": "Deep-zoom textiles with a centimetre scale bar, and scanned hand blocks to turn in 3D or place in your room in AR." },
       { "icon": "palette", "tag": "Print", "title": "Print it yourself", "body": "Stamp blocks, dyes and borders in the studio, then hang the cloth on the Visitors' Wall after review." },
       { "icon": "radio-tower", "tag": "Live", "title": "Docent-led tours", "body": "Visitors see each other, follow a signed docent tour, chat and raise a hand, or walk the museum in VR." },
-      { "icon": "notebook-pen", "tag": "Curate", "title": "An admin for curators", "body": "Exhibitions, makers, media, tour editor, history with restore, trash, activity log and conflict-safe saves." }
+      { "icon": "notebook-pen", "tag": "Curate", "title": "An admin for curators", "body": "Exhibitions, makers, media, tour editor, history with restore. Sutradhar serves all the museums." }
     ]
   },
   "pipeline": {
@@ -31,24 +31,24 @@
     ]
   },
   "stats": {
-    "label": "At a glance: thirteen rooms, four quality tiers, three languages, two museums on one database",
+    "label": "At a glance: thirteen rooms, four quality tiers, twenty-three languages, three museums on one database",
     "tiles": [
       { "icon": "building-2", "kicker": "Rooms", "value": "13", "label": "Zones you can walk" },
       { "icon": "gauge", "kicker": "Quality", "value": "4", "label": "Low to Ultra, chosen for you" },
-      { "icon": "languages", "kicker": "Languages", "value": "3", "label": "English, Hindi and Bengali" },
-      { "icon": "database", "kicker": "Museums", "value": "2", "label": "One database, one bucket" }
+      { "icon": "languages", "kicker": "Languages", "value": "23", "label": "English and India's twenty-two" },
+      { "icon": "database", "kicker": "Museums", "value": "3", "label": "One database, one bucket" }
     ]
   },
   "timeline": {
-    "label": "The museum so far: opened 23 September, hardened in October, sharing its database with the clay pavilion since 1 November",
+    "label": "The museum so far: opened 23 September, hardened in October, sharing its database with the clay pavilion since 1 November, hung with forty-one real textiles on 21 November, twenty-two languages and Sutradhar on 25 December, the scans, films and texts next",
     "items": [
       { "date": "23 Sep", "title": "Opening", "sub": "Museum, admin, live tours, XR" },
       { "date": "9 Oct", "title": "Hardened", "sub": "Verified TLS, analytics once" },
-      { "date": "10 Oct", "title": "Museum voice", "sub": "Stand-ins, never gaps" },
-      { "date": "17 Oct", "title": "Safe media", "sub": "Checked URLs, latest deps" },
-      { "date": "21 Oct", "title": "Faster", "sub": "Access list once per request" },
-      { "date": "1 Nov", "title": "Two museums", "sub": "Shared database, new admin", "now": true },
-      { "date": "Next", "title": "Real content", "sub": "Workshop material replaces stand-ins" }
+      { "date": "1 Nov", "title": "Two museums", "sub": "Shared database, new admin" },
+      { "date": "21 Nov", "title": "Real textiles", "sub": "Forty-one, credited" },
+      { "date": "25 Dec", "title": "Languages", "sub": "Twenty-two, as drafts" },
+      { "date": "25 Dec", "title": "Sutradhar", "sub": "One office, every museum", "now": true },
+      { "date": "Next", "title": "Scans, films, texts", "sub": "They replace stand-ins" }
     ]
   },
   "divider": { "label": "Section divider" },
