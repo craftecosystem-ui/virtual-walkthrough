@@ -12,15 +12,15 @@ import { LandingNav } from './landing/LandingNav'
 import { PageLang } from './PageLang'
 import './landing/landing.css'
 import { searchWords } from '../src/server/sutradhar'
-import { linkCard, wordsIn } from './linkCard'
+import { linkCard } from './linkCard'
 
 type SpaceId = keyof typeof home extends infer K ? (K extends `home.space.${infer I}` ? (I extends `${string}.text` ? never : I) : never) : never
 
-/** The curators' title and description are the front page's in English (wordsIn). */
+/** The curators' title and description, where they have set them for this language, stand before the museum's own. */
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
   const s = await spoken(searchParams)
   const p = s.part(home)
-  const w = wordsIn(s, await searchWords())
+  const w = await searchWords(s.lang)
   return { title: w.title || p('home.title'), description: w.description || p('home.about'), alternates: alternates('/'), ...linkCard(w, s) }
 }
 

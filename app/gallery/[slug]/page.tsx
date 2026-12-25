@@ -4,7 +4,7 @@ import { exhibitionForPage } from '@/server/pages'
 import { pages } from '../../../src/museum/i18n/more/pages'
 import { spoken, type Search } from '../../../src/museum/i18n/page'
 import { searchWords } from '../../../src/server/sutradhar'
-import { linkCard, wordsIn } from '../../linkCard'
+import { linkCard } from '../../linkCard'
 import { MuseumClient } from '../../MuseumClient'
 import { PageLang } from '../../PageLang'
 import '../../../src/museum/ui/standalone.css'
@@ -23,7 +23,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const s = await spoken(searchParams)
   const ex = await exhibitionForPage(slug)
   if (!ex || !ex.visible) return { title: `${s.part(pages)('expo.page')} — ${s.t('site.short')}`, robots: { index: false } }
-  const w = wordsIn(s, await searchWords(ex.id))
+  const w = await searchWords(s.lang, ex.id)
   return {
     title: w.title || `${ex.title} — ${s.t('site.short')}`,
     description: w.description || ex.subtitle || undefined,

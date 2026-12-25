@@ -133,32 +133,36 @@ it('starts at the curators’ quality, but never above what the device can do', 
   }
 })
 
-it('asks for the words of search engines only when that is switched on', async () => {
+it('asks for the words of search engines only when that is switched on, and gives each language those set for it', async () => {
   const { searchWords } = await import('../../src/server/sutradhar')
   const { db } = await (await import('../../src/server/services')).services()
   const { SITE } = await import('../../src/site')
-  assert.deepEqual(await searchWords(undefined, {}), {})
+  assert.deepEqual(await searchWords('en', undefined, {}), {})
   await db.run('CREATE TABLE sd_values (museum TEXT, scope TEXT, key TEXT, json TEXT)')
   await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', ['other', 'museum', 'search.title', '"Another museum"'])
   await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'museum', 'search.title', '"Ours"'])
   await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'museum', 'search.picture', '"//bad"'])
   await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, 'exhibition:two', 'search.title', '"The second"'])
   await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', ['*', '*', 'search.description', '"Of all"'])
-  assert.deepEqual(await searchWords(undefined, { SUTRADHAR_VALUES: '1' }), { title: 'Ours', description: 'Of all' })
-  assert.deepEqual(await searchWords('two', { SUTRADHAR_VALUES: '1' }), { title: 'The second', description: 'Of all' })
-  await (db as unknown as { close?: () => unknown }).close?.()
-})
-
-it('gives the curators’ title and description to the English page, and their picture to every language', async () => {
-  const { linkCard, wordsIn } = await import('../../app/linkCard')
+  for (const [scope, key, v] of [
+    ['museum;lang:ur', 'title', 'For Urdu'], ['museum;lang:ur', 'description', 'Described in Urdu'], ['exhibition:two;lang:ur', 'title', 'The second for Urdu'], ['exhibition:two;lang:en', 'title', 'The second in English'],
+    ['museum;lang:ur;hour:night', 'title', 'Not a place for it'], ['museum;lang:hi', 'picture', '/brand/hindi.jpg'],
+  ]) await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', [SITE.id, scope, `search.${key}`, JSON.stringify(v)])
+  await db.run('INSERT INTO sd_values VALUES ($1, $2, $3, $4)', ['*', '*', 'search.picture', '"/brand/theirs.jpg"'])
+  const on = { SUTRADHAR_VALUES: '1' }, picture = '/brand/theirs.jpg'
+  assert.deepEqual(await searchWords('en', undefined, on), { title: 'Ours', description: 'Of all', picture })
+  assert.deepEqual(await searchWords('en', 'two', on), { title: 'The second in English', description: 'Of all', picture })
+  assert.deepEqual(await searchWords('ur', undefined, on), { title: 'For Urdu', description: 'Described in Urdu', picture })
+  assert.deepEqual(await searchWords('ur', 'two', on), { title: 'The second for Urdu', description: 'Described in Urdu', picture })
+  const { linkCard } = await import('../../app/linkCard')
   const { spoken } = await import('../../src/museum/i18n/page')
   const { LANGS } = await import('../../src/museum/i18n/core')
-  const set = { title: 'A title of theirs', description: 'A description of theirs', picture: '/brand/theirs.jpg' }
   assert.equal(LANGS.length, 23)
   for (const { id } of LANGS) {
-    const s = await spoken(Promise.resolve({ lang: id })), w = wordsIn(s, set), card = linkCard(w, s).openGraph as { title: string; description: string; images: { url: string }[] }
-    assert.equal(card.title, id === 'en' ? set.title : s.t('site.title'), id)
-    assert.equal(card.description === set.description, id === 'en', id)
-    assert.equal(card.images[0].url, set.picture, id)
+    const s = await spoken(Promise.resolve({ lang: id })), w = await searchWords(id, undefined, on), card = linkCard(w, s).openGraph as { title: string; images: { url: string }[] }
+    if (id !== 'en' && id !== 'ur') assert.deepEqual(w, { picture }, id)
+    assert.equal(card.title, id === 'en' ? 'Ours' : id === 'ur' ? 'For Urdu' : s.t('site.title'), id)
+    assert.equal(card.images[0].url, picture, id)
   }
+  await (db as unknown as { close?: () => unknown }).close?.()
 })

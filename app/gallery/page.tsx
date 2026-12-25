@@ -3,11 +3,11 @@ import { pages } from '../../src/museum/i18n/more/pages'
 import { alternates, spoken, titled, type Search } from '../../src/museum/i18n/page'
 import { MuseumClient } from '../MuseumClient'
 import { searchWords } from '../../src/server/sutradhar'
-import { linkCard, wordsIn } from '../linkCard'
+import { linkCard } from '../linkCard'
 
 export async function generateMetadata({ searchParams }: { searchParams: Search }): Promise<Metadata> {
   const s = await spoken(searchParams)
-  const w = wordsIn(s, await searchWords())
+  const w = await searchWords(s.lang)
   return { title: titled(s, s.part(pages)('page.gallery')), ...(w.description ? { description: w.description } : {}), alternates: alternates('/gallery'), ...linkCard(w, s) }
 }
 

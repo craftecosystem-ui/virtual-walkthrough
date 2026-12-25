@@ -8,9 +8,6 @@ const PICTURE = { url: '/brand/og-image.jpg', width: 1200, height: 630 }
 
 export interface Words { title?: string; description?: string; picture?: string }
 
-/** The curators set one title and one description, without a language: they are the English page's. In another language the museum's translated words stand. The picture is everybody's. */
-export const wordsIn = (s: Spoken, w: Words): Words => (s.lang === 'en' ? w : w.picture ? { picture: w.picture } : {})
-
 /** In English without `s`. */
 export function linkCard(w: Words = {}, s?: Spoken): Metadata {
   const own = s?.t('site.title') ?? en['site.title']

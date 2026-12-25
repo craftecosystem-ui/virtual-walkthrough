@@ -11,7 +11,7 @@
  */
 import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { nearest, type Row } from '../museum/sutradhar/reach'
+import { nearest, readScope, type Row } from '../museum/sutradhar/reach'
 import { cleanRows, LINES } from '../museum/sutradhar/settings'
 import type { ContentDoc } from './contentStore'
 import type { Queryable } from './db'
@@ -181,14 +181,16 @@ let words: { at: number; is: Promise<Row[]> } | null = null
 /**
  * The curators' words for search engines and shared links, for the pages' `generateMetadata`. Asked for once a minute at most,
  * and never waited for longer than two seconds: without them the page has its own. Without an exhibition: this museum's own.
+ * A title or a description set without a language is the English page's; the picture is everybody's.
  */
-export async function searchWords(exhibition: string = SITE.defaultExhibitionId, env: Record<string, string | undefined> = process.env): Promise<{ title?: string; description?: string; picture?: string }> {
+export async function searchWords(lang: string, exhibition: string = SITE.defaultExhibitionId, env: Record<string, string | undefined> = process.env): Promise<{ title?: string; description?: string; picture?: string }> {
   if (env.SUTRADHAR_VALUES !== '1') return {}
   if (!words || Date.now() - words.at > 60_000) {
     const ask = async (): Promise<Row[]> => cleanRows(await rowsOf((await (await import('./services')).services()).db, [...LINES.keys()].filter((k) => k.startsWith('search.')))) ?? []
     const late = new Promise<Row[]>((done) => setTimeout(done, 2000, []).unref?.())
     words = { at: Date.now(), is: Promise.race([ask().catch(() => []), late]) }
   }
-  const rows = await words.is, of = (k: string) => nearest(rows, `search.${k}`, { exhibition })?.json as string | undefined
+  const rows = await words.is, said = lang === 'en' ? rows : rows.filter((r) => readScope(r.scope)?.lang)
+  const of = (k: string) => nearest(k === 'picture' ? rows : said, `search.${k}`, { exhibition, lang })?.json as string | undefined
   return Object.fromEntries((['title', 'description', 'picture'] as const).flatMap((k) => (of(k) ? [[k, of(k)]] : [])))
 }
