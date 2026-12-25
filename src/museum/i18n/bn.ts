@@ -204,6 +204,8 @@ export const bn: Dict = {
   'info.favAdd': 'প্রিয় তালিকায় যোগ করুন',
   'info.favRemove': 'প্রিয় তালিকা থেকে সরান',
   'info.favSaved': 'সংরক্ষিত',
+  'info.listen': 'শুনুন',
+  'info.listenStop': 'শোনা বন্ধ করুন',
   'info.close': 'বন্ধ করুন (Esc)',
   'info.inspectBlock': 'হাতের ব্লকটি 3D-তে দেখুন',
   'info.inspect': '3D-তে দেখুন',

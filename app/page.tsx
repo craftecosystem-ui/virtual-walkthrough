@@ -7,9 +7,13 @@ import { Shot } from './landing/Shot'
 import { HeroMedia } from './landing/HeroMedia'
 import { LandingNav, type NavLink } from './landing/LandingNav'
 import './landing/landing.css'
+import { searchWords } from '../src/server/sutradhar'
+import { linkCard } from './linkCard'
 
-export const metadata: Metadata = {
-  title: 'Hand Block Printing — A Virtual Exhibition',
+/** The curators' title and description are the front page's. */
+export async function generateMetadata(): Promise<Metadata> {
+  const w = await searchWords()
+  return { title: w.title || 'Hand Block Printing — A Virtual Exhibition', ...(w.description ? { description: w.description } : {}), ...linkCard(w) }
 }
 
 /** Query params that belong to the 3D gallery (legacy links used to point at `/`). */

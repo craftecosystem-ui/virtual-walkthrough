@@ -18,6 +18,7 @@ import { patchNightSky, patchSkyAntialias } from './nightSky'
 import { lightAngles } from './timeOfDayState'
 import { isWebGPU, makeWebGPUSky } from '../utils/renderer'
 import { VR_MODE } from '../utils/vr'
+import { setting } from '../sutradhar/settings'
 
 const DEG = Math.PI / 180
 
@@ -117,7 +118,7 @@ export function SkyAndSun() {
     u.skyExposure.value = p.skyExposure
     const l = light.current
     if (l) {
-      l.intensity = p.intensity
+      l.intensity = p.intensity * setting('light', 'sun')
       l.color.set(kelvinToHex(p.colorK))
       l.position.copy(dir.clone().multiplyScalar(45).add(target.position))
     }

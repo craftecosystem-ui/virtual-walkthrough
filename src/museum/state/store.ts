@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { detectInitialTier, type QualitySetting, type QualityTier } from '../config/quality'
 import type { User } from '../api/client'
+import { setting } from '../sutradhar/settings'
 
 export type SelectionKind = 'artwork' | 'exhibit' | 'infographic' | 'object' | 'video'
 export interface Selection {
@@ -101,15 +102,16 @@ interface MuseumState {
 }
 
 const initialQuality = readStoredQuality()
+const MAP = setting('visit', 'map')
 
 const A11Y_KEY = 'museum.a11y'
 type A11yFlags = { reducedMotion: boolean; highContrast: boolean; largeText: boolean }
 function readA11y(): A11yFlags {
-  const out: A11yFlags = { reducedMotion: false, highContrast: false, largeText: false }
+  const out: A11yFlags = { reducedMotion: setting('ease', 'calm'), highContrast: setting('ease', 'contrast'), largeText: setting('ease', 'large') }
   if (typeof window === 'undefined') return out
   try {
-    out.reducedMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    out.highContrast = !!window.matchMedia?.('(prefers-contrast: more)').matches || !!window.matchMedia?.('(forced-colors: active)').matches
+    out.reducedMotion ||= !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    out.highContrast ||= !!window.matchMedia?.('(prefers-contrast: more)').matches || !!window.matchMedia?.('(forced-colors: active)').matches
     const stored = JSON.parse(localStorage.getItem(A11Y_KEY) ?? '{}') as Partial<A11yFlags>
     for (const k of ['reducedMotion', 'highContrast', 'largeText'] as const) if (typeof stored[k] === 'boolean') out[k] = stored[k]
   } catch {
@@ -130,8 +132,8 @@ export const useMuseum = create<MuseumState>((set) => ({
   phase: 'loading',
   quality: initialQuality,
   tier: initialQuality === 'auto' ? detectInitialTier() : initialQuality,
-  soundOn: false,
-  mapOpen: typeof window !== 'undefined' ? window.innerWidth > 900 : true,
+  soundOn: setting('sound', 'on'),
+  mapOpen: MAP === 'wide' ? typeof window === 'undefined' || window.innerWidth > 900 : MAP === 'open',
   helpOpen: false,
   selection: null,
   inspecting: null,
@@ -155,14 +157,16 @@ export const useMuseum = create<MuseumState>((set) => ({
   setMapOpen: (mapOpen) => set({ mapOpen }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),
   select: (selection) => set({ selection }),
-  inspect: (inspecting) => set({ inspecting }),
+  inspect: (inspecting) => {
+    if (inspecting === null || setting('works', 'closer')) set({ inspecting })
+  },
   setNearby: (nearby) => set({ nearby }),
   setHovered: (hovered) => set({ hovered }),
   sceneCompiled: false,
   setSceneCompiled: (sceneCompiled) => set({ sceneCompiled }),
   mouseLook: false,
   setMouseLook: (mouseLook) => set({ mouseLook }),
-  timeOfDay: 'midday',
+  timeOfDay: setting('light', 'hour'),
   setTimeOfDay: (timeOfDay) => set({ timeOfDay }),
 
   ...readA11y(),

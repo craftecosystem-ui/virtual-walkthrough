@@ -7,6 +7,7 @@
  */
 import { LIGHTING } from '../config/lighting'
 import type { TimeOfDay } from '../state/store'
+import { setting } from '../sutradhar/settings'
 
 export const ambience = {
   night: 0,
@@ -31,5 +32,6 @@ export function lightAngles(t: TimeOfDay) {
   const p = LIGHTING.timeOfDay[t]
   const el = 'lightElevationDeg' in p ? p.lightElevationDeg : p.elevationDeg
   const az = 'lightAzimuthDeg' in p ? p.lightAzimuthDeg : p.azimuthDeg
-  return { skyEl: p.elevationDeg, skyAz: p.azimuthDeg, lightEl: el, lightAz: az }
+  const turned = setting('light', 'turned')
+  return { skyEl: p.elevationDeg, skyAz: p.azimuthDeg + turned, lightEl: el, lightAz: az + turned }
 }

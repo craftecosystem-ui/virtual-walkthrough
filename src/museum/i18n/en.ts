@@ -215,6 +215,8 @@ export const en = {
   'info.favAdd': 'Add to favourites',
   'info.favRemove': 'Remove from favourites',
   'info.favSaved': 'Saved',
+  'info.listen': 'Listen',
+  'info.listenStop': 'Stop listening',
   'info.close': 'Close (Esc)',
   'info.inspectBlock': 'Inspect hand block in 3D',
   'info.inspect': 'Inspect in 3D',

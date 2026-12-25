@@ -14,6 +14,7 @@ import { visitor } from '../state/visitor'
 import { buzz } from '../utils/buzz'
 import { walkTo } from './focus'
 import { wasDrag } from './tap'
+import { setting } from '../sutradhar/settings'
 
 const S = MUSEUM.wings.shell
 const RIPPLE_S = 1.1
@@ -67,7 +68,7 @@ export function WalkFloor() {
   })
 
   const onMove = (e: ThreeEvent<PointerEvent>) => {
-    over.current = e.pointerType === 'mouse'
+    over.current = setting('walking', 'click') && e.pointerType === 'mouse'
     hover.current?.position.set(e.point.x, RING_Y, e.point.z)
   }
   const onOut = () => {
@@ -75,10 +76,10 @@ export function WalkFloor() {
   }
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     const st = useMuseum.getState()
-    if (wasDrag(e) || st.phase !== 'entered') return
+    if (!setting('walking', 'click') || wasDrag(e) || st.phase !== 'entered') return
     const p = walkTo(e.point.x, e.point.z)
     buzz('floor')
-    mark.current = { x: p.x, z: p.z, t: st.reducedMotion ? Infinity : 0 }
+    mark.current = { x: p.x, z: p.z, t: st.reducedMotion || !setting('walking', 'ripple') ? Infinity : 0 }
     for (const r of [goal.current, waveA.current, waveB.current]) r?.position.set(p.x, RING_Y, p.z)
   }
 

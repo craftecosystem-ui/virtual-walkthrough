@@ -14,6 +14,8 @@ import { MakerCard } from './MakerCard'
 import { ItemLinks } from './ItemLinks'
 import { ShareButton } from '../share/ShareButton'
 import { StaffEditLink } from '../staff/StaffGate'
+import { setting } from '../sutradhar/settings'
+import { Listen } from './Listen'
 
 /**
  * CUSTOM WINDOW EVENTS (video screens):
@@ -179,6 +181,7 @@ export function InfoPanel() {
   const closeRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLElement>(null)
 
+  const closer = setting('works', 'closer')
   const t = useT()
   const lang = useLang()
   const vm = shown ? resolve(shown, t, lang) : null
@@ -254,6 +257,8 @@ export function InfoPanel() {
               </figure>
             )}
 
+            {shown && <Listen selection={shown} title={vm.title} paragraphs={[...vm.paragraphs.map((p) => p.text), ...(vm.steps ?? [])]} open={open} />}
+
             {vm.facts.length > 0 && (
               <dl className="ui-info__facts">
                 {vm.facts.map(([k, v]) => (
@@ -317,9 +322,9 @@ export function InfoPanel() {
             {online && shown && open && <CommentThread key={`${shown.kind}:${shown.id}`} item={shown} tabIndex={open ? 0 : -1} compact />}
           </div>
 
-          {(vm.inspectId || vm.videoId || vm.examineId) && (
+          {((closer && (vm.inspectId || vm.examineId)) || vm.videoId) && (
             <footer className="ui-info__foot">
-              {vm.examineId && (
+              {closer && vm.examineId && (
                 <button
                   type="button"
                   className="ui-btn"
@@ -331,7 +336,7 @@ export function InfoPanel() {
                   {t('info.examine')}
                 </button>
               )}
-              {vm.inspectId && (
+              {closer && vm.inspectId && (
                 <button type="button" className="ui-btn" tabIndex={open ? 0 : -1} onClick={() => inspect(vm.inspectId!)}>
                   <IconCube />
                   {vm.inspectLabel ?? t('info.inspect')}

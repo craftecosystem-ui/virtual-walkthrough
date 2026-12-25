@@ -647,6 +647,10 @@ button {
   scrollbar-color: rgba(43, 38, 33, 0.2) transparent;
 }
 
+.ui-info__listen {
+  margin: 0 0 16px;
+}
+
 .ui-info__thumb {
   margin: 0 0 18px;
   padding: 10px;

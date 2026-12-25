@@ -14,7 +14,7 @@
 import { COURT_CENTER, type ZoneId } from './layout'
 import type { Vec3 } from './museum'
 import { MUSEUM } from './museum'
-import type { ContentI18n } from '../i18n/core'
+import type { AltLang, ContentI18n } from '../i18n/core'
 import { AMENITY_OBJECTS } from './amenities'
 
 export type ProceduralModelId =
@@ -141,6 +141,8 @@ export interface SceneObjectConfig {
   /** Alternative text describing the object (guide, screen readers). */
   alt?: string
   /** Optional Hindi / Bengali overrides of the text fields. */
+  /** The spoken guide's recording for each language (ui/Listen.tsx). */
+  narrationAudio?: Partial<Record<'en' | AltLang, string>>
   i18n?: ContentI18n<'title' | 'description' | 'alt'>
   /** "Meet the maker" profile (src/museum/content/artisans.ts), e.g. for shop products. */
   artisanId?: string

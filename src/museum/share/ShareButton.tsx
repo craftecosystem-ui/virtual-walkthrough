@@ -8,6 +8,7 @@ import type { Selection } from '../state/store'
 import { copyText, deepLinkUrl, qrLabelPath } from './deepLink'
 import { QRCode } from './QRCode'
 import '../amenities/amenities.css'
+import { setting } from '../sutradhar/settings'
 
 function IconShare() {
   return (
@@ -50,7 +51,7 @@ export function ShareButton({ selection, title, tabIndex }: { selection: Selecti
       window.removeEventListener('keydown', onKey, true)
     }
   }, [open])
-  if (!selection) return null
+  if (!selection || !setting('works', 'share')) return null
   const url = deepLinkUrl(selection.kind, selection.id)
   const share = async () => {
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> }

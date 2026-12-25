@@ -204,6 +204,8 @@ export const hi: Dict = {
   'info.favAdd': 'पसंदीदा में जोड़ें',
   'info.favRemove': 'पसंदीदा से हटाएँ',
   'info.favSaved': 'सहेजा गया',
+  'info.listen': 'सुनें',
+  'info.listenStop': 'सुनना बंद करें',
   'info.close': 'बंद करें (Esc)',
   'info.inspectBlock': 'हस्त-ठप्पा 3D में देखें',
   'info.inspect': '3D में देखें',

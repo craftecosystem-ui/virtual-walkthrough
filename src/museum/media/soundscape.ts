@@ -47,6 +47,7 @@ import { debug, type FloorMaterial, type SoundscapeDebug } from './soundscape/de
 import { ambienceUrl, isProbed, knownFile, knownFirst, loadFile, loadFirst } from './soundscape/files'
 import { normTimeOfDay, updateOutdoor } from './soundscape/outdoor'
 import { Kit, burst, clamp, hdist, noise, pick, rand, randInt, releaseOnEnd, safe, tone, type Vec3 } from './soundscape/synth'
+import { setting } from '../sutradhar/settings'
 
 export type { FloorMaterial, SoundscapeDebug }
 
@@ -85,6 +86,8 @@ export function materialFor(z: string | null | undefined): FloorMaterial {
 /** Footstep room-reverb send per zone (the atrium is the big stone hall). */
 const STEP_REVERB: Partial<Record<string, number>> = { atrium: 0.32, courtyard: 0.04, workshop: 0.14, theatre: 0, 'gallery-d': 0.12, library: 0.05, shop: 0.07 }
 const STEP_REVERB_DEFAULT = 0.1
+/** The curators' share of the echo. */
+const ECHO = setting('sound', 'echo')
 
 const TICK_ACTIVE_MS = 40
 const TICK_IDLE_MS = 200
@@ -94,7 +97,7 @@ const CROSSFADE_TC = 0.55 // setTargetAtTime constant → ≈95 % after 1.65 s, 
 const EVENT_RADIUS = 25 // m
 const DISPOSE_AFTER = 4 // s silent before a channel's nodes are released
 const FILE_LEVEL = 0.26
-const FOOT_LEVEL = 0.75
+const FOOT_LEVEL = 0.75 * setting('sound', 'steps')
 const MIN_STEP_SPEED = 0.25 // m/s
 
 /* ------------------------------------------------------------------ */
@@ -334,7 +337,7 @@ function ensureGraph(ctx: AudioContext): Graph | null {
   if (!input) return null
   return safe(() => {
     const out = ctx.createGain()
-    out.gain.value = 1
+    out.gain.value = setting('sound', 'rooms')
     // Gentle safety limiter (levels are low; this only catches pile-ups).
     const lim = ctx.createDynamicsCompressor()
     lim.threshold.value = -12
@@ -346,7 +349,7 @@ function ensureGraph(ctx: AudioContext): Graph | null {
     const stepOut = ctx.createGain()
     stepOut.connect(out)
     const stepSend = ctx.createGain()
-    stepSend.gain.value = STEP_REVERB_DEFAULT
+    stepSend.gain.value = STEP_REVERB_DEFAULT * ECHO
     stepOut.connect(stepSend).connect(createRoomReverb(ctx, 2.2, 3)).connect(out)
     graph = { ctx, out, stepOut, stepSend }
     return graph
@@ -458,6 +461,7 @@ function cadence(speed: number) {
 }
 
 function playStep(g: Graph, t: number, m: FloorMaterial, left: boolean, intensity: number) {
+  if (FOOT_LEVEL <= 0) return // a ramp cannot start from silence
   const { ctx } = g
   let dest: AudioNode = g.stepOut
   let pan: StereoPannerNode | null = null
@@ -550,7 +554,7 @@ function tick() {
   if (want !== currentChannel) {
     currentChannel = want
     debug.channel = want
-    if (z) safe(() => g.stepSend.gain.setTargetAtTime(STEP_REVERB[z] ?? STEP_REVERB_DEFAULT, now, 0.4), undefined)
+    if (z) safe(() => g.stepSend.gain.setTargetAtTime((STEP_REVERB[z] ?? STEP_REVERB_DEFAULT) * ECHO, now, 0.4), undefined)
   }
   if (want && !channels.has(want)) createChannel(g, want)
 

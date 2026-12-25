@@ -18,8 +18,12 @@ import { useMuseum } from '../state/store'
 import { ambience, ambienceTarget, snapAmbience, type AmbienceKey } from './timeOfDayState'
 import { nightSkyUniforms } from './nightSky'
 import { registerSpot, type SpotRequest } from './SpotPool'
+import { setting } from '../sutradhar/settings'
 
 const EASE_PER_S = 1.6
+const BRIGHTNESS = setting('light', 'brightness')
+/** Eyes that got used to the dark: only at night. */
+const NIGHT_EYES = setting('light', 'night') - 1
 const FACADE_GLOW = new THREE.Color('#ffc27a')
 const glassScan = { t: 0, k: 0, mats: [] as THREE.MeshPhysicalMaterial[] }
 
@@ -41,7 +45,7 @@ export function TimeOfDayController() {
       const d = target[key] - ambience[key]
       ambience[key] = Math.abs(d) < 1e-4 ? target[key] : ambience[key] + d * k
     }
-    gl.toneMappingExposure = LIGHTING.exposure * ambience.exposure
+    gl.toneMappingExposure = LIGHTING.exposure * BRIGHTNESS * (1 + NIGHT_EYES * ambience.night) * ambience.exposure
     for (const u of nightSkyUniforms) {
       u.nightMix.value = ambience.night * ambience.night
       u.twilightMix.value = ambience.twilight

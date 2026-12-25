@@ -12,6 +12,7 @@ import { visitor } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
 import { route } from './focus'
 import { legOf } from './way'
+import { setting } from '../sutradhar/settings'
 
 const V = MUSEUM.visitor
 const PITCH_LIMIT = (V.pitchLimitDeg * Math.PI) / 180
@@ -207,7 +208,7 @@ export function VisitorController() {
     }
     const manual = Math.abs(fwd) + Math.abs(strafe) > 0.05
     if (manual || turn !== 0) visitor.walkTarget = null
-    L.yaw += turn * TURN_SPEED * dt
+    L.yaw += turn * TURN_SPEED * setting('walking', 'look') * dt
 
     // ── Desired velocity ─────────────────────────────────────────────
     const sinY = Math.sin(visitor.yaw)

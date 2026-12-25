@@ -16,6 +16,7 @@ import { track } from '../analytics/tracker'
 import { pathLength, planPath, type P2 } from './pathing'
 import { bcp47, getLang, useLangStore, type Lang } from '../i18n'
 import { hasTourTranslation, tourField } from '../i18n/tourText'
+import { setting } from '../sutradhar/settings'
 
 const DEG = Math.PI / 180
 /** Switch to the next waypoint this close to the current one (keeps the walk fluid). */
@@ -48,6 +49,7 @@ export const useTour = create<TourState>(() => ({
 }))
 
 export const narrationSupported = () => typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined'
+if (setting('sound', 'guide') && narrationSupported()) useTour.setState({ narration: true })
 
 /* ------------------------------------------------------------------ */
 /* Internal run state                                                  */
@@ -117,7 +119,7 @@ function speakSynth(stop: TourStop, lang: Lang) {
   const text = tourField(stop, 'text', useLang)
   const tag = bcp47(useLang)
   const u = new SpeechSynthesisUtterance(`${title}. ${text}`)
-  u.rate = TOUR.narrationRate
+  u.rate = setting('sound', 'pace')
   u.lang = tag
   const voice = pickVoice(tag)
   if (voice) u.voice = voice
@@ -159,6 +161,57 @@ function speak(stop: TourStop) {
     speakSynth(stop, lang)
   } catch {
     run.speaking = false
+  }
+}
+
+/**
+ * Reads something aloud outside the tour (ui/Listen.tsx): the recording at `url`, or else `texts` with the device's voice for
+ * `lang`, one after another (some voices break off in a long text). `done` once, at the end. Returns what stops it.
+ */
+export function readAloud(texts: string[], lang: Lang, url: string | undefined, done: () => void): () => void {
+  let over = false
+  let el: HTMLAudioElement | null = null
+  const finish = () => {
+    if (over) return
+    over = true
+    done()
+  }
+  const voice = () => {
+    if (over) return
+    if (!narrationSupported()) return finish()
+    const tag = bcp47(lang)
+    window.speechSynthesis.cancel()
+    texts.forEach((text, i) => {
+      const u = new SpeechSynthesisUtterance(text)
+      u.rate = setting('sound', 'pace')
+      u.lang = tag
+      const v = pickVoice(tag)
+      if (v) u.voice = v
+      u.onerror = finish
+      if (i === texts.length - 1) u.onend = finish
+      window.speechSynthesis.speak(u)
+    })
+  }
+  if (url) {
+    el = new Audio(url)
+    el.onended = finish
+    // a recording that cannot be had is read by the device, once
+    const failed = () => {
+      if (!el) return
+      el = null
+      voice()
+    }
+    el.onerror = failed
+    void el.play().catch(failed)
+  } else voice()
+  return () => {
+    if (over) return
+    over = true
+    if (el) {
+      el.onerror = null
+      el.pause()
+      el = null
+    } else if (narrationSupported()) window.speechSynthesis.cancel()
   }
 }
 

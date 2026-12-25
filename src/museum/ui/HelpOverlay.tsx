@@ -6,6 +6,7 @@ import { useT, type T } from '../i18n'
 import { useFocusTrap } from '../a11y/focus'
 import { A11ySettings } from '../a11y/A11ySettings'
 import { TrailStartCard } from '../trail/TrailUI'
+import { setting } from '../sutradhar/settings'
 
 const HINT_MS = 7000
 
@@ -109,7 +110,7 @@ export function HelpOverlay() {
 
   return (
     <>
-      <HintStrip entered={entered} coarse={coarse} suppressed={helpOpen || hintBlocked || touring} />
+      <HintStrip entered={entered && setting('visit', 'hints')} coarse={coarse} suppressed={helpOpen || hintBlocked || touring} />
       {helpOpen && entered && (
         <div
           className="ui-help"

@@ -1,7 +1,7 @@
 /**
  * What the public content reads from Sutradhar's tables in the shared database. Only reads, and only what is switched on:
  *
- *   SUTRADHAR_VALUES=1              the values this museum declares (src/museum/sutradhar/values.ts), from `sd_values`
+ *   SUTRADHAR_VALUES=1              the values this museum declares (src/museum/sutradhar/settings.ts), from `sd_values`
  *   SUTRADHAR_PREVIEW_SECRET=…      32 characters or more, the same in Sutradhar: `?preview=<token>` shows the drafts in `sd_changes`
  *
  * With neither, content is returned as it came, the same object, and no query is made.
@@ -11,7 +11,7 @@
  */
 import 'server-only'
 import { createHmac, timingSafeEqual } from 'node:crypto'
-import { cleanValues, DECLARED } from '../museum/sutradhar/values'
+import { cleanValues, SETTINGS } from '../museum/sutradhar/settings'
 import type { ContentDoc } from './contentStore'
 import type { Queryable } from './db'
 import { siteId } from './site'
@@ -116,7 +116,7 @@ function putIn(doc: ContentDoc, values: Rec, rows: readonly ChangeRow[]) {
     } else if (type === 'exhibitions' && doc.exhibitionMeta?.id === id) {
       const { title, subtitle, theme } = lone(doc.exhibitionMeta, l)
       Object.assign(doc.exhibitionMeta, { title: title ?? doc.exhibitionMeta.title, subtitle: subtitle ?? '', theme: theme ?? {} })
-    } else if (Object.hasOwn(DECLARED, type)) values[type] = lone(values[type], l)
+    } else if (Object.hasOwn(SETTINGS, type)) values[type] = lone(values[type], l)
   }
 }
 
@@ -131,7 +131,7 @@ export async function seenThrough(db: Queryable & { dialect: string }, url: URL,
   const raw: Rec = {}
   if (readValues) {
     try {
-      const keys = Object.keys(DECLARED)
+      const keys = Object.keys(SETTINGS)
       const rows = await db.query<{ key: string; json: unknown }>(`SELECT key, json FROM sd_values WHERE museum = $1 AND scope = 'museum' AND key IN (${keys.map((_, i) => `$${i + 2}`).join(', ')})`, [siteId(), ...keys])
       for (const r of rows) raw[r.key] = json(r.json)
     } catch (e) {
@@ -155,4 +155,23 @@ export async function seenThrough(db: Queryable & { dialect: string }, url: URL,
   const values = cleanValues(raw)
   if (values) out.values = values
   return out
+}
+
+let words: { at: number; is: Promise<Rec> } | null = null
+/**
+ * The curators' words for search engines and shared links, for the pages' `generateMetadata`. Asked for once a minute at most,
+ * and never waited for longer than two seconds: without them the page has its own.
+ */
+export function searchWords(env: Record<string, string | undefined> = process.env): Promise<{ title?: string; description?: string; picture?: string }> {
+  if (env.SUTRADHAR_VALUES !== '1') return Promise.resolve({})
+  if (!words || Date.now() - words.at > 60_000) {
+    const ask = async (): Promise<Rec> => {
+      const { db } = await (await import('./services')).services()
+      const [r] = await db.query<{ json: unknown }>("SELECT json FROM sd_values WHERE museum = $1 AND scope = 'museum' AND key = 'search'", [siteId()])
+      return cleanValues({ search: typeof r?.json === 'string' ? JSON.parse(r.json) : r?.json })?.search ?? {}
+    }
+    const late = new Promise<Rec>((done) => setTimeout(done, 2000, {}).unref?.())
+    words = { at: Date.now(), is: Promise.race([ask().catch(() => ({})), late]) }
+  }
+  return words.is
 }

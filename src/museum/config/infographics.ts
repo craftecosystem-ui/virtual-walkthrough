@@ -25,6 +25,8 @@ export interface InfographicConfig {
   height: number
   placeholder?: boolean
   /** Optional Hindi / Bengali overrides (`steps` as a translated list). */
+  /** The spoken guide's recording for each language (ui/Listen.tsx). */
+  narrationAudio?: Partial<Record<'en' | AltLang, string>>
   i18n?: Partial<Record<AltLang, Partial<Record<'kicker' | 'title' | 'body', string>> & { steps?: string[] }>>
 }
 

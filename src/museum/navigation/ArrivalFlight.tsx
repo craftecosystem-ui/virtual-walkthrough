@@ -20,6 +20,7 @@ import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { useTour } from '../tour/engine'
 import { setCullingOverride } from './zoneCulling'
+import { setting } from '../sutradhar/settings'
 
 export const ARRIVAL_SECONDS = 11
 const SESSION_KEY = 'museum.arrival'
@@ -58,7 +59,7 @@ export function suppressArrival() {
 }
 
 function shouldFly() {
-  if (typeof window === 'undefined') return false
+  if (typeof window === 'undefined' || !setting('visit', 'film')) return false
   if (suppressed) {
     suppressed = false
     return false

@@ -5,11 +5,16 @@ import { useMuseum, type SelectionKind } from '../state/store'
 import { buzz } from '../utils/buzz'
 import { resolveCircle } from './collision'
 import { standingPlace, wayTo } from './way'
+import { setting } from '../sutradhar/settings'
 
 /** Walk the visitor to a comfortable viewing position in front of an item and turn to face it. */
 export function focusOn(kind: SelectionKind, id: string, onArrive?: () => void) {
   const item = getItem(kind, id)
   if (!item) return false
+  if (!setting('works', 'approach')) {
+    if (onArrive) window.setTimeout(onArrive, 0)
+    return true
+  }
   const [cx, cy, cz] = item.center
   const [nx, , nz] = item.normal
   const [w, h] = item.size

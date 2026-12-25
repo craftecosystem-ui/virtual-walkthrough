@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useMuseum } from '../state/store'
 import { liveToast } from '../live/store'
 import { useXRMode, vrStore, xrSupported } from './xrStore'
+import { setting } from '../sutradhar/settings'
 
 function IconVR() {
   return (
@@ -30,7 +31,7 @@ export function VRHudButton() {
   const supported = useVRSupported()
   const mode = useXRMode((s) => s.mode)
   const [busy, setBusy] = useState(false)
-  if (!supported) return null
+  if (!supported || !setting('visit', 'headset')) return null
   const inVR = mode === 'vr'
   return (
     <button

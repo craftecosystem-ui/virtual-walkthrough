@@ -13,6 +13,12 @@ import * as THREE from 'three'
 import type { Vec3 } from '../config/museum'
 import { segmentBlocked } from '../navigation/collision'
 import { visitor } from '../state/visitor'
+import { setting } from '../sutradhar/settings'
+
+/** The curators' share: how strong the lamps are, and a tint, whiter below 0 and more golden above. */
+const LAMPS = setting('light', 'lamps')
+const WARMTH = setting('light', 'warmth')
+const LAMP_TINT = WARMTH >= 0 ? new THREE.Color(1, 1 - 0.1 * WARMTH, 1 - 0.34 * WARMTH) : new THREE.Color(1 + 0.14 * WARMTH, 1 + 0.05 * WARMTH, 1)
 
 export interface SpotRequest {
   position: Vec3
@@ -108,7 +114,8 @@ export function SpotPool({ size }: { size: number }) {
         s.light.angle = r.angle
         s.light.penumbra = r.penumbra
         s.light.color.set(r.color)
-        s.light.intensity = r.intensity * s.weight
+        if (WARMTH !== 0) s.light.color.multiply(LAMP_TINT)
+        s.light.intensity = r.intensity * LAMPS * s.weight
       } else {
         s.light.intensity = 0
       }

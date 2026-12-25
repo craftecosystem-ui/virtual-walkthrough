@@ -7,6 +7,8 @@
  * tier and steps down if the frame rate stays low.
  */
 
+import { setting } from '../sutradhar/settings'
+
 export type QualityTier = 'low' | 'medium' | 'high' | 'ultra'
 export type QualitySetting = QualityTier | 'auto'
 
@@ -141,6 +143,15 @@ export function resolutionRange([lo, hi]: [number, number], device: number) {
   return { full, low: Math.min(lo, full) }
 }
 
+/* What the curators take back, on every tier (sutradhar/settings.ts). Read while this module loads: it is part of the scene. */
+for (const p of Object.values(QUALITY_PRESETS)) {
+  if (!setting('quality', 'shadows')) p.shadows = false
+  if (!setting('quality', 'mirrors')) p.floorReflections = false
+  if (!setting('quality', 'glow')) p.bloom = false
+  const finest = setting('quality', 'finest')
+  p.dpr = [Math.min(p.dpr[0], finest), Math.min(p.dpr[1], finest)]
+}
+
 export const QUALITY_ORDER: QualityTier[] = ['low', 'medium', 'high', 'ultra']
 
 /**
@@ -151,6 +162,11 @@ export const QUALITY_ORDER: QualityTier[] = ['low', 'medium', 'high', 'ultra']
 export function detectInitialTier(): QualityTier {
   if (typeof window === 'undefined') return 'high'
   const remembered = rememberedAutoTier()
+  if (setting('quality', 'start') !== 'auto') {
+    // the curators' wish; what an earlier visit learnt may only lower it
+    const start = detectDeviceTier()
+    return remembered && QUALITY_ORDER.indexOf(remembered) < QUALITY_ORDER.indexOf(start) ? remembered : start
+  }
   return remembered && QUALITY_ORDER.indexOf(remembered) <= QUALITY_ORDER.indexOf(autoCeiling()) ? remembered : detectDeviceTier()
 }
 
@@ -174,6 +190,16 @@ function rememberedAutoTier(): QualityTier | null {
 
 /** The starting tier from coarse device signals alone. */
 function detectDeviceTier(): QualityTier {
+  if (typeof window === 'undefined') return 'high'
+  const own = ownTier(), wish = setting('quality', 'start')
+  if (wish === 'auto') return own
+  // never above what the device can hold: a touch device stays at its own tier, others may climb as far as Auto may
+  const coarse = window.matchMedia?.('(pointer: coarse)').matches
+  const most = coarse ? own : autoCeiling()
+  return QUALITY_ORDER[Math.min(QUALITY_ORDER.indexOf(wish), QUALITY_ORDER.indexOf(most))]
+}
+
+function ownTier(): QualityTier {
   if (typeof window === 'undefined') return 'high'
   const coarse = window.matchMedia?.('(pointer: coarse)').matches
   const small = Math.min(window.screen.width, window.screen.height) < 820
@@ -208,7 +234,7 @@ export function gpuClass(): GpuClass {
 export function autoCeiling(): QualityTier {
   // Touch devices (phones/tablets; iOS reports an 'unknown' "Apple GPU") never climb: each tier
   // change rebuilds the WebGL context, and repeated rebuilds get the tab killed on iOS Safari.
-  if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) return detectDeviceTier()
+  if (typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches) return ownTier()
   const c = gpuClass()
   if (c === 'flagship' || c === 'discrete') return 'ultra'
   if (c === 'integrated') return 'medium'

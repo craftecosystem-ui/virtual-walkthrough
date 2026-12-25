@@ -13,6 +13,7 @@ import { useFocusTrap } from '../a11y/focus'
 import { TrailEntryLink } from '../trail/TrailUI'
 import { useFit } from './useFit'
 import './entry.css'
+import { setting } from '../sutradhar/settings'
 
 /** Delay before the tour starts walking, so the entry fade has cleared. */
 const TOUR_DELAY_MS = 1300
@@ -296,9 +297,11 @@ export function EntryScreen() {
                 <button ref={enterRef} type="button" className="ui-btn ui-entry__enter" onClick={() => enter()} disabled={leaving}>
                   {t('entry.enter')}
                 </button>
-                <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" onClick={() => enter(true)} disabled={leaving}>
-                  {t('entry.tour')}
-                </button>
+                {setting('visit', 'tour') && (
+                  <button type="button" className="ui-btn ui-btn--ghost ui-entry__tour" onClick={() => enter(true)} disabled={leaving}>
+                    {t('entry.tour')}
+                  </button>
+                )}
                 <TrailEntryLink onStart={() => enter()} disabled={leaving} />
               </div>
             )}

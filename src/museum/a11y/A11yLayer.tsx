@@ -12,6 +12,7 @@ import { visitor } from '../state/visitor'
 import { useLang, useT } from '../i18n'
 import { itemAlt, itemTitle, zoneName } from '../i18n/content'
 import { isCoarsePointer } from '../ui/HelpOverlay'
+import { setting } from '../sutradhar/settings'
 
 export function useA11yDocumentClasses() {
   const reducedMotion = useMuseum((s) => s.reducedMotion)
@@ -37,7 +38,7 @@ function useSystemReducedMotion() {
       } catch {
         /* ignore */
       }
-      if (!stored) useMuseum.setState({ reducedMotion: mq.matches })
+      if (!stored) useMuseum.setState({ reducedMotion: mq.matches || setting('ease', 'calm') })
     }
     mq.addEventListener?.('change', on)
     return () => mq.removeEventListener?.('change', on)

@@ -5,6 +5,7 @@ import { isCoarsePointer } from './HelpOverlay'
 import { useTour } from '../tour/engine'
 import { rich, useLang, useT } from '../i18n'
 import { itemTitle } from '../i18n/content'
+import { setting } from '../sutradhar/settings'
 
 /** Subtle bottom-centre pill for the item the visitor is standing near. */
 export function ProximityPrompt() {
@@ -19,7 +20,7 @@ export function ProximityPrompt() {
   const [last, setLast] = useState<(Selection & { title: string }) | null>(nearby)
   if (nearby && (nearby.id !== last?.id || nearby.kind !== last?.kind || nearby.title !== last?.title)) setLast(nearby)
 
-  const visible = !!nearby && !blocked && !touring
+  const visible = setting('works', 'prompt') && !!nearby && !blocked && !touring
   const coarse = isCoarsePointer()
   const item = nearby ?? last
 

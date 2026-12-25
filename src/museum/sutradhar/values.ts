@@ -1,31 +1,20 @@
 /**
- * Values this museum reads from Sutradhar (`sd_values`): what it declares here, and nothing else. A record that is missing,
- * of a wrong kind or out of range changes nothing. The server sends them only when SUTRADHAR_VALUES=1 (server/sutradhar.ts).
+ * Values this museum reads from Sutradhar (`sd_values`), put in place before the scene is imported (content/content.ts).
+ * What there is to set, and what of it can be used, is in settings.ts. The server sends them only when SUTRADHAR_VALUES=1
+ * (server/sutradhar.ts). What walks and looks reads MUSEUM.visitor at every step; the rest asks `setting` itself.
  */
 import { MUSEUM } from '../config/museum'
+import { cleanValues, hold, setting, SETTINGS } from './settings'
 
-/** Record → field → the least and the most. `walking`: metres a second. (Not the height of the eyes: some modules have copied it before this runs.) */
-export const DECLARED: Record<string, Record<string, readonly [number, number]>> = { walking: { speed: [0.6, 2.5], run: [1, 5] } }
-export type Values = Record<string, Record<string, number>>
+const BUILT_LOOK = MUSEUM.visitor.lookSensitivity
 
-export function cleanValues(raw: Record<string, unknown>): Values | undefined {
-  const out: Values = {}
-  for (const [key, fields] of Object.entries(DECLARED)) {
-    const r = raw[key]
-    if (!r || typeof r !== 'object') continue
-    for (const [f, [least, most]] of Object.entries(fields)) {
-      const v = (r as Record<string, unknown>)[f]
-      if (typeof v === 'number' && v >= least && v <= most) (out[key] ??= {})[f] = v
-    }
-  }
-  return Object.keys(out).length ? out : undefined
-}
-/** Before the scene is imported (content.ts). Whatever walks reads these on every step. */
 export function applyValues(values: unknown) {
-  if (!values || typeof values !== 'object') return
-  const w = cleanValues(values as Record<string, unknown>)?.walking
-  if (!w) return
-  const v = MUSEUM.visitor as { walkSpeed: number; briskSpeed: number }
-  if (w.speed) v.walkSpeed = w.speed
-  if (w.run) v.briskSpeed = Math.max(w.run, v.walkSpeed)
+  hold(values && typeof values === 'object' ? cleanValues(values as Record<string, unknown>) : undefined)
+  const v = MUSEUM.visitor as { walkSpeed: number; briskSpeed: number; eyeHeight: number; fov: number; lookSensitivity: number }
+  v.walkSpeed = setting('walking', 'speed')
+  v.briskSpeed = Math.max(setting('walking', 'run'), v.walkSpeed)
+  v.eyeHeight = setting('walking', 'eyes')
+  v.fov = setting('walking', 'wide')
+  v.lookSensitivity = BUILT_LOOK * setting('walking', 'look')
 }
+export { cleanValues, SETTINGS }

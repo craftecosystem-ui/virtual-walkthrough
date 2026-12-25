@@ -4,6 +4,7 @@
  */
 import { create } from 'zustand'
 import type { ArtworkConfig } from '../../config/artworks'
+import { setting } from '../../sutradhar/settings'
 
 interface ExamineState {
   artworkId: string | null
@@ -11,7 +12,9 @@ interface ExamineState {
 
 export const useExamine = create<ExamineState>(() => ({ artworkId: null }))
 
-export const openExamine = (artworkId: string) => useExamine.setState({ artworkId })
+export const openExamine = (artworkId: string) => {
+  if (setting('works', 'closer')) useExamine.setState({ artworkId })
+}
 export const closeExamine = () => useExamine.setState({ artworkId: null })
 export const isExamineOpen = () => useExamine.getState().artworkId !== null
 
