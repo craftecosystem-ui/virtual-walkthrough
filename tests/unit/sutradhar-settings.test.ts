@@ -148,3 +148,17 @@ it('asks for the words of search engines only when that is switched on', async (
   assert.deepEqual(await searchWords('two', { SUTRADHAR_VALUES: '1' }), { title: 'The second', description: 'Of all' })
   await (db as unknown as { close?: () => unknown }).close?.()
 })
+
+it('gives the curators’ title and description to the English page, and their picture to every language', async () => {
+  const { linkCard, wordsIn } = await import('../../app/linkCard')
+  const { spoken } = await import('../../src/museum/i18n/page')
+  const { LANGS } = await import('../../src/museum/i18n/core')
+  const set = { title: 'A title of theirs', description: 'A description of theirs', picture: '/brand/theirs.jpg' }
+  assert.equal(LANGS.length, 23)
+  for (const { id } of LANGS) {
+    const s = await spoken(Promise.resolve({ lang: id })), w = wordsIn(s, set), card = linkCard(w, s).openGraph as { title: string; description: string; images: { url: string }[] }
+    assert.equal(card.title, id === 'en' ? set.title : s.t('site.title'), id)
+    assert.equal(card.description === set.description, id === 'en', id)
+    assert.equal(card.images[0].url, set.picture, id)
+  }
+})
