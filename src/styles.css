@@ -116,6 +116,13 @@ button {
   }
 }
 
+[data-fitting][data-fitting],
+[data-fitting][data-fitting] *,
+[data-fitting][data-fitting] *::before,
+[data-fitting][data-fitting] *::after {
+  transition: none !important;
+}
+
 /* ================================================================== */
 /* Overlay root                                                        */
 /* ================================================================== */

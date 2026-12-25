@@ -12,10 +12,17 @@ export function useFit(box: RefObject<HTMLElement | null>, inner: RefObject<HTML
   useLayoutEffect(() => {
     const b = box.current, i = inner.current
     if (!b || !i) return
+    const tall = () => i.getBoundingClientRect().height
+    let fitted = NaN
+    let given = NaN
+    const space = () => {
+      const s = getComputedStyle(b)
+      return b.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)
+    }
     const fit = () => {
-      const s = getComputedStyle(b), room = b.clientHeight - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)
-      if (room <= 0) return
-      const tall = () => i.getBoundingClientRect().height
+      const room = space()
+      if (room <= 0 || (Math.abs(room - given) < 0.5 && Math.abs(tall() - fitted) < 0.5)) return
+      b.dataset.fitting = ''
       i.style.zoom = ''
       for (const step of TIGHT) {
         if (step) b.dataset.tight = step
@@ -30,6 +37,9 @@ export function useFit(box: RefObject<HTMLElement | null>, inner: RefObject<HTML
         k = Math.max(0.3, k * Math.min(0.98, room / h))
         i.style.zoom = String(k)
       }
+      fitted = tall()
+      given = room
+      delete b.dataset.fitting
       b.scrollTop = 0
     }
     const o = new ResizeObserver(fit)
