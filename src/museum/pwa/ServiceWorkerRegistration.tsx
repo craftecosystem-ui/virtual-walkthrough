@@ -1,72 +1,48 @@
 'use client'
 
 /**
- * Registers /sw.js (public/sw.js) in production builds only, and offers a safe update:
- * when a new worker has installed while an old one controls the page, a small toast offers
- * "Reload"; only then is the waiting worker told to take over (SKIP_WAITING) and the page
- * reloaded once it has. In development any previously installed worker is unregistered so
- * stale caches never mask code changes.
+ * Registers /sw.js (public/sw.js) in production builds only, and says when the page that is open has become older than the site
+ * (version.ts): on a long visit, across a release. A small toast then offers "Reload", which answers at once and loads the page again.
+ *
+ * A new worker alone is no reason for a word or for loading again: it waits, and comes in by itself at the visit after the last tab
+ * was closed. It is never told to take over, for that waits for every file the old one is still fetching. Files fetched before stay in
+ * the store as long as VERSION in sw.js is the same. In development any previously installed worker is unregistered so stale caches
+ * never mask code changes.
  */
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { pageIsOld } from './version'
 
-/** Fetched only when it is needed, with the words of the visitor's language. */
 const UpdateToast = lazy(() => import('./UpdateToast'))
+const HOUR = 60 * 60 * 1000
 
 export function ServiceWorkerRegistration() {
-  const [waiting, setWaiting] = useState<ServiceWorker | null>(null)
+  const [old, setOld] = useState(false)
 
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return
     if (process.env.NODE_ENV !== 'production') {
-      void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.active?.scriptURL.endsWith('/sw.js') && void r.unregister()))
+      if ('serviceWorker' in navigator) void navigator.serviceWorker.getRegistrations().then((regs) => regs.forEach((r) => r.active?.scriptURL.endsWith('/sw.js') && void r.unregister()))
       return
     }
-    let alive = true
-    let updateTimer = 0
-    const watch = (reg: ServiceWorkerRegistration) => {
-      if (reg.waiting && navigator.serviceWorker.controller) setWaiting(reg.waiting)
-      reg.addEventListener('updatefound', () => {
-        const nw = reg.installing
-        nw?.addEventListener('statechange', () => {
-          if (alive && nw.state === 'installed' && navigator.serviceWorker.controller) setWaiting(nw)
-        })
-      })
+    const register = () => { navigator.serviceWorker?.register('/sw.js', { scope: '/' }).catch(() => { /* unsupported / blocked — the site works without it */ }) }
+    if (document.readyState === 'complete') register()
+    else window.addEventListener('load', register, { once: true })
+    // once an hour, and when somebody comes back to a tab after longer than that (a tablet that slept); once it was said, no more
+    const page = location.href; let looked = Date.now(), said = false
+    const look = async () => {
+      if (said || document.hidden || Date.now() - looked < HOUR) return
+      looked = Date.now()
+      if (await pageIsOld(page)) { said = true; setOld(true) }
     }
-    const onLoad = () => {
-      navigator.serviceWorker
-        .register('/sw.js', { scope: '/' })
-        .then((reg) => {
-          if (!alive) return
-          watch(reg)
-          // look for updates now and then on long visits
-          updateTimer = window.setInterval(() => void reg.update().catch(() => {}), 60 * 60 * 1000)
-        })
-        .catch(() => {
-          /* unsupported / blocked — the site works without it */
-        })
-    }
-    if (document.readyState === 'complete') onLoad()
-    else window.addEventListener('load', onLoad, { once: true })
+    const timer = window.setInterval(() => void look(), 60 * 1000), back = () => void look()
+    document.addEventListener('visibilitychange', back)
     return () => {
-      alive = false
-      window.clearInterval(updateTimer)
-      window.removeEventListener('load', onLoad)
+      said = true
+      window.clearInterval(timer)
+      window.removeEventListener('load', register)
+      document.removeEventListener('visibilitychange', back)
     }
   }, [])
 
-  if (!waiting) return null
-  const now = () => {
-    let reloaded = false
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (reloaded) return
-      reloaded = true
-      window.location.reload()
-    })
-    waiting.postMessage('SKIP_WAITING')
-  }
-  return (
-    <Suspense fallback={null}>
-      <UpdateToast onNow={now} onLater={() => setWaiting(null)} />
-    </Suspense>
-  )
+  if (!old) return null
+  return <Suspense fallback={null}><UpdateToast onNow={() => window.location.reload()} onLater={() => setOld(false)} /></Suspense>
 }
