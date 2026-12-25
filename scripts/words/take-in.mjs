@@ -21,7 +21,7 @@ import { LANGUAGES } from '../../src/museum/i18n/languages.ts'
 import { faults } from './faults.mjs'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), args = process.argv.slice(2), after = (name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined)
-const which = args[0], show = args.includes('--show'), from = after('--from') ?? process.env.WORDS_FROM ?? 'D:/agent/work/languages/kit/cloth', fresh = new Set((after('--new') ?? '').split(',').filter(Boolean).map(Number))
+const which = args[0], show = args.includes('--show'), from = after('--from') ?? process.env.WORDS_FROM ?? path.resolve(import.meta.dirname, '../../../kit/cloth'), fresh = new Set((after('--new') ?? '').split(',').filter(Boolean).map(Number))
 const others = ['clay', 'stone'].map((name) => ({ name, dir: after(`--${name}`) ?? path.join(from, '..', name), file: `${from}/same-as-${name}.json` })).filter((o) => fs.existsSync(o.file))
 const stop = (say) => { console.error(say); process.exit(1) }
 const theirs = LANGUAGES.filter((x) => x.id !== 'en'), chosen = which === 'all' ? theirs : theirs.filter((x) => x.id === which)
