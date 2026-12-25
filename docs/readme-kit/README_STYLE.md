@@ -231,7 +231,8 @@ Rules:
 - Use `classDef accent fill:#762CB1,stroke:#5F1C93,color:#FFFFFF` for the one node the reader should
   find first, and `classDef gold fill:#FAEECD,stroke:#CD9200,color:#1E1B2E` for external systems.
 - Group with `subgraph`; at most three levels.
-- Flowcharts read left to right (`LR`) when they have stages, top down (`TD`) when they have layers.
+- Flowcharts run from top to bottom (`TB`). `LR` is for short ones of two or three columns: github.com lays
+  its zoom buttons over the lower right corner, and in a wide, low diagram they cover the last box.
 - No HTML entities such as `&lt;` or `&quot;`: GitHub decodes them before mermaid reads the block, so a
   quote ends the label and `<` starts a tag. Write mermaid's own codes, `#lt;`, `#gt;`, `#quot;`, `#amp;`.
 - No `;` in a label outside a quoted string: it ends the statement and the rest becomes stray nodes.

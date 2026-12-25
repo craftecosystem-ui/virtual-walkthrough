@@ -52,11 +52,11 @@ Auth: HTTP-only cookie `museum_session` (set by login/register/Google; SameSite=
 Admin routes answer **401** when signed out and **403** `{ error: "<Role> role required" }` when the role is too low.
 CSRF: state-changing requests (POST/PUT/PATCH/DELETE) carrying an `Origin` header that is not the API's own host (or listed in `ALLOWED_ORIGINS`) are rejected with 403 (except `/api/analytics/events`). Unknown `/api/*` paths return a JSON 404.
 
-**Sites.** Two apps share one database: this one (`site = 'hand-block'`) and the clay pavilion (`'clay'`), each a build
-of its own repo (`src/site.ts`). Every endpoint below answers for **its own site only**: exhibitions, content, makers,
-media, prints, comments, favourites, analytics, errors and the activity log of the other site are invisible to it
-(by-id routes answer 404 for the other site's rows). Users, sessions and the access list are shared, so staff keep one
-login and one role across both. Exhibition slugs and maker ids are still unique across both sites: one the other site
+**Sites.** Three apps share one database: this one (`site = 'hand-block'`), the clay pavilion (`'clay'`) and the museum of
+stone (`'stone'`), each a build of its own repo (`src/site.ts`). Every endpoint below answers for **its own site only**: exhibitions, content, makers,
+media, prints, comments, favourites, analytics, errors and the activity log of the other sites are invisible to it
+(by-id routes answer 404 for another site's rows). Users, sessions and the access list are shared, so staff keep one
+login and one role across all. Exhibition slugs and maker ids are still unique across all sites: one the other site
 uses is refused with 409.
 
 ## Roles (RBAC)
@@ -77,7 +77,7 @@ env-seeded admin — because password self-registration has no email check. When
 ## Content (public)
 | Method | Path | Response |
 |---|---|---|
-| GET | `/api/content[?exhibition=<slug>]` | `MuseumContent` (see `src/museum/content/types.ts`) of one exhibition — omitted = the **default** exhibition (backward compatible). Extra fields: `exhibitionMeta` (`Exhibition`), `artisans` (`Artisan[]`), `tour?` (`TourStop[]`, only when the exhibition overrides the bundled tour). Drafts: 404 unless signed in as curator+ (preview). |
+| GET | `/api/content[?exhibition=<slug>]` | `MuseumContent` (see `src/museum/content/types.ts`) of one exhibition — omitted = the **default** exhibition (backward compatible). Extra fields: `exhibitionMeta` (`Exhibition`), `artisans` (`Artisan[]`), `tour?` (`TourStop[]`, only when the exhibition overrides the bundled tour). Drafts: 404 unless signed in as curator+ (preview). With `SUTRADHAR_VALUES=1` also `values`, what curators have set in Sutradhar; `?preview=<token>` adds its drafts ([BACKEND.md](BACKEND.md#sutradhar-the-common-office)). |
 | GET | `/api/exhibitions` | published exhibitions, default first: `{ id, slug, title, subtitle, isDefault, theme: { accent? }, path }[]` (`path` = `/gallery` or `/gallery/<slug>`) |
 | GET | `/api/artisans` | `Artisan[]` ("Meet the maker" profiles, shared by all exhibitions) |
 | GET | `/api/artisans/:id` | `Artisan` or 404 |
@@ -100,7 +100,7 @@ env-seeded admin — because password self-registration has no email check. When
 
 All routes above take `?exhibition=<id|slug>` (omitted = the site's default exhibition). Curators may edit the content of **any** of the site's exhibitions, drafts included.
 
-Every content write increments `MuseumContent.version` (one counter for both sites; it only goes up), and every write
+Every content write increments `MuseumContent.version` (one counter for all sites; it only goes up), and every write
 above is recorded in the activity log.
 
 **Concurrency.** An editor loads `GET /api/admin/content/stamps` and sends the item's `updatedAt` back as
@@ -230,7 +230,7 @@ words are gone from the database once the comment is deleted.
 | PUT | `/api/me/favorites/:itemKind/:itemId` | `{ ok: true }` |
 | DELETE | `/api/me/favorites/:itemKind/:itemId` | `{ ok: true }` |
 
-`itemKind` ∈ artwork, exhibit, infographic, video, object. Favourites are kept per site (item ids of the two museums may coincide).
+`itemKind` ∈ artwork, exhibit, infographic, video, object. Favourites are kept per site (item ids of two museums may coincide).
 
 ## Guestbook & comments
 | Method | Path | Notes |
@@ -266,7 +266,7 @@ No personal data is stored for anonymous visitors (random session id only).
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
-flowchart LR
+flowchart TB
   T["Tracker<br/>random session id"] -->|batch with batchId| E["POST<br/>/api/analytics/events"]
   E --> Q{"sessionId + batchId<br/>seen before?"}
   Q -->|yes| D["202, duplicate<br/>nothing stored"]

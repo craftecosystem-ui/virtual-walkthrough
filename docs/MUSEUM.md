@@ -17,6 +17,7 @@ code and the bundled defaults in `src/museum/config`.
 | [Project structure](#project-structure) | where each part of the scene lives |
 | [Content](#content) | adding, replacing and placing artworks, blocks and models |
 | [Automatic frames](#automatic-frames) | how a frame is sized from the image |
+| [Languages](#languages) | the one list, where the words are, how one is changed |
 | [Reveal wall, skylight and light](#reveal-wall-skylight-and-light) | the architectural knobs |
 | [Graphics](#graphics) | time of day, probes, path tracing, arrival flight, WebGPU, tiers |
 | [Performance](#performance) | draw calls, video sampling, the sky, light counts |
@@ -31,11 +32,12 @@ code and the bundled defaults in `src/museum/config`.
 | Input | Action |
 |---|---|
 | Drag, or **L** for mouse-look | look around |
-| **W A S D** or arrows | walk |
-| Click the floor | walk there |
+| **W A S D**, **↑ ↓** | walk; **← →** turn; **Shift** walks briskly |
+| Click the floor | walk there, round what stands in the way (`navigation/way.ts`), with ripples where you clicked |
 | Click a work or object | open its details |
 | **E** | the nearest item |
 | **M**, **H**, **T** | map, help, cycle the time of day |
+| **Space**, **]** | pause the guided tour, next stop |
 | Touch | on-screen joystick and drag to look |
 
 | Parameter | Effect |
@@ -43,7 +45,9 @@ code and the bundled defaults in `src/museum/config`.
 | `?quality=low\|medium\|high\|ultra\|auto` | force a graphics tier (also in the HUD) |
 | `?autostart` | skip *Enter Exhibition* once loading completes; `&tour` starts the guided tour |
 | `?static` | ignore the backend: bundled content, social features hidden |
-| `?lang=en\|hi\|bn` | English, Hindi or Bengali |
+| `?lang=hi`, `ta`, `ur` ... | opens the museum and its pages in that language; the codes are in `src/museum/i18n/languages.ts` |
+| `?review` | framed by Sutradhar, shows the museum beside its forms |
+| `?preview=<token>` | drafts from Sutradhar, for whoever holds a signed link ([BACKEND.md](BACKEND.md#sutradhar-the-common-office)) |
 | `?noarrival` | skip the arrival flight (also skipped with `?autostart`, `?tour`, reduced motion, or after the first visit of the session) |
 | `?nolive`, `?noanalytics` | no presence or live tours; no analytics events |
 | `?renderer=webgpu` | experimental WebGPURenderer when `navigator.gpu` exists; falls back to WebGL |
@@ -64,6 +68,7 @@ Old links that put these parameters on `/` are redirected to `/gallery` with the
 | `/qr/<kind>/<id>` | a printable QR label that links a physical exhibit to its place in the museum |
 | `/makers/<id>` | a maker's server-rendered profile (hidden while the profile is a stand-in) |
 | `/admin` | the admin (see [BACKEND.md](BACKEND.md)) |
+| `/sutradhar` | the common office of all the museums, for staff |
 
 ## The building
 
@@ -94,7 +99,7 @@ flowchart TB
 
 | Space | Size and height | Source |
 |---|---|---|
-| Main gallery (A, B, C, passage, craft court) | 20 m × 33 m, 5.6 m clear | GA-101's 30' × 60', scaled up in v3 at the client's request for "bigger and grander" |
+| Main gallery (A, B, C, passage, craft court) | 20 m × 33 m, 5.6 m clear | GA-101's 30' × 60', scaled up in v3 |
 | Reception | 10 m × 8 m, 3.8 m | GA-101's 10' × 15', lower than the gallery: compression before release |
 | Central passage | 3.2 m clear, 18 m long | GA-101, partitions 4.4 m so daylight spills over |
 | Reveal wall | 7.6 m × 4.4 m, 0.5 m thick, 2.2 m from the passage exit | the intentional change to GA-101 |
@@ -126,7 +131,8 @@ src/museum/
   tour/          guided tour engine and pathing          trail/   "Find the motifs" family trail
   live/          presence, docent tours, chat            xr/      VR rig, AR view
   studio/        the print studio and Visitors' Wall     staff/   in-museum tools for curators
-  i18n/          English, Hindi, Bengali                 a11y/    accessibility layer and settings
+  i18n/          English and twenty-two more languages   a11y/    accessibility layer and settings
+  sutradhar/     what curators set for all the museums   office.ts  where Sutradhar is on this site
   share/         deep links and QR codes                 pwa/     service worker
   api/ analytics/ content/ state/                        backend client, tracker, loader, stores
 app/             Next.js pages: landing, gallery, guide, qr, makers, admin, api/**/route.ts, media
@@ -226,7 +232,7 @@ stand-ins: `node scripts/generate-deepzoom.mjs` → `public/deepzoom/`.
 
 ```mermaid
 %%{init: {"theme":"base","fontFamily":"Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif","themeVariables":{"fontSize":"15px","primaryColor":"#F2E9FE","primaryTextColor":"#1E1B2E","primaryBorderColor":"#9148D2","secondaryColor":"#FAEECD","secondaryTextColor":"#1E1B2E","secondaryBorderColor":"#CD9200","tertiaryColor":"#F3F1FA","tertiaryTextColor":"#1E1B2E","tertiaryBorderColor":"#A7A3BC","mainBkg":"#F2E9FE","nodeBorder":"#9148D2","nodeTextColor":"#1E1B2E","lineColor":"#AA69E9","textColor":"#857F9E","edgeLabelBackground":"#F9F5FF","clusterBkg":"#F9F5FF","clusterBorder":"#D6B6FB","titleColor":"#762CB1","noteBkgColor":"#FAEECD","noteTextColor":"#1E1B2E","noteBorderColor":"#CD9200","actorBkg":"#F2E9FE","actorBorder":"#9148D2","actorTextColor":"#1E1B2E","actorLineColor":"#AA69E9","signalColor":"#AA69E9","signalTextColor":"#857F9E","labelBoxBkgColor":"#F2E9FE","labelBoxBorderColor":"#9148D2","labelTextColor":"#1E1B2E","loopTextColor":"#857F9E","activationBkgColor":"#E7D5FE","activationBorderColor":"#9148D2","sequenceNumberColor":"#FFFFFF","transitionColor":"#AA69E9","transitionLabelColor":"#857F9E","stateLabelColor":"#1E1B2E","stateBkg":"#F2E9FE","compositeBackground":"#F9F5FF","compositeTitleBackground":"#F2E9FE","attributeBackgroundColorOdd":"#FFFFFF","attributeBackgroundColorEven":"#F9F5FF","relationColor":"#AA69E9","relationLabelBackground":"#F9F5FF","relationLabelColor":"#1E1B2E"}}}%%
-flowchart LR
+flowchart TB
   I["Image loads<br/>pixel width, height"] --> F{"physicalWidth<br/>set?"}
   F -->|yes| P["Size 1:1<br/>from metres"]
   F -->|no| T["Fit inside<br/>max size minus borders"]
@@ -252,6 +258,19 @@ z-fighting. A missing image renders an intentional *Image unavailable* card inst
 
 Each style in `config/frames.ts` sets frame width and depth, mat width, recess, material, colour and mat colour.
 
+## Languages
+
+`src/museum/i18n/languages.ts` is the one list: English and the twenty-two languages of the Eighth Schedule. Everything reads it, the
+admin too. A visitor meets only those with `shown: true`; today that is all of them. Urdu, Kashmiri and Sindhi run from right to
+left; the building, the plan and the sun's day stay as they are.
+
+The words are written in English first (`en.ts`, `more/`, and the config for works and rooms). Each other language lies in `words/<language>.json`;
+`made-from/` keeps the English each text was made from, so a text whose English has changed is found. `node scripts/words/take-in.mjs`
+takes in new words and refuses a text with a fault; `node scripts/words/loose.mjs` finds words typed straight into a page. The letters are served
+from here and fetched only for the language chosen. Reading aloud uses the device's own voice for the language; without one the captions stay as long as they take to read.
+
+All twenty-two are drafts (`draft: true`) until a fluent reader has gone through them, and the museum says so.
+
 ## Reveal wall, skylight and light
 
 | Change | Where | Notes |
@@ -274,7 +293,8 @@ fixtures nearest the visitor with soft cross-fades; every fixture keeps its visi
 | Ray-traced photos | photo mode, `effects/PathTracer.tsx` | hold still and the view is progressively path-traced with three-gpu-pathtracer. The BVH builds in a worker from the zones currently shown. Off by default on every tier; the photo bar's **Ray-trace** toggle opts in; it is turned off where the GPU backend draws it wrongly. Scene builds time out (25 s in the worker, then a main-thread retry, 60 s and it is disabled); *Capture* waits for convergence, so the PNG is the path-traced image; any failure falls back to raster. |
 | Arrival flight | `navigation/ArrivalFlight.tsx` | about 11 s over the lawns and roof lights, through the entrance, with letterbox and title card; first visit per session only. |
 | WebGPU | `?renderer=webgpu`, `utils/renderer.ts` | `three/webgpu` with the TSL sky and WebGPU PMREM; the composer, probes, path tracer and GLSL patches are WebGL-only and skipped. Experimental. |
-| Adaptive quality | `config/quality.ts`, `App.tsx` | `detectInitialTier()` picks the start, or the tier an earlier visit on this browser settled on; the resolution follows the frame rate. A device with headroom is not stepped up during the visit, since a tier change rebuilds the canvas and recompiles every shader: the next visit starts higher, up to the device class's ceiling. Below about 32 fps the museum steps down once, and the next visit starts there. |
+| Adaptive quality | `config/quality.ts`, `App.tsx` | `detectInitialTier()` picks the start, or the tier an earlier visit on this browser settled on; the resolution follows the frame rate. A device with headroom is not stepped up during the visit, since a tier change rebuilds the canvas and recompiles every shader: the next visit starts higher, up to the device class's ceiling. A device that cannot hold about 33 fps drops once to the tier's lower resolution, never below the page's own from Medium up, then steps down one tier, and the next visit starts there. A tier the visitor picks is always drawn in full. |
+| Cloth from close by | `exhibits/fullArtwork.ts` | from Medium up, within 5 m, the original picture of a cloth replaces its reduced copy, and is let go 9 m away; at most eight are held |
 
 | Tier | Shadows | Composer | Spot pool | Texture size | Floor reflections |
 |---|---|---|---:|---:|:---:|
@@ -348,6 +368,8 @@ npm run test:visual -- http://localhost:3000
 | `load-profile.mjs` | load time, long tasks, transfer by type |
 | `live-presence-test.mjs` | presence and a live docent tour across two browsers |
 | `optimize:assets` | meshopt and WebP GLBs into `public/models/opt`, WebP artwork variants, then a render check |
+| `scripts/look/still.mjs`, `scripts/look/fit.mjs` | the opening screen rests and opens at the first click; the loading screen fits every window, in every language |
+| `gallery-fresh.mjs` | what curators publish shows on the gallery page within five minutes |
 | `test:visual` | screenshots against `tests/visual/baseline` ([tests/visual/README.md](../tests/visual/README.md)) |
 
 ## Packages held back
@@ -369,7 +391,7 @@ What GA-101 and the concept note leave open, and what the build chose:
 
 | Topic | Choice |
 |---|---|
-| Scale | v3 scales GA-101's plan to 20 m × 33 m (client request) and keeps its organisation: passage, Galleries A, B and C either side, reveal wall and craft court at the far end |
+| Scale | v3 scales GA-101's plan to 20 m × 33 m and keeps its organisation: passage, Galleries A, B and C either side, reveal wall and craft court at the far end |
 | Heights | gallery 5.6 m clear, reception 3.8 m (compression, then release), partitions 4.4 m so daylight spills over |
 | Passage | 3.2 m clear, 18 m long up the axis |
 | Reveal wall | added on purpose; not in GA-101 |
