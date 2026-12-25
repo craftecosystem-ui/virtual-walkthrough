@@ -23,6 +23,7 @@ code and the bundled defaults in `src/museum/config`.
 | [Live tours, presence, VR and AR](#live-tours-presence-vr-and-ar) | the social and immersive layer |
 | [Validation scripts](#validation-scripts) | screenshots, interaction, load profile, visual regression |
 | [Design assumptions](#design-assumptions) | what GA-101 does not specify |
+| [Looks that stay as they are](#looks-that-stay-as-they-are) | differences from the code's colours that are approved |
 
 ## Controls and URL parameters
 
@@ -362,6 +363,14 @@ What GA-101 and the concept note leave open, and what the build chose:
 | Benches | two per island bay facing the island, two in the craft court |
 | Hand-block tables | beside the hero works |
 | Mounting height | 1.6 m to the centre, as the brief specifies |
+
+## Looks that stay as they are
+
+This differs from the colours written in the code. It was looked at and approved on 25 December 2026 and is to stay: do not mend it in passing.
+
+| What | Where | What is seen |
+|---|---|---|
+| Furniture wood | `src/museum/models/textures.ts:449`, `woodTexture` | the grain is painted with linear colour numbers into an sRGB picture, so teak, oak and dark timber are darker and redder than the tones named in `src/museum/models/modelMaterials.ts` (teak `#86654a` shows as about `#3d2111`) |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
