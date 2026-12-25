@@ -14,6 +14,8 @@ import { Splat } from '@react-three/drei'
 import { Suspense, useEffect, useMemo } from 'react'
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { inWords, loc, useLang, type Lang } from '../i18n'
+import { airy, brush, cutIn, middled, paint, readIn } from '../i18n/paint'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { Builder, cyl, Parts, rbox, useBuilt } from './kit'
 import { MODEL_TIME, useModelMaterials } from './modelMaterials'
@@ -149,24 +151,42 @@ function floorHalo() {
   return haloTex
 }
 
-function cardTexture(title: string, line: string) {
+function cardTexture(title: string, line: string, lang: Lang) {
   const cv = document.createElement('canvas')
   cv.width = 640
   cv.height = 360
   const g = cv.getContext('2d')!
+  const tex = new THREE.CanvasTexture(cv)
+  tex.colorSpace = THREE.SRGBColorSpace
+  tex.anisotropy = 8
+  paint(lang, () => {
+    drawCard(g, title, line, lang)
+    tex.needsUpdate = true
+  })
+  return tex
+}
+
+function drawCard(g: CanvasRenderingContext2D, title: string, line: string, lang: Lang) {
+  const { from } = brush(g, lang)
+  const x = from(44, 640)
+  g.textAlign = 'start'
   g.fillStyle = '#f3ede1'
   g.fillRect(0, 0, 640, 360)
   g.strokeStyle = 'rgba(43,38,33,0.22)'
   g.lineWidth = 2
   g.strokeRect(14, 14, 612, 332)
-  g.fillStyle = '#8a5a3b'
-  g.font = "600 20px Inter, system-ui, sans-serif"
-  g.fillText('P L A C E H O L D E R', 44, 74)
+  if (lang === 'en') {
+    g.fillStyle = '#8a5a3b'
+    g.font = `600 20px ${readIn(lang)}`
+    g.fillText('P L A C E H O L D E R', x, 74)
+  }
   g.fillStyle = '#2b2621'
-  g.font = "500 50px 'Cormorant Garamond', Georgia, serif"
-  g.fillText(title, 44, 146, 552)
+  if (lang === 'en') {
+    g.font = `500 50px ${cutIn(lang)}`
+    g.fillText(title, x, 146, 552)
+  } else middled(g, title, x, 98, 50, (px) => `500 ${px}px ${cutIn(lang)}`, 552, 110)
   g.fillStyle = '#5d544b'
-  g.font = "400 24px Inter, system-ui, sans-serif"
+  g.font = `400 24px ${readIn(lang)}`
   // simple word wrap
   const words = line.split(' ')
   let row = ''
@@ -174,16 +194,12 @@ function cardTexture(title: string, line: string) {
   for (const w of words) {
     const t = row ? `${row} ${w}` : w
     if (g.measureText(t).width > 552) {
-      g.fillText(row, 44, y)
+      g.fillText(row, x, y)
       row = w
-      y += 34
+      y += 34 * airy(lang)
     } else row = t
   }
-  if (row) g.fillText(row, 44, y)
-  const tex = new THREE.CanvasTexture(cv)
-  tex.colorSpace = THREE.SRGBColorSpace
-  tex.anisotropy = 8
-  return tex
+  if (row) g.fillText(row, x, y)
 }
 
 /* ------------------------------------------------------------------ */
@@ -196,14 +212,17 @@ function CapturePlaceholder({ config }: ModelProps) {
   const tableH = num(config, 'tableHeight', 0.86)
   const reach = num(config, 'reach', 0.42)
   const color = str(config, 'glow', '#e6eef5')
-  const title = str(config, 'cardTitle', 'The printer’s place')
-  const line = str(config, 'cardText', 'A figure in light, seated where the printing is done.')
+  const lang = useLang()
+  const ownTitle = str(config, 'cardTitle', '')
+  const ownText = str(config, 'cardText', '')
+  const title = ownTitle ? inWords(lang, ownTitle) : lang === 'en' ? 'The printer’s place' : (loc(config, 'title', lang) ?? config.title)
+  const line = ownText ? inWords(lang, ownText) : lang === 'en' ? 'A figure in light, seated where the printing is done.' : (loc(config, 'description', lang) ?? '')
 
   const figure = useMemo(() => seatedFigure(seat, tableH, reach), [seat, tableH, reach])
   useEffect(() => () => figure.dispose(), [figure])
   const glow = useMemo(() => glowMaterial(color), [color])
   useEffect(() => () => glow.dispose(), [glow])
-  const card = useMemo(() => cardTexture(title, line), [title, line])
+  const card = useMemo(() => cardTexture(title, line, lang), [title, line, lang])
   useEffect(() => () => card.dispose(), [card])
 
   const stool = useBuilt(`artisan-stool|${seat}`, () => {

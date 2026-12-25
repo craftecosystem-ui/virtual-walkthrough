@@ -15,7 +15,7 @@
  *   the shared engine (spatial or surround), after which `soundOn` governs loudness.
  * - Optional light spill: ONE RectAreaLight whose colour follows the picture.
  */
-import { getLang, loc, tr, useLang } from '../i18n'
+import { getLang, loc, tr, useLang, type Lang } from '../i18n'
 import { brush, cutIn, middled, paint, readIn } from '../i18n/paint'
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -263,7 +263,7 @@ function portraitCard(title: string): THREE.Texture {
       g.fillText(spread(tr('maker.meet')), 270, 415, 440)
       g.fillStyle = '#e9dfcc'
       g.font = `500 44px ${cutIn(lang)}`
-      g.fillText(shortTitle(title), 270, 500, 420)
+      g.fillText(title, 270, 500, 420)
       g.fillStyle = 'rgba(233, 223, 204, 0.5)'
       g.font = `400 18px ${readIn(lang)}`
       g.fillText(tr('film.portrait'), 270, 575, 440)
@@ -278,7 +278,11 @@ function portraitCard(title: string): THREE.Texture {
 /** Capitals set wide, as these cards have them in English; other scripts stay joined. */
 const spread = (s: string) => (getLang() === 'en' ? [...s.toUpperCase()].join(' ') : s)
 
-const shortTitle = (title: string) => title.replace(/^Meet the Maker\s*[—-]\s*/i, '')
+const MEET = /^Meet the Maker\s*[—-]\s*/i
+const shortTitle = (cfg: VideoConfig, lang: Lang) => {
+  const own = loc(cfg, 'title', lang) ?? cfg.title
+  return MEET.test(own) ? own.replace(MEET, '') : MEET.test(cfg.title) ? own.replace(/^.*?\s[—–-]\s/, '') : own
+}
 
 function unavailableCard(title: string): THREE.Texture {
   const key = `none|${getLang()}|${title}`
@@ -525,10 +529,11 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
 
   /* ---------------- material / texture selection ---------------- */
   const showVideo = m.hasFrame && m.status !== 'failed' && !!m.texture
-  const title = loc(cfg, 'title', useLang()) ?? cfg.title
+  const lang = useLang()
+  const title = loc(cfg, 'title', lang) ?? cfg.title
   const portrait = cfg.kind === 'portrait'
   const fallback = portrait
-    ? portraitCard(title)
+    ? portraitCard(shortTitle(cfg, lang))
     : (poster?.texture ?? (posterDone && (m.status === 'failed' || !cfg.poster) ? unavailableCard(title) : null))
   const failedNoPoster = m.status === 'failed' && !poster && !portrait
   const map = failedNoPoster ? unavailableCard(title) : showVideo ? m.texture : fallback
@@ -673,7 +678,7 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
         </group>
       )}
       {cfg.screen === 'led-wall' && <LedSeams w={W} h={H} z={depth + 0.0022} />}
-      {portrait && <PortraitStand w={W} h={H} centerHeight={cfg.placement.centerHeight} title={cfg.title} />}
+      {portrait && <PortraitStand w={W} h={H} centerHeight={cfg.placement.centerHeight} title={shortTitle(cfg, lang)} />}
       {glyph && (
         <mesh position={[0, -H / 2 + glyphSize * 0.95, depth + 0.012]} renderOrder={2}>
           <planeGeometry args={[glyphSize, glyphSize]} />
@@ -706,7 +711,7 @@ function PortraitStand({ w, h, centerHeight, title }: { w: number; h: number; ce
         g.font = `600 18px ${readIn(lang)}`
         g.fillText(spread(tr('maker.meet')), from(24, 512), 34, 464)
         g.fillStyle = '#2b2621'
-        middled(g, shortTitle(title), from(24, 512), 84, 40, (px) => `500 ${px}px ${cutIn(lang)}`, 464, 66)
+        middled(g, title, from(24, 512), 84, 40, (px) => `500 ${px}px ${cutIn(lang)}`, 464, 66)
         t.needsUpdate = true
       })
     t.colorSpace = THREE.SRGBColorSpace
