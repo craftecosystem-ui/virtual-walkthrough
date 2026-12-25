@@ -191,6 +191,8 @@
   "info.favAdd": "पसिन्न मे जोड़ू",
   "info.favRemove": "पसिन्न सँ हटाउ",
   "info.favSaved": "सहेजल",
+  "info.listen": "सुनू",
+  "info.listenStop": "सुनब बन्न करू",
   "info.close": "बन्न करू (Esc)",
   "info.inspectBlock": "ठप्पाकेँ 3D मे देखू",
   "info.inspect": "3D मे देखू",

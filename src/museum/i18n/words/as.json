@@ -191,6 +191,8 @@
   "info.favAdd": "প্ৰিয় তালিকাত যোগ কৰক",
   "info.favRemove": "প্ৰিয় তালিকাৰ পৰা আঁতৰাওক",
   "info.favSaved": "ছেভ কৰা হ’ল",
+  "info.listen": "শুনক",
+  "info.listenStop": "শুনা বন্ধ কৰক",
   "info.close": "বন্ধ কৰক (Esc)",
   "info.inspectBlock": "ছপাৰ ব্লকটো 3D-ত চাওক",
   "info.inspect": "3D-ত চাওক",

@@ -191,6 +191,8 @@
   "info.favAdd": "ꯄꯥꯝꯕꯁꯤꯡꯗ ꯍꯥꯞꯆꯤꯟꯕ",
   "info.favRemove": "ꯄꯥꯝꯕꯁꯤꯡꯗꯒꯤ ꯂꯧꯊꯣꯛꯄ",
   "info.favSaved": "ꯁꯦꯚ ꯇꯧꯔꯦ",
+  "info.listen": "ꯃꯈꯣꯜ ꯇꯥꯕ",
+  "info.listenStop": "ꯃꯈꯣꯜ ꯇꯥꯕ ꯂꯦꯞꯄ",
   "info.close": "ꯊꯤꯡꯕ (Esc)",
   "info.inspectBlock": "ꯅꯝꯅꯕ ꯕ꯭ꯂꯣꯛ 3D ꯗ ꯌꯦꯡꯕ",
   "info.inspect": "3D ꯗ ꯌꯦꯡꯕ",

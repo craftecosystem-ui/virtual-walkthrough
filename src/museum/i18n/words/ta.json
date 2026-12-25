@@ -191,6 +191,8 @@
   "info.favAdd": "பிடித்தவற்றில் சேர்",
   "info.favRemove": "பிடித்தவற்றிலிருந்து நீக்கு",
   "info.favSaved": "சேமிக்கப்பட்டது",
+  "info.listen": "கேள்",
+  "info.listenStop": "கேட்பதை நிறுத்து",
   "info.close": "மூடு (Esc)",
   "info.inspectBlock": "அச்சுக்கட்டையை 3D இல் ஆராய்ந்து பார்",
   "info.inspect": "3D இல் ஆராய்ந்து பார்",

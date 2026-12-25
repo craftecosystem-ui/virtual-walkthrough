@@ -191,6 +191,8 @@
   "info.favAdd": "मनपर्नेमा थप्नुहोस्",
   "info.favRemove": "मनपर्नेबाट हटाउनुहोस्",
   "info.favSaved": "सेभ भयो",
+  "info.listen": "सुन्नुहोस्",
+  "info.listenStop": "सुन्न बन्द गर्नुहोस्",
   "info.close": "बन्द गर्नुहोस् (Esc)",
   "info.inspectBlock": "छपाइको ठप्पा 3D मा हेर्नुहोस्",
   "info.inspect": "3D मा हेर्नुहोस्",

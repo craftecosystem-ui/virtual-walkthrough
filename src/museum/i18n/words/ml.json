@@ -191,6 +191,8 @@
   "info.favAdd": "പ്രിയപ്പെട്ടവയിൽ ചേർക്കുക",
   "info.favRemove": "പ്രിയപ്പെട്ടവയിൽനിന്ന് നീക്കുക",
   "info.favSaved": "സേവ് ചെയ്തു",
+  "info.listen": "കേൾക്കുക",
+  "info.listenStop": "കേൾക്കുന്നത് നിർത്തുക",
   "info.close": "അടയ്ക്കുക (Esc)",
   "info.inspectBlock": "മുദ്രണ അച്ച് 3D-യിൽ പരിശോധിക്കുക",
   "info.inspect": "3D-യിൽ പരിശോധിക്കുക",

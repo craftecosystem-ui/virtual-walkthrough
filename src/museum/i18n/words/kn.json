@@ -191,6 +191,8 @@
   "info.favAdd": "ಮೆಚ್ಚಿನವುಗಳಿಗೆ ಸೇರಿಸಿ",
   "info.favRemove": "ಮೆಚ್ಚಿನವುಗಳಿಂದ ತೆಗೆದುಹಾಕಿ",
   "info.favSaved": "ಉಳಿಸಲಾಗಿದೆ",
+  "info.listen": "ಆಲಿಸಿ",
+  "info.listenStop": "ಆಲಿಸುವುದನ್ನು ನಿಲ್ಲಿಸಿ",
   "info.close": "ಮುಚ್ಚಿ (Esc)",
   "info.inspectBlock": "ಮರದ ಅಚ್ಚನ್ನು 3Dಯಲ್ಲಿ ಪರಿಶೀಲಿಸಿ",
   "info.inspect": "3Dಯಲ್ಲಿ ಪರಿಶೀಲಿಸಿ",

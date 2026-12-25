@@ -19,6 +19,8 @@ const OUT = [
   // the curators' studio and the tools of the staff
   /^src\/museum\/models\/propSchemas\.ts$/,
   /^src\/museum\/staff\//,
+  // Sutradhar: its screens, the review bar and the way there, which only curators read
+  /^src\/museum\/(sutradhar\/|office\.ts$)/,
 ]
 /** Words that stay, by file: names, keys of the keyboard, and what only the staff or a machine reads. */
 const STAYS = {

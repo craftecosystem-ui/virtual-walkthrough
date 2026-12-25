@@ -191,6 +191,8 @@
   "info.favAdd": "आवडत्यांमध्ये जोडा",
   "info.favRemove": "आवडत्यांमधून काढा",
   "info.favSaved": "सेव्ह केले",
+  "info.listen": "ऐका",
+  "info.listenStop": "ऐकणे थांबवा",
   "info.close": "बंद करा (Esc)",
   "info.inspectBlock": "छपाईचा ठसा 3D मध्ये तपासा",
   "info.inspect": "3D मध्ये निरखून पाहा",
