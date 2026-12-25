@@ -1,7 +1,6 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { EXHIBITION_TITLE } from '../src/museum/config/infographics'
-import { en } from '../src/museum/i18n/en'
 import { figuresIn, LANGS, loc, numberIn } from '../src/museum/i18n/core'
 import { home } from '../src/museum/i18n/more/home'
 import { alternates, spoken, type Search } from '../src/museum/i18n/page'
