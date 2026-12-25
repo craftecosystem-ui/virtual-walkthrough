@@ -83,6 +83,19 @@ html:not(:lang(en)) .ui-entry__title {
 .ui-root .ui-icon-btn:focus-visible {
   outline-offset: -2px;
 }
+/* in the drawing of the plan a pixel is a metre: the room's own edge is drawn instead of a frame round it */
+.ui-root .ui-map__zone:focus-visible,
+html.a11y-contrast .ui-root .ui-map__zone:focus-visible {
+  outline: none;
+  box-shadow: none;
+  stroke: var(--accent);
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+}
+html.a11y-contrast .ui-root .ui-map__zone:focus-visible {
+  stroke: #000;
+  stroke-width: 3.5px;
+}
 
 /* ------------------------------------------------------------------ */
 /* Language switch (entry screen / settings)                           */

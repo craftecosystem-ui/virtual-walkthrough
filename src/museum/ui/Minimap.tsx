@@ -211,7 +211,11 @@ export function Minimap() {
                     aria-label={t(isClosed(z.id) ? 'rooms.closed' : 'map.goTo', { room: zoneName(z.id, lang) })}
                     aria-current={isCur ? 'location' : undefined}
                     aria-disabled={isClosed(z.id) || undefined}
-                    onClick={() => go(z)}
+                    onClick={(e) => {
+                      // whoever clicked walks on with the keys: the frame is for those who chose the room with the keyboard
+                      if (e.detail) e.currentTarget.blur()
+                      go(z)
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
