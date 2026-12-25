@@ -45,10 +45,17 @@ jobs:
       # Unit tests (tests/unit): no database, a few seconds.
       - run: npm test
 
+  entry:
+    name: opening screen
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/entry.yml
+
   migrate:
     name: database migrations (production)
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: verify
+    needs: [verify, entry]
     runs-on: ubuntu-latest
     concurrency: db-migrate-production
     steps:
@@ -69,7 +76,7 @@ jobs:
   production:
     name: deploy production
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: [verify, migrate]
+    needs: [verify, entry, migrate]
     runs-on: ubuntu-latest
     concurrency:
       group: vercel-production

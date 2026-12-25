@@ -1,0 +1,34 @@
+name: entry
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  still:
+    name: ${{ matrix.lang }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [en, ta, ml, ur, ks, sat]
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      CHROME_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: start production server
+        run: |
+          nohup npm run start -- -p 3000 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do curl -fsS http://localhost:3000/robots.txt >/dev/null && exit 0; sleep 2; done
+          cat next-start.log; exit 1
+      - run: node scripts/look/still.mjs http://localhost:3000 --langs=${{ matrix.lang }} --pages=2
