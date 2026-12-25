@@ -6,8 +6,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { MUSEUM } from '../config/museum'
+import { chooseWork } from '../interaction/choose'
 import { interactiveItems } from '../interaction/registry'
-import { useMuseum, type SelectionKind } from '../state/store'
+import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
 import { route } from './focus'
@@ -289,28 +290,13 @@ export function VisitorController() {
     proximityTimer.current += dt
     if (proximityTimer.current > 0.25) {
       proximityTimer.current = 0
-      let best: { kind: SelectionKind; id: string; title: string } | null = null
-      let bestScore = Infinity
-      const fx = -sinY
-      const fz = -cosY
-      for (const it of interactiveItems.values()) {
-        const dx = it.center[0] - visitor.x
-        const dz = it.center[2] - visitor.z
-        const dist = Math.hypot(dx, dz)
-        if (dist > 3.4 || dist < 0.2) continue
-        // Visitor must be on the display side and roughly facing it.
-        if (-(dx * it.normal[0] + dz * it.normal[2]) < 0.25) continue
-        const facing = (dx * fx + dz * fz) / dist
-        if (facing < 0.55) continue
-        const ox = it.center[0] + it.normal[0] * 0.35
-        const oz = it.center[2] + it.normal[2] * 0.35
-        if (segmentBlocked(visitor.x, visitor.z, ox, oz, (c) => c.id.startsWith('table-') || c.id.startsWith('bench'))) continue
-        const score = dist * (2 - facing)
-        if (score < bestScore) {
-          bestScore = score
-          best = { kind: it.kind, id: it.id, title: it.title }
-        }
-      }
+      const work = chooseWork(
+        interactiveItems.values(),
+        { x: visitor.x, y: V.eyeHeight, z: visitor.z, yaw: visitor.yaw, pitch: visitor.pitch },
+        st.nearby,
+        (it) => segmentBlocked(visitor.x, visitor.z, it.center[0] + it.normal[0] * 0.35, it.center[2] + it.normal[2] * 0.35, (c) => c.id.startsWith('table-') || c.id.startsWith('bench')),
+      )
+      const best = work && { kind: work.kind, id: work.id, title: work.title }
       const cur = st.nearby
       if ((cur?.id ?? null) !== (best?.id ?? null) || cur?.kind !== best?.kind) st.setNearby(best)
     }
