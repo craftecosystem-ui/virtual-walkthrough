@@ -165,8 +165,8 @@ Visitors can switch tiers from the HUD at any time.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=nextjs,react,ts,threejs,nodejs,postgres,supabase,sqlite,aws,vercel,githubactions&theme=dark&perline=11">
-    <img src="https://skillicons.dev/icons?i=nextjs,react,ts,threejs,nodejs,postgres,supabase,sqlite,aws,vercel,githubactions&theme=light&perline=11" alt="Next.js, React, TypeScript, Three.js, Node.js, Postgres, Supabase, SQLite, AWS, Vercel, GitHub Actions">
+    <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=nextjs%2Creact%2Cts%2Cthreejs%2Cnodejs%2Cpostgres%2Csupabase%2Csqlite%2Caws%2Cvercel%2Cgithubactions&theme=dark&perline=11">
+    <img src="https://skillicons.dev/icons?i=nextjs%2Creact%2Cts%2Cthreejs%2Cnodejs%2Cpostgres%2Csupabase%2Csqlite%2Caws%2Cvercel%2Cgithubactions&theme=light&perline=11" alt="Next.js, React, TypeScript, Three.js, Node.js, Postgres, Supabase, SQLite, AWS, Vercel, GitHub Actions">
   </picture>
 </p>
 

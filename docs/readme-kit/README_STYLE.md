@@ -111,13 +111,14 @@ badge URL and sit last.
 ```html
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,py,fastapi,postgres,prisma,kotlin,androidstudio,aws,terraform,docker,githubactions,vercel&theme=dark&perline=15">
-    <img src="https://skillicons.dev/icons?i=nextjs,react,ts,tailwind,py,fastapi,postgres,prisma,kotlin,androidstudio,aws,terraform,docker,githubactions,vercel&theme=light&perline=15" alt="Next.js, React, TypeScript, Tailwind, Python, FastAPI, Postgres, Prisma, Kotlin, Android, AWS, Terraform, Docker, GitHub Actions, Vercel">
+    <source media="(prefers-color-scheme: dark)" srcset="https://skillicons.dev/icons?i=nextjs%2Creact%2Cts%2Ctailwind%2Cpy%2Cfastapi%2Cpostgres%2Cprisma%2Ckotlin%2Candroidstudio%2Caws%2Cterraform%2Cdocker%2Cgithubactions%2Cvercel&theme=dark&perline=15">
+    <img src="https://skillicons.dev/icons?i=nextjs%2Creact%2Cts%2Ctailwind%2Cpy%2Cfastapi%2Cpostgres%2Cprisma%2Ckotlin%2Candroidstudio%2Caws%2Cterraform%2Cdocker%2Cgithubactions%2Cvercel&theme=light&perline=15" alt="Next.js, React, TypeScript, Tailwind, Python, FastAPI, Postgres, Prisma, Kotlin, Android, AWS, Terraform, Docker, GitHub Actions, Vercel">
   </picture>
 </p>
 ```
 
-One row. Only what the repo really runs.
+One row. Only what the repo really runs. Write `%2C` between the icons: a `srcset` ends its address at a comma, so in dark
+mode github.com would show the first icon only.
 
 ## 3. Tokens
 
