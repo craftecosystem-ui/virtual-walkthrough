@@ -769,6 +769,7 @@ button {
 /* Bottom sheet on phones / portrait tablets */
 @media (max-width: 720px) {
   .ui-info {
+    z-index: 6;
     top: auto;
     left: calc(var(--safe-l) + 8px);
     right: calc(var(--safe-r) + 8px);
