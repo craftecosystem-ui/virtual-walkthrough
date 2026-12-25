@@ -1704,7 +1704,8 @@
   position: relative;
   z-index: 5;
   margin: 0;
-  padding: 0.7rem 1.25rem;
+  /* the menu lies over the top of the page: the notice stands below it */
+  padding: calc(var(--lp-nav-h) + 0.35rem) 1.25rem 0.8rem;
   background: var(--lp-accent-2);
   color: var(--lp-light);
   font-size: 0.95rem;
