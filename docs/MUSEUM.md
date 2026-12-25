@@ -22,6 +22,7 @@ code and the bundled defaults in `src/museum/config`.
 | [Performance](#performance) | draw calls, video sampling, the sky, light counts |
 | [Live tours, presence, VR and AR](#live-tours-presence-vr-and-ar) | the social and immersive layer |
 | [Validation scripts](#validation-scripts) | screenshots, interaction, load profile, visual regression |
+| [Packages held back](#packages-held-back) | what is not at its newest release, and why |
 | [Design assumptions](#design-assumptions) | what GA-101 does not specify |
 | [Looks that stay as they are](#looks-that-stay-as-they-are) | differences from the code's colours that are approved |
 
@@ -348,6 +349,19 @@ npm run test:visual -- http://localhost:3000
 | `live-presence-test.mjs` | presence and a live docent tour across two browsers |
 | `optimize:assets` | meshopt and WebP GLBs into `public/models/opt`, WebP artwork variants, then a render check |
 | `test:visual` | screenshots against `tests/visual/baseline` ([tests/visual/README.md](../tests/visual/README.md)) |
+
+## Packages held back
+
+Looked up on 25 December 2026. The other packages are at their newest releases; these wait, each for the reason given.
+Look at the last column before raising one.
+
+| Package | Stays at | Newest | Why | Can move when |
+|---|---|---|---|---|
+| `three`, `@types/three` | 0.187 | 0.188 | [postprocessing 6.39.6](https://github.com/pmndrs/postprocessing/releases/tag/v6.39.6), its newest stable release, asks for three below 0.188 | postprocessing allows it. Then look at the night sky first: 0.188 no longer has the shader lines that `src/museum/lighting/nightSky.ts` replaces. Hemisphere and ambient light reflect in it, so rooms turn brighter |
+| `three-gpu-pathtracer` | 0.0.28 | 0.0.31 | [0.0.29](https://github.com/gkjohnson/three-gpu-pathtracer/releases/tag/v0.0.29) removes `WebGLPathTracer`, which `effects/PathTracer.tsx` uses; `xatlas-web` stays with it | ray-traced photos are rewritten for the new renderer |
+| `typescript` (TypeScript 6, for ESLint and `next build`) | 6.0 | 7.1 | [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint/issues/13457) allows only versions below 6.1 | typescript-eslint works with TypeScript 7 |
+| `puppeteer` in `readme-check.yml` | 25 | 26 | mermaid-cli 12.2.0 asks for puppeteer 25 | mermaid-cli allows 26 |
+| `mermaid` in `readme-check.yml` | 12.2.0 | 13 | mermaid-cli 12.2.0 asks for mermaid 12 | mermaid-cli allows 13 and github.com ships it |
 
 ## Design assumptions
 
