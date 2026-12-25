@@ -1664,6 +1664,10 @@
 .lp:is(:lang(ur), :lang(ks)) :is(h1, h2, h3, h4, .lp-hero__sub, .lp-lede, .lp-intro__lead, .lp-space__name, .lp-exh__title, .lp-group__name, .lp-closing__title, .lp-foot__title, .lp-menu__links a) {
   line-height: 1.95;
 }
+/* a room's name in Nastaliq stands clear of the picture over it */
+.lp:is(:lang(ur), :lang(ks)) .lp-space__meta {
+  margin-top: 30px;
+}
 .lp:is(:lang(ur), :lang(ks)) :is(.lp-eyebrow, .lp-hero__kicker) {
   margin-bottom: clamp(26px, 3.6vw, 52px) !important;
 }
