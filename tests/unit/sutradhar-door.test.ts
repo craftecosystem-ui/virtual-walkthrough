@@ -39,14 +39,16 @@ test('without the setting nothing is different', () => {
 })
 test('with it /sutradhar and all below go to the one deployment, and nothing else does', () => {
   assert.ok(on.ok, on.said)
-  const r = on.read, [rule, ...more] = r.rewrites.beforeFiles, match = getPathMatch(rule.source, opts)
-  assert.deepEqual(more, []); assert.equal(r.office, '/sutradhar'); assert.deepEqual(r.env, { NEXT_PUBLIC_SUTRADHAR_HERE: '1' })
+  const r = on.read, rules = r.rewrites.beforeFiles, taker = (p: string) => rules.find((x) => getPathMatch(x.source, opts)(p))
+  // an empty :path* would become "/sutradhar/" on Vercel, and go round for ever
+  assert.deepEqual(rules.map((x) => x.source), ['/sutradhar', '/sutradhar/:path+']); assert.equal(rules[0].destination, 'https://office.example.org/sutradhar'); assert.equal(r.office, '/sutradhar'); assert.deepEqual(r.env, { NEXT_PUBLIC_SUTRADHAR_HERE: '1' })
   for (const p of ['/sutradhar', '/sutradhar/stone/content', '/sutradhar/_next/static/a.js', '/sutradhar/api/v1/me']) {
-    const params = match(p); assert.ok(params, p)
+    const rule = taker(p); assert.ok(rule, p)
+    const params = getPathMatch(rule.source, opts)(p) || {}
     const to = prepareDestination({ appendParamsToQuery: false, destination: rule.destination, params, query: {} })
     assert.equal(to.parsedDestination.hostname, 'office.example.org'); assert.equal(to.newUrl, p)
   }
-  for (const p of ['/', '/gallery', '/admin', '/sutradhars', '/api/content', '/x/sutradhar']) assert.equal(match(p), false, p)
+  for (const p of ['/', '/gallery', '/admin', '/sutradhars', '/api/content', '/x/sutradhar']) assert.equal(taker(p), undefined, p)
   assert.deepEqual({ ...r.rewrites, beforeFiles: [] }, off.read.rewrites)
 })
 test('its pages keep their own headers, every other page has this site’s', () => {
