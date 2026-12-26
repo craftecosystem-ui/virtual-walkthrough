@@ -11,6 +11,7 @@ import { interactiveItems } from '../interaction/registry'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
+import { inSteps } from './pace'
 import { route } from './focus'
 import { legOf } from './way'
 import { setting } from '../sutradhar/settings'
@@ -178,10 +179,7 @@ export function VisitorController() {
     [],
   )
 
-  useFrame((_, rawDt) => {
-    // In WebXR the headset owns the camera; src/museum/xr/VRRig.tsx drives `visitor` instead.
-    if (gl.xr.isPresenting) return
-    const dt = Math.min(rawDt, 0.05)
+  const step = (dt: number) => {
     const st = useMuseum.getState()
     const L = look.current
     const frozen = visitor.frozen || st.inspecting !== null || st.phase !== 'entered'
@@ -300,6 +298,12 @@ export function VisitorController() {
       const cur = st.nearby
       if ((cur?.id ?? null) !== (best?.id ?? null) || cur?.kind !== best?.kind) st.setNearby(best)
     }
+  }
+
+  useFrame((_, passed) => {
+    // In WebXR the headset owns the camera; src/museum/xr/VRRig.tsx drives `visitor` instead.
+    if (gl.xr.isPresenting) return
+    inSteps(passed, step)
   })
 
   return null
