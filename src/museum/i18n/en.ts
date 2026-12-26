@@ -571,7 +571,7 @@ export const en = {
   'panel.impression': 'IMPRESSION',
   'panel.dye.indigo': 'Indigo',
   'panel.dye.madder': 'Madder',
-  'panel.dye.ochre': 'Ochre',
+  'panel.dye.ochre': 'Yellow',
   'exhibit.open': 'Click to inspect in 3D',
   'film.portrait': 'Portrait film',
   'film.unavailable': 'Film unavailable',

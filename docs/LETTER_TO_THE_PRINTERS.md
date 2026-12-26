@@ -7,7 +7,7 @@ Your textiles hang in our online museum of hand block printing: https://hand-blo
 Could you help with these questions? A few words for each are enough, in any language, written or as a voice message. Please skip whatever does not apply to you.
 
 1. Our hall shows four dye vats. The fourth is dark brown and has no name. Which bath could it be, what is it made from, and what colour does the cloth have when it comes out?
-2. The third vat is called "Ochre". Do you dye this colour in a vat? What do you make it from?
+2. The third vat is called "Ochre". Do you dye this colour in a vat? Is it made from an earth or from a plant, and which one?
 3. Which dyes do you use today for blue, red and yellow? Are they from plants, synthetic, or both?
 4. How do you make your black and red printing pastes?
 5. How do you write the names of these pastes, syahi and begar, in your own script?

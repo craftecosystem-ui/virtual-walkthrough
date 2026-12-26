@@ -83,7 +83,7 @@ export const NOTES: Record<string, string> = {
   'panel.craft': 'painted: the handwork',
   'panel.impression': 'the print a stamp leaves',
   'panel.dye.madder': 'a red dye from a root',
-  'panel.dye.ochre': 'a yellow earth',
+  'panel.dye.ochre': 'a colour, under a bowl of dye',
   'film.portrait': 'a film about one person',
   'board.kicker': 'a room for reading, in capitals',
   'sign.wayfinding': 'heading of a signpost: the way to the rooms',
