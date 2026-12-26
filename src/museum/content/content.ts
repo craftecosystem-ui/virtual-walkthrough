@@ -13,6 +13,7 @@ import { SCENE_OBJECTS } from '../config/objects'
 import { AMENITY_OBJECTS } from '../config/amenities'
 import { VIDEOS } from '../config/videos'
 import { SURFACES } from '../config/layout'
+import { giveWay } from './giveWay'
 import type { MuseumContent } from './types'
 import { ARTISANS, SEED_ARTISAN_LINKS, type Artisan } from './artisans'
 import { CURRENT_EXHIBITION, isHexColor, TOUR_OVERRIDE, type ExhibitionInfo } from './exhibition'
@@ -64,7 +65,13 @@ function replace<T>(target: T[], next: T[] | undefined) {
   target.splice(0, target.length, ...ok)
 }
 
-export function applyContent(c: Partial<MuseumContent>) {
+/** The code's own texts, taken before any saved content is laid over them. */
+let own: (MuseumContent & { artisans: Artisan[] }) | undefined
+
+/** `asSaved`: a page a curator opened to see the saved texts shows them unchanged. */
+export function applyContent(saved: Partial<MuseumContent>, asSaved = false) {
+  own ??= { ...bundledContent(), artisans: structuredClone(ARTISANS) }
+  const c = asSaved ? saved : giveWay(saved, own)
   replace(ARTWORKS, c.artworks)
   replace(EXHIBITS, c.exhibits)
   replace(INFOGRAPHICS, c.infographics)
@@ -109,7 +116,7 @@ export async function loadContent(exhibition?: string | number, timeoutMs = 6000
     if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return contentSource
     const data = (await res.json()) as Partial<MuseumContent>
     if (!Array.isArray(data.artworks)) return contentSource
-    applyContent(data)
+    applyContent(data, !!asked)
     await applyValues((data as { values?: unknown }).values, CURRENT_EXHIBITION.id)
     drafts = (data as { preview?: unknown }).preview
     contentSource = 'server'

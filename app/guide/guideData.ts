@@ -12,6 +12,7 @@ import { SURFACES, surfacePoint, zoneAt, type SurfaceId, type ZoneId } from '../
 import type { SceneObjectConfig } from '../../src/museum/config/objects'
 import type { VideoConfig } from '../../src/museum/config/videos'
 import { bundledContent } from '../../src/museum/content/content'
+import { giveWay } from '../../src/museum/content/giveWay'
 import type { MuseumContent } from '../../src/museum/content/types'
 import { SITE } from '../../src/site'
 import { getContent } from '../../src/server/contentStore'
@@ -56,7 +57,7 @@ export async function loadGuideContent(): Promise<GuideContent> {
     ])
     if (!Array.isArray(doc.artworks)) throw new Error('malformed content')
     const bundled = bundledContent()
-    const c = doc as unknown as GuideContent
+    const c = giveWay(doc as unknown as GuideContent, bundled)
     hideWorks(values, { artworks: c.artworks, exhibits: c.exhibits ?? [], infographics: c.infographics ?? [], videos: c.videos ?? [], objects: c.objects ?? [] })
     return {
       ...c,
