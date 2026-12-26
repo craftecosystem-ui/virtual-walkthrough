@@ -249,7 +249,7 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   ctx.fillText(translate(lang, 'panel.craft'), from(m(pad) + numW + m(0.16 * u), wide), m(y - 0.02 * u))
 
   // Title
-  y += 0.15 * u * airy(lang)
+  y += (0.15 * airy(lang) + (airy(lang) > 1.5 ? 0.05 : 0)) * u
   ctx.fillStyle = INK
   setFont(ctx, 500, m(0.115 * u), SERIF, -0.005)
   const titleLines = wrap(ctx, loc(cfg, 'title', lang) ?? cfg.title, m(innerW))
