@@ -13,7 +13,7 @@ const OUT = [
   /^src\/museum\/i18n\//,
   /^app\/(admin|api|media)\//,
   // what stands beside the works: i18n/works.ts gathers every text of these that a visitor can meet
-  /^src\/museum\/config\/(artworks|exhibits|infographics|videos|objects|tour|amenities|sourcedTextiles|workshopTextiles)\.ts$/,
+  /^src\/museum\/config\/(artworks|exhibits|infographics|panelTexts|videos|objects|tour|amenities|sourcedTextiles|workshopTextiles)\.ts$/,
   // names of walls and rooms for the curators' studio; visitors read zone.* of en.ts
   /^src\/museum\/config\/layout\.ts$/,
   // the curators' studio and the tools of the staff
