@@ -10,10 +10,10 @@ Could you help with these questions? A few words for each are enough, in any lan
 2. The third vat is called "Ochre". Do you dye this colour in a vat? What do you make it from?
 3. Which dyes do you use today for blue, red and yellow? Are they from plants, synthetic, or both?
 4. How do you make your black and red printing pastes?
-5. We describe the work in this order: wash the cloth, treat it with harda, print, let it rest, wash, dye, wash again. Is that right for your prints? What would you change?
-6. Who carves your blocks, where, and from which wood?
-7. Do you keep old blocks? How old is the oldest, and does it have a story?
-8. Do you print sitting at a low table or standing at a long one?
+5. How do you write the names of these pastes, syahi and begar, in your own script?
+6. We describe the work in this order: wash the cloth, treat it with harda, print, let it rest, wash, dye, wash again. Is that right for your prints? What would you change?
+7. Who carves your blocks, where, and from which wood?
+8. Do you keep old blocks? How old is the oldest, and does it have a story?
 9. Where do you wash your cloth, and do you beat it on stone or on wood?
 10. Which cloth do you print on, and where does it come from?
 

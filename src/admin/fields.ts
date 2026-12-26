@@ -193,7 +193,7 @@ export const FIELDS: Record<ContentCollection, FieldDef[]> = {
     { path: 'position', label: 'Position [x, y, z] (m)', type: 'vec3', group: 'Placement' },
     num('rotationDeg', 'Rotation (°)', 'Placement', 1),
     { path: 'zone', label: 'Zone', type: 'select', group: 'Placement', options: ZONE_IDS, optionLabels: Object.fromEntries(ZONE_NAMES) },
-    { path: 'interactive', label: 'Clickable (info panel)', type: 'checkbox', group: 'Flags' },
+    { path: 'interactive', label: 'Clickable (info panel)', type: 'checkbox', group: 'Flags', hint: 'The panel opens only when there is a description or a link.' },
     { path: 'inspectable', label: 'Inspectable in 3D viewer', type: 'checkbox', group: 'Flags' },
     { path: 'props', label: 'Model settings', type: 'props', group: 'Display', hint: 'Settings of the built-in model. Empty fields use the model’s default.' },
     placeholder,
