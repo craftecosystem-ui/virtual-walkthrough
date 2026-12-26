@@ -157,7 +157,7 @@ flowchart TD
 The starting tier comes from `detectInitialTier()` (pointer, screen, memory and the WebGL renderer string, or the
 tier an earlier visit settled on). A tier change rebuilds the canvas and recompiles every shader, so a device with
 headroom starts higher on its next visit rather than mid-walk; one that cannot hold its frame rate
-first draws at the tier's lower resolution, never below the page's own from Medium up, and then steps down once.
+draws at the tier's lower resolution, never below the page's own from Medium up, and its next visit starts one tier lower.
 A tier that a visitor picks is always drawn in full.
 Visitors can switch tiers from the HUD at any time.
 

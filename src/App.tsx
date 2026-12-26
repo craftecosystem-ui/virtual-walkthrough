@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import * as THREE from 'three'
 import { LIGHTING } from './museum/config/lighting'
 import { MUSEUM } from './museum/config/museum'
-import { autoCeiling, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, resolutionRange, withDevOverrides } from './museum/config/quality'
+import { autoBounds, autoCeiling, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTier, resolutionRange, withDevOverrides } from './museum/config/quality'
 import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
@@ -36,7 +36,8 @@ window.__museum = { teleport, visitor, store: useMuseum }
  *  • a device with headroom is not stepped UP during the visit: a tier change remounts the canvas
  *    and recompiles every shader, a freeze just after the visitor walked in. The higher tier (up to
  *    the device-class ceiling) is remembered and the next visit starts on it (config/quality.ts),
- *  • a device still too slow at the lower resolution steps DOWN one tier, once, and the next visit starts there too.
+ *  • a device still too slow at the lower resolution is not stepped DOWN during the visit either: nobody is held up for
+ *    seconds in the middle of a walk. The next visit starts one tier lower.
  */
 const adaptive = { declined: false }
 
@@ -65,7 +66,7 @@ function AdaptiveQuality({ full, low, spare, onSpare }: { full: number; low: num
       key={spare ? 'spare' : 'full'}
       ms={400}
       iterations={6}
-      bounds={(refresh) => [Math.min(34, refresh * 0.55), Math.max(55, refresh * 0.95)]}
+      bounds={autoBounds}
       flipflops={4}
       onIncline={() => {
         const i = QUALITY_ORDER.indexOf(useMuseum.getState().tier)
@@ -78,12 +79,10 @@ function AdaptiveQuality({ full, low, spare, onSpare }: { full: number; low: num
           onSpare()
           return
         }
-        const st = useMuseum.getState()
-        const i = QUALITY_ORDER.indexOf(st.tier)
+        const i = QUALITY_ORDER.indexOf(useMuseum.getState().tier)
         if (i <= 0 || adaptive.declined) return
         adaptive.declined = true
         rememberAutoTier(QUALITY_ORDER[i - 1])
-        st.setTier(QUALITY_ORDER[i - 1])
       }}
     />
   )

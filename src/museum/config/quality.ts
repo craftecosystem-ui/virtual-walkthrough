@@ -4,7 +4,7 @@
  * Progressive strategy: every tier is stable rasterised PBR. Higher tiers add
  * shadow resolution, ambient occlusion, bloom on emissive fixtures and
  * real-time planar floor reflections. "auto" starts at a device-appropriate
- * tier and steps down if the frame rate stays low.
+ * tier; if the frame rate stays low, the next visit starts one tier lower.
  */
 
 import { setting } from '../sutradhar/settings'
@@ -217,12 +217,11 @@ function ownTier(): QualityTier {
 export type GpuClass = 'integrated' | 'discrete' | 'flagship' | 'unknown'
 
 /** Coarse GPU class from the WebGL renderer string (used for the starting tier and the auto ceiling). */
-export function gpuClass(): GpuClass {
-  const r = gpuRenderer()
+export function gpuClass(r = gpuRenderer()): GpuClass {
   if (!r) return 'unknown'
   if (/rtx\s?(20[6-9]0|30\d0|40\d0|50\d0)|rx\s?(6[7-9]\d0|7[6-9]\d0|9\d{3})|radeon pro w\d|apple m\d\s?(pro|max|ultra)|arc a7/i.test(r)) return 'flagship'
-  if (/nvidia|geforce|quadro|rtx|radeon rx|radeon pro|arc a|apple m\d/i.test(r)) return 'discrete'
-  if (isIntegratedGPU()) return 'integrated'
+  if (/nvidia|geforce|quadro|rtx|radeon(\s?\(tm\))? (rx(?! vega \d+ graphics)|pro)|arc a|apple m\d/i.test(r)) return 'discrete'
+  if (isIntegratedGPU(r)) return 'integrated'
   return 'unknown'
 }
 
@@ -256,11 +255,13 @@ export function gpuRenderer(): string {
   return gpuName
 }
 
-function isIntegratedGPU() {
-  const r = gpuRenderer()
-  if (/nvidia|geforce|quadro|rtx|radeon rx|radeon pro|arc a/i.test(r)) return false
-  return /intel|iris|uhd|mali|adreno|powervr|swiftshader|llvmpipe|microsoft basic/i.test(r)
+const BUILT_IN_RADEON = /radeon(\s?\(tm\))? (graphics|vega|r[2-7] graphics|\d{3}m\b)|vega \d+ graphics/i
+
+function isIntegratedGPU(r: string) {
+  return BUILT_IN_RADEON.test(r) || /intel|iris|uhd|mali|adreno|powervr|swiftshader|llvmpipe|microsoft basic/i.test(r)
 }
+
+export const autoBounds = (refresh: number): [slow: number, quick: number] => [Math.max(24, Math.min(34, refresh * 0.55)), Math.max(55, refresh * 0.95)]
 
 /**
  * Dev-only profiling overrides, e.g. `?quality=high&fx=0&shadows=0&area=0&ao=0&dpr=1`.
