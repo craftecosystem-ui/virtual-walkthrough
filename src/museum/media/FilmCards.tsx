@@ -13,19 +13,23 @@ const SHARE = 0.78
 const HIGH = FRAME * SHARE
 const TOP = (FRAME - HIGH) / 2
 
+const CALM = [0.375, 0.775] as const
+
 const TONES = {
   light: { ink: '#1a2142', small: '#1a2142', rule: 'rgba(26,33,66,0.5)', cloth: 'rgba(222,213,195,0.94)', swell: 1 },
   dark: { ink: '#f3ecdf', small: 'rgba(243,236,223,0.92)', rule: 'rgba(214,190,150,0.55)', cloth: 'rgba(11,17,36,0.9)', swell: 0 },
 } as const
 
-function soften(g: CanvasRenderingContext2D, cloth: string, wide: number) {
+function soften(g: CanvasRenderingContext2D, cloth: string, wide: number, printed: number) {
+  const foot = Math.min(CALM[1], printed)
+  if (foot <= CALM[0]) return
   const away = WIDE * 2
   g.save()
   g.shadowColor = cloth
   g.shadowBlur = FRAME * 0.08
   g.shadowOffsetX = away
   g.fillStyle = '#000'
-  g.fillRect((WIDE - wide) / 2 - away, FRAME * 0.375 - TOP, wide, FRAME * 0.4)
+  g.fillRect((WIDE - wide) / 2 - away, FRAME * CALM[0] - TOP, wide, FRAME * (foot - CALM[0]))
   g.restore()
 }
 
@@ -40,13 +44,13 @@ function drawCard(g: CanvasRenderingContext2D, card: FilmCard, lang: Lang) {
     { text: lang === 'en' ? card.line.toUpperCase() : card.line, y: tall ? 0.585 : 0.575, px: airy(lang) > 1.5 ? 0.052 : tall ? 0.043 : 0.035, font: (px: number) => `500 ${px}px ${readIn(lang)}`, wide: 0.88, high: 0.075, apart: 0.006, swell: tall ? 0.045 : 0.025, color: tone.small },
     { text: card.note ?? '', y: 0.672, px: airy(lang) > 1.5 ? 0.048 : tall ? 0.039 : 0.034, font: (px: number) => `500 ${px}px ${readIn(lang)}`, wide: 0.88, high: 0.07, apart: 0, swell: tall ? 0.045 : 0.025, color: tone.small },
   ].filter((l) => l.text)
-  const widest = Math.max(...lines.map((l) => {
+  const widest = Math.max(0, ...lines.filter((l) => l.y - l.px / 2 < card.printed).map((l) => {
     g.font = l.font(FRAME * l.px)
     space(g, FRAME * l.apart)
     return Math.min(g.measureText(l.text).width, WIDE * l.wide)
   }))
   space(g, 0)
-  soften(g, tone.cloth, widest + FRAME * 0.24)
+  soften(g, tone.cloth, widest + FRAME * 0.24, card.printed)
   for (const l of lines) {
     g.fillStyle = l.color
     space(g, FRAME * l.apart)

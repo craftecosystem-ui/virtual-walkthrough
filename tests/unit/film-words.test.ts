@@ -29,7 +29,7 @@ test('the titles over our own films are in the language of the visit', async () 
 
 test('the welcome film opens with the name of the exhibition', () => {
   const v = walls.find((x) => x.id === 'welcome-film')!
-  assert.deepEqual(filmWords(v, 'en')!.cards[0], { title: 'Hand Block Printing', line: 'Welcome Film', note: 'Placeholder film — footage to be supplied by the workshop', ground: 'light' })
+  assert.deepEqual(filmWords(v, 'en')!.cards[0], { title: 'Hand Block Printing', line: 'Welcome Film', note: 'Placeholder film — footage to be supplied by the workshop', ground: 'light', printed: 1 })
 })
 
 test('the words are dark on pale cloth and pale on dark cloth, each title for the ground it stands on', () => {
@@ -38,6 +38,14 @@ test('the words are dark on pale cloth and pale on dark cloth, each title for th
   assert.deepEqual(grounds('theatre-film'), ['dark', 'dark'])
   assert.deepEqual(grounds('process-film-1'), ['light', 'light'])
   assert.deepEqual(grounds('process-film-2'), ['light', 'dark'])
+})
+
+test('the cloth is calmed only as far down as it is printed, and not at all where it is bare', () => {
+  const printed = (id: string) => filmWords(walls.find((x) => x.id === id)!, 'en')!.cards.map((c) => c.printed)
+  assert.deepEqual(printed('welcome-film'), [1, 1])
+  assert.deepEqual(printed('theatre-film'), [1, 1])
+  assert.deepEqual(printed('process-film-1'), [0, 0.53])
+  assert.deepEqual(printed('process-film-2'), [0, 1])
 })
 
 test('a film put in by the museum and the makers\' portraits get no titles', () => {
