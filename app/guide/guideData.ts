@@ -9,7 +9,7 @@ import type { ArtworkConfig } from '../../src/museum/config/artworks'
 import type { ExhibitConfig } from '../../src/museum/config/exhibits'
 import type { InfographicConfig } from '../../src/museum/config/infographics'
 import { SURFACES, surfacePoint, zoneAt, type SurfaceId, type ZoneId } from '../../src/museum/config/layout'
-import type { SceneObjectConfig } from '../../src/museum/config/objects'
+import { hasPanel, type SceneObjectConfig } from '../../src/museum/config/objects'
 import type { VideoConfig } from '../../src/museum/config/videos'
 import { bundledContent } from '../../src/museum/content/content'
 import { giveWay } from '../../src/museum/content/giveWay'
@@ -87,7 +87,7 @@ export function zoneOfPlacement(placement: { surface?: unknown; at?: unknown } |
   return z?.id ?? s.zone
 }
 
-/** Objects worth describing: interactive ones, or ones with text. Repeated instances are listed once. */
+/** Objects worth describing: ones that open a panel, or ones with text. Repeated instances are listed once. */
 function describedObjects(objects: SceneObjectConfig[]): SceneObjectConfig[] {
   const seen = new Set<string>()
   const out: SceneObjectConfig[] = []
@@ -95,7 +95,7 @@ function describedObjects(objects: SceneObjectConfig[]): SceneObjectConfig[] {
   const ranked = [...objects].sort((a, b) => Number(!!b.interactive) - Number(!!a.interactive))
   for (const o of ranked) {
     if (!o || typeof o.title !== 'string') continue
-    if (!o.interactive && !o.description) continue
+    if (!hasPanel(o) && !o.description?.trim()) continue
     const key = `${o.zone}|${o.title}|${o.description ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)

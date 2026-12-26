@@ -4,6 +4,7 @@
  *  - SocialDrawer: "My favourites" list with Go to, and the museum guestbook
  */
 import { useEffect, useRef, useState } from 'react'
+import { opensPanel } from '../config/objects'
 import { useLang, useT } from '../i18n'
 import type { DictKey } from '../i18n/en'
 import { itemTitle } from '../i18n/content'
@@ -182,7 +183,8 @@ function Favourites() {
             className="ui-favs__main"
             onClick={() => {
               setDrawer(null)
-              select({ kind: it.kind, id: it.id })
+              if (opensPanel(it)) select({ kind: it.kind, id: it.id })
+              else goToItem(it.kind, it.id)
             }}
           >
             <span className="ui-favs__thumb" aria-hidden="true">

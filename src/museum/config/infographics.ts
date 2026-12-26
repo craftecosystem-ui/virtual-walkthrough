@@ -1,14 +1,12 @@
 /**
  * CRAFT INFOGRAPHICS — Product Wall (PDF §4 "Craft Infographics at Product Wall").
  *
- * The panel layout, typography and illustration slots are final; the COPY is not.
- * No historical or regional claims are invented here: every `body` is empty until the
- * workshop supplies curatorial text (the panel then shows its title and illustration only).
- * Fill in `body` (and set `placeholder: false`) and the wall panel + information panel update.
+ * The boards' texts stand in panelTexts.ts and each fact's source in docs/PANEL_SOURCES.md; nothing is said here without one.
  */
 
 import type { SurfaceId } from './layout'
 import type { AltLang, ContentI18n } from '../i18n/core'
+import { PANEL_TEXTS } from './panelTexts'
 
 export type InfographicIcon = 'map' | 'dye' | 'block' | 'process'
 
@@ -30,23 +28,20 @@ export interface InfographicConfig {
   i18n?: Partial<Record<AltLang, Partial<Record<'kicker' | 'title' | 'body', string>> & { steps?: string[] }>>
 }
 
-const PENDING = ''
-
 export const INFOGRAPHICS: InfographicConfig[] = [
-  { id: 'info-history', kicker: '01', title: 'Regional History', body: PENDING, icon: 'map', placement: { surface: 'product-wall', at: -3.6 }, width: 1.45, height: 1.95, placeholder: true },
-  { id: 'info-dyes', kicker: '02', title: 'Natural Dyes', body: PENDING, icon: 'dye', placement: { surface: 'product-wall', at: -1.2 }, width: 1.45, height: 1.95, placeholder: true },
-  { id: 'info-technique', kicker: '03', title: 'Technique', body: PENDING, icon: 'block', placement: { surface: 'product-wall', at: 1.2 }, width: 1.45, height: 1.95, placeholder: true },
+  { id: 'info-history', kicker: '01', title: 'Regional History', body: PANEL_TEXTS['info-history'], icon: 'map', placement: { surface: 'product-wall', at: -3.6 }, width: 1.45, height: 1.95 },
+  { id: 'info-dyes', kicker: '02', title: 'Natural Dyes', body: PANEL_TEXTS['info-dyes'], icon: 'dye', placement: { surface: 'product-wall', at: -1.2 }, width: 1.45, height: 1.95 },
+  { id: 'info-technique', kicker: '03', title: 'Technique', body: PANEL_TEXTS['info-technique'], icon: 'block', placement: { surface: 'product-wall', at: 1.2 }, width: 1.45, height: 1.95 },
   {
     id: 'info-process',
     kicker: '04',
     title: 'Process',
-    body: PENDING,
+    body: PANEL_TEXTS['info-process'],
     steps: ['Block', 'Cloth', 'Colour', 'Print', 'Finish'],
     icon: 'process',
     placement: { surface: 'product-wall', at: 3.6 },
     width: 1.45,
     height: 1.95,
-    placeholder: true,
   },
   // Key panel for the salon hang in Gallery A-south (the seven fragments carry no individual labels; each opens its
   // own details). They are open-access museum pieces (sourcedTextiles.ts), so this text names only what they share.
@@ -71,7 +66,7 @@ export const INFOGRAPHICS: InfographicConfig[] = [
     },
   },
   // Gallery D introduction, on the east wall just north of the doorway from Gallery A.
-  { id: 'info-gallery-d', kicker: 'Gallery D', title: 'Regional Gallery', body: PENDING, icon: 'map', placement: { surface: 'gallery-d-east', at: -12.4 }, width: 1.2, height: 1.62, placeholder: true },
+  { id: 'info-gallery-d', kicker: 'Gallery D', title: 'Regional Gallery', body: PANEL_TEXTS['info-gallery-d'], icon: 'map', placement: { surface: 'gallery-d-east', at: -12.4 }, width: 1.2, height: 1.62 },
 ]
 
 /** Wall text on the reveal wall — the first focal plane of the exhibition. */

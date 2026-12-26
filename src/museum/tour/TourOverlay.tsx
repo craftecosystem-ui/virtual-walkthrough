@@ -1,5 +1,6 @@
 /** Guided-tour caption card + controls (bottom centre; top on phones). */
 import { useEffect, useSyncExternalStore } from 'react'
+import { opensPanel } from '../config/objects'
 import { TOUR_STOPS } from '../config/tour'
 import { useMuseum } from '../state/store'
 import { IconClose, IconInfo, IconNarration, IconNext, IconPause, IconPlay, IconPrev } from '../ui/icons'
@@ -144,7 +145,7 @@ export function TourOverlay() {
                 </button>
               )}
             </div>
-            {stop.item && !walking && (
+            {stop.item && opensPanel(stop.item) && !walking && (
               <button
                 type="button"
                 className="ui-btn ui-btn--ghost ui-btn--sm ui-tour__more"

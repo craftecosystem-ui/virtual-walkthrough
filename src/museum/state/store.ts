@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { detectInitialTier, type QualitySetting, type QualityTier } from '../config/quality'
+import { opensPanel } from '../config/objects'
 import type { User } from '../api/client'
 import { setting, stand } from '../sutradhar/settings'
 
@@ -156,7 +157,7 @@ export const useMuseum = create<MuseumState>((set) => ({
   toggleSound: () => set((s) => ({ soundOn: !s.soundOn })),
   setMapOpen: (mapOpen) => set({ mapOpen }),
   setHelpOpen: (helpOpen) => set({ helpOpen }),
-  select: (selection) => set({ selection }),
+  select: (selection) => set({ selection: selection && opensPanel(selection) ? selection : null }),
   inspect: (inspecting) => {
     if (inspecting === null || setting('works', 'closer')) set({ inspecting })
   },

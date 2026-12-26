@@ -15,7 +15,7 @@ import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { MUSEUM, type Vec3 } from '../config/museum'
-import { SCENE_OBJECTS, type SceneObjectConfig } from '../config/objects'
+import { hasPanel, SCENE_OBJECTS, type SceneObjectConfig } from '../config/objects'
 import { registerItem } from '../interaction/registry'
 import { focusOn } from '../navigation/focus'
 import { useMuseum } from '../state/store'
@@ -228,7 +228,7 @@ export function SceneObject({ config }: { config: SceneObjectConfig }) {
       <ErrorBoundary fallback={null}>
         <ObjectModel config={config} />
       </ErrorBoundary>
-      {config.interactive && <InteractiveShell config={config} />}
+      {hasPanel(config) && <InteractiveShell config={config} />}
     </group>
   )
 }

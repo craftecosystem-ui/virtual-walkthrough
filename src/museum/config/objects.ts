@@ -16,6 +16,7 @@ import type { Vec3 } from './museum'
 import { MUSEUM } from './museum'
 import type { AltLang, ContentI18n } from '../i18n/core'
 import { AMENITY_OBJECTS } from './amenities'
+import { PANEL_TEXTS } from './panelTexts'
 
 export type ProceduralModelId =
   | 'printing-table'
@@ -520,8 +521,8 @@ export const SCENE_OBJECTS: SceneObjectConfig[] = [
     height: 0.86,
     props: { motif, ink, printed: [0.62, 0.4, 0.8, 0.25][i] },
     interactive: true,
+    description: [PANEL_TEXTS['printing-table-1'], PANEL_TEXTS['printing-table-2'], PANEL_TEXTS['printing-table-3'], PANEL_TEXTS['printing-table-4']][i],
     zone: 'workshop',
-    placeholder: true,
   })),
   ...(
     [
@@ -540,8 +541,8 @@ export const SCENE_OBJECTS: SceneObjectConfig[] = [
     props: { liquid },
     interactive: true,
     inspectable: true,
+    ...(id === 'dye-vat-indigo' || id === 'dye-vat-madder' ? { description: PANEL_TEXTS[id] } : { placeholder: true }),
     zone: 'workshop',
-    placeholder: true,
   })),
   ...[4.2, 8.0, 11.8].map<SceneObjectConfig>((z, i) => ({
     id: `block-shelf-${i + 1}`,
@@ -553,16 +554,16 @@ export const SCENE_OBJECTS: SceneObjectConfig[] = [
     height: 2.4,
     interactive: true,
     inspectable: true,
+    description: [PANEL_TEXTS['block-shelf-1'], PANEL_TEXTS['block-shelf-2'], PANEL_TEXTS['block-shelf-3']][i],
     zone: 'workshop',
-    placeholder: true,
   })),
-  { id: 'wash-tank', title: 'Wash Tank', kind: 'wash-tank', position: [25.2, 0, 3.6], footprint: [2.6, 1.1], height: 0.8, interactive: true, zone: 'workshop', placeholder: true },
-  { id: 'pigment-station', title: 'Pigment Station', kind: 'pigment-station', position: [14.8, 0, WS.minZ + 0.65], footprint: [2.2, 0.8], height: 0.9, interactive: true, inspectable: true, zone: 'workshop', placeholder: true },
-  { id: 'workshop-drying-line', title: 'Drying Line', kind: 'drying-line', position: [16.4, 0, 7.0], footprint: [4.6, 0.4], height: 2.6, props: { cloths: 4, images: '/artworks/study-14.jpg,/artworks/drape-03.jpg,/artworks/study-11.jpg,/artworks/study-15.jpg' }, interactive: true, zone: 'workshop', placeholder: true },
+  { id: 'wash-tank', title: 'Wash Tank', kind: 'wash-tank', position: [25.2, 0, 3.6], footprint: [2.6, 1.1], height: 0.8, interactive: true, description: PANEL_TEXTS['wash-tank'], zone: 'workshop' },
+  { id: 'pigment-station', title: 'Pigment Station', kind: 'pigment-station', position: [14.8, 0, WS.minZ + 0.65], footprint: [2.2, 0.8], height: 0.9, interactive: true, description: PANEL_TEXTS['pigment-station'], inspectable: true, zone: 'workshop' },
+  { id: 'workshop-drying-line', title: 'Drying Line', kind: 'drying-line', position: [16.4, 0, 7.0], footprint: [4.6, 0.4], height: 2.6, props: { cloths: 4, images: '/artworks/study-14.jpg,/artworks/drape-03.jpg,/artworks/study-11.jpg,/artworks/study-15.jpg' }, interactive: true, description: PANEL_TEXTS['workshop-drying-line'], zone: 'workshop' },
   { id: 'workshop-vitrine', title: 'Block Vitrine', kind: 'vitrine', position: [26.0, 0, 7.2], footprint: [1.8, 0.9], height: 0.92, props: { motifs: 'diamond,teardrop,leaf-trail' }, interactive: true, description: VITRINE_TEXT, zone: 'workshop', placeholder: true },
   { id: 'workshop-film-bench', title: 'Bench', kind: 'garden-bench', position: [13.6, 0, 3.0], rotationDeg: 90, footprint: [2.4, 0.5], zone: 'workshop' },
-  { id: 'fabric-rolls', title: 'Cloth Rolls', kind: 'fabric-rolls', position: [12.6, 0, 19.2], footprint: [2.0, 0.9], height: 1.4, interactive: true, zone: 'workshop', placeholder: true },
-  { id: 'carving-bench', title: 'Block Carving Bench', kind: 'carving-bench', position: [29.2, 0, 16.8], rotationDeg: -90, footprint: [2.0, 0.9], height: 0.85, interactive: true, inspectable: true, zone: 'workshop', placeholder: true },
+  { id: 'fabric-rolls', title: 'Cloth Rolls', kind: 'fabric-rolls', position: [12.6, 0, 19.2], footprint: [2.0, 0.9], height: 1.4, interactive: true, description: PANEL_TEXTS['fabric-rolls'], zone: 'workshop' },
+  { id: 'carving-bench', title: 'Block Carving Bench', kind: 'carving-bench', position: [29.2, 0, 16.8], rotationDeg: -90, footprint: [2.0, 0.9], height: 0.85, interactive: true, description: PANEL_TEXTS['carving-bench'], inspectable: true, zone: 'workshop' },
   { id: 'workshop-stool-1', title: 'Stool', kind: 'stool', model: cc0('wooden_stool_01'), modelScale: 1, position: [28.3, 0, 16.8], rotationDeg: 15, footprint: [0.45, 0.45], height: 0.44, zone: 'workshop', credit: PH('Kuutti Siitonen', 'wooden_stool_01') },
   { id: 'workshop-stool-2', title: 'Stool', kind: 'stool', model: cc0('wooden_stool_01'), modelScale: 1, position: [14.8, 0, -0.3], rotationDeg: -20, footprint: [0.45, 0.45], height: 0.44, zone: 'workshop', credit: PH('Kuutti Siitonen', 'wooden_stool_01') },
   { id: 'workshop-bucket', title: 'Wooden bucket', kind: 'vessel', model: cc0('wooden_bucket_01'), modelScale: 1, position: [27.1, 0, 3.4], rotationDeg: 60, footprint: [0.4, 0.4], height: 0.55, zone: 'workshop', credit: PH('James Ray Cock', 'wooden_bucket_01') },
@@ -636,8 +637,8 @@ export const SCENE_OBJECTS: SceneObjectConfig[] = [
     height: 2.6,
     props: { cloths: 4, images },
     interactive: true,
+    description: [PANEL_TEXTS['drying-line-1'], PANEL_TEXTS['drying-line-2'], PANEL_TEXTS['drying-line-3'], PANEL_TEXTS['drying-line-4']][i],
     zone: 'courtyard',
-    placeholder: true,
   })),
   ...(
     [
@@ -659,7 +660,7 @@ export const SCENE_OBJECTS: SceneObjectConfig[] = [
     zone: 'courtyard',
     placeholder: true,
   })),
-  { id: 'water-channel', title: 'Rinsing Channel', kind: 'water-channel', position: [D.workshopToCourtyard.x, 0, CY.minZ + 0.8], footprint: [10.0, 0.9], height: 0.35, interactive: true, zone: 'courtyard', placeholder: true },
+  { id: 'water-channel', title: 'Rinsing Channel', kind: 'water-channel', position: [D.workshopToCourtyard.x, 0, CY.minZ + 0.8], footprint: [10.0, 0.9], height: 0.35, interactive: true, description: PANEL_TEXTS['water-channel'], zone: 'courtyard' },
   ...(
     [
       [14.2, -28.8, 6.5],
@@ -716,4 +717,13 @@ export const SCENE_OBJECTS: SceneObjectConfig[] = [
 
 export function getSceneObject(id: string) {
   return SCENE_OBJECTS.find((o) => o.id === id)
+}
+
+/** A piece without words can be looked at but opens no panel, whatever its saved `interactive` says; the first text a curator writes opens it. */
+export const hasPanel = (o: Pick<SceneObjectConfig, 'interactive' | 'description' | 'links'>) => !!o.interactive && !!(o.description?.trim() || o.links?.length)
+
+export function opensPanel(item: { kind: string; id: string }): boolean {
+  if (item.kind !== 'object') return true
+  const o = SCENE_OBJECTS.find((x) => x.id === item.id)
+  return !o || hasPanel(o)
 }

@@ -28,11 +28,11 @@ test('an old sentence gives way to the text of the code for that very field', ()
 })
 
 test('where the code says nothing, nothing is said', () => {
-  assert.equal(object('wash-tank').description, undefined)
-  assert.ok(!('description' in one({ ...object('wash-tank'), description: OLD_BLANK })))
+  assert.equal(object('dye-vat-iv').description, undefined)
+  assert.ok(!('description' in one({ ...object('dye-vat-iv'), description: OLD_BLANK })))
   const panel = code.infographics.find((i) => i.id === 'info-dyes')!
   const old = 'Curatorial text to be supplied by the workshop. This panel will present verified content only.'
-  assert.equal(giveWay({ infographics: [{ ...panel, body: old }] }, code).infographics[0].body, '')
+  assert.equal(giveWay({ infographics: [{ ...panel, body: old }] }, code).infographics[0].body, panel.body)
 })
 
 test('a text of a curator stays, and so does one that only contains an old sentence', () => {
