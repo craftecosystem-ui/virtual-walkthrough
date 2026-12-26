@@ -30,6 +30,10 @@ const REVALIDATE_MS = 6 * 60 * 60 * 1000
 
 const IMMUTABLE_PREFIXES = ['/_next/static/', '/fonts/', '/videos/']
 const SWR_PREFIXES = ['/artworks/', '/models/', '/textures/', '/decor/', '/brand/', '/audio/']
+/** WebKit closes a worker that has lived for a while, and with it dies every download it was passing on ("Service Worker context closed").
+    So in Safari, and in every browser on an iPhone or iPad, the large files go straight to the browser, whose own store keeps them. */
+const AGENT = (self.navigator && self.navigator.userAgent) || ''
+const OWN_STORE = /AppleWebKit\//.test(AGENT) && !/Chrome\//.test(AGENT) ? ['/models/', '/artworks/', '/videos/'] : []
 const NEVER_API = ['/api/admin', '/api/auth', '/api/me', '/api/live', '/api/errors', '/api/analytics']
 
 self.addEventListener('install', (event) => {
@@ -47,6 +51,7 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const names = await caches.keys()
       await Promise.all(names.filter((n) => n.startsWith('hbp-') && !KEEP.includes(n)).map((n) => caches.delete(n)))
+      if (OWN_STORE.length) await forgetLarge().catch(() => undefined)
       await trim(STATIC, MAX_STATIC).catch(() => undefined)
       await self.clients.claim()
     })(),
@@ -61,6 +66,12 @@ function cacheable(res) {
   if (!res || res.status !== 200 || res.type === 'opaque' || res.type === 'error') return false
   const cc = (res.headers.get('cache-control') || '').toLowerCase()
   return !cc.includes('no-store') && !cc.includes('private')
+}
+
+/** What an earlier worker kept and this one no longer hands out. */
+async function forgetLarge() {
+  const c = await caches.open(STATIC)
+  for (const k of await c.keys()) if (OWN_STORE.some((p) => new URL(k.url).pathname.startsWith(p))) await c.delete(k)
 }
 
 async function trim(cacheName, max) {
@@ -118,6 +129,8 @@ self.addEventListener('fetch', (event) => {
   const sameOrigin = url.origin === self.location.origin
   // Sutradhar is another program under this address: neither kept nor answered from here
   if (sameOrigin && (url.pathname === '/sutradhar' || url.pathname.startsWith('/sutradhar/'))) return
+  // lost once and asked for again (src/museum/utils/again.ts), or too large for this browser's worker: the browser fetches it itself
+  if (sameOrigin && (url.searchParams.has('again') || OWN_STORE.some((p) => url.pathname.startsWith(p)))) return
   const isFont = req.destination === 'font' || /^https:\/\/fonts\.(gstatic|googleapis)\.com$/.test(url.origin)
 
   if (sameOrigin && url.pathname.startsWith('/api/')) {

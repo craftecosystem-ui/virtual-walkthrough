@@ -12,6 +12,7 @@ import * as THREE from 'three'
 import type { MotifId } from '../config/exhibits'
 import { drawMotif, mulberry32, type DrawMotifOptions } from '../exhibits/motifs'
 import { TileNoise, clamp01 } from './noise'
+import { fetched } from '../utils/again'
 
 export type DecorTextureKind = 'blockPrint' | 'indigoDamask' | 'friezePainted' | 'stoneFrieze' | 'incisedBand' | 'jali'
 
@@ -645,7 +646,7 @@ export function loadMedallionTextures(url: string, size: number, normalSize: num
   let p = medallionCache.get(key)
   if (!p) {
     p = (async () => {
-      const src = await (await fetch(url)).text()
+      const src = await (await fetched(url)).text()
       // white silhouette, strokes slightly dilated so the fine line work reads across a room
       const svg = src.replace(/currentColor/g, '#ffffff').replace(/<svg\b/,'<svg stroke="#ffffff" stroke-width="1.3" stroke-linejoin="round"')
       const blobUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))

@@ -11,6 +11,7 @@ import * as THREE from 'three'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { reducedCopy } from './artworkTexture'
+import { fetched } from '../utils/again'
 
 /** Loaded within this many metres; from here the reduced copy is still finer than the screen … */
 const NEAR = 5
@@ -57,10 +58,8 @@ function release(h: Hung) {
 }
 
 async function fetchFull(h: Hung, gl: THREE.WebGLRenderer) {
-  const res = await fetch(h.url)
-  if (!res.ok) throw new Error(`${res.status} ${h.url}`)
   // flipped and undithered here, because an ImageBitmap ignores the upload flags
-  const bmp = await createImageBitmap(await res.blob(), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+  const bmp = await createImageBitmap(await fetched(h.url), { imageOrientation: 'flipY', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
   const t = new THREE.Texture(bmp)
   t.flipY = false
   t.colorSpace = THREE.SRGBColorSpace

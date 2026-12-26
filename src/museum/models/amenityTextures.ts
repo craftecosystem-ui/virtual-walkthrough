@@ -13,6 +13,7 @@ import { drawMotif, hashString, mulberry32, paintCottonGround } from '../exhibit
 import { translate, type Lang } from '../i18n/core'
 import { brush, cutIn, lined, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
+import { pictured } from '../utils/again'
 
 const cache = new Map<string, THREE.Texture>()
 
@@ -276,13 +277,7 @@ export async function resourceBoardTexture(items: { label: string; note?: string
 }
 
 function loadImage(src: string): Promise<HTMLImageElement | null> {
-  return new Promise((resolve) => {
-    const img = new Image()
-    img.decoding = 'async'
-    img.onload = () => resolve(img)
-    img.onerror = () => resolve(null)
-    img.src = src
-  })
+  return pictured(src).catch(() => null)
 }
 
 /**

@@ -2,6 +2,7 @@
  * MuseumScene — composes architecture, lighting, content and navigation.
  * Pure composition: all dimensions come from config/, all content from config/*.
  */
+import './utils/again' // first: every loader asks again for what is lost on the way
 import { ClosedRooms } from './exhibits/ClosedRooms'
 import { Suspense } from 'react'
 import { CeilingAndRoof } from './architecture/CeilingAndSkylight'

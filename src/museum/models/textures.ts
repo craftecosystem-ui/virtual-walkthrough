@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import type { MotifId } from '../config/exhibits'
 import { drawMotif, hashString, MOTIF_IDS, mulberry32, paintCottonGround } from '../exhibits/motifs'
+import { pictured } from '../utils/again'
 
 const cache = new Map<string, THREE.Texture>()
 
@@ -369,13 +370,7 @@ const imgCache = new Map<string, Promise<HTMLImageElement | null>>()
 function loadImage(url: string) {
   let p = imgCache.get(url)
   if (!p) {
-    p = new Promise((res) => {
-      const img = new Image()
-      img.crossOrigin = 'anonymous'
-      img.onload = () => res(img)
-      img.onerror = () => res(null)
-      img.src = url
-    })
+    p = pictured(url).catch(() => null)
     imgCache.set(url, p)
   }
   return p
