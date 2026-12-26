@@ -343,13 +343,13 @@
             b.beginPath(); b.ellipse(94, 94, 22, 12, 0, 0, Math.PI * 2); b.fill()
             return { base, printed, stamps, cell, blk, committed: 0, rng: mulberry32(11), v: vignette(w, h, 0.5), cw, ch }
           },
-          T0: 3.2, RATE: 0.62,
+          T0: 3.2, RATE: 0.62, PRINTS: 28,
           draw(ctx, t, A, w, h) {
             const f = FILMS['process-film-1']
             const pc = A.printed.getContext('2d')
             const idx = (t - f.T0) / f.RATE
             // commit stamps whose impact has passed (sequential rendering keeps this deterministic)
-            while (A.committed < A.stamps.length && A.committed + 1 <= idx) {
+            while (A.committed < f.PRINTS && A.committed + 1 <= idx) {
               const s = A.stamps[A.committed++]
               stamp2(pc, 'rosette', s.x, s.y, A.cell * 0.86, 0, { outline: C.madderDeep, fill: C.madder, fillAlpha: 0.55 }, A.rng)
             }
@@ -365,9 +365,11 @@
             ctx.drawImage(A.printed, 0, 0)
             // the block: lifts, travels, presses
             const n = Math.floor(idx)
-            if (idx >= 0 && n < A.stamps.length) {
+            const gone = smooth((idx - f.PRINTS) / 0.95)
+            if (idx >= 0 && gone < 1) {
               const ph = idx - n // 0 = just pressed previous, 1 = pressing this one
-              const cur = A.stamps[n]
+              const last = A.stamps[f.PRINTS - 1]
+              const cur = n < f.PRINTS ? A.stamps[n] : { x: last.x + A.cell * 0.6, y: last.y + A.cell * 0.9 }
               const prev = A.stamps[Math.max(0, n - 1)]
               const travel = smooth((ph - 0.15) / 0.6)
               const x = prev.x + (cur.x - prev.x) * travel
@@ -375,12 +377,14 @@
               const lift = Math.sin(Math.PI * clamp01((ph - 0.05) / 0.9)) // 0 on cloth → 1 up
               const sz = A.cell * (1.05 + 0.18 * lift)
               ctx.save()
-              ctx.globalAlpha = 0.28 * (1 - 0.5 * lift)
+              ctx.globalAlpha = 0.28 * (1 - 0.5 * lift) * (1 - gone)
               ctx.fillStyle = '#000'
               ctx.filter = `blur(${4 + lift * 14}px)`
               ctx.fillRect(x - sz / 2 + 8 + lift * 26, y - sz / 2 + 10 + lift * 30, sz, sz)
               ctx.restore()
+              ctx.globalAlpha = 1 - gone
               ctx.drawImage(A.blk, x - sz / 2, y - sz / 2, sz, sz)
+              ctx.globalAlpha = 1
             }
             ctx.restore()
             lightSweep(ctx, w, h, t, 20, 0.08)
@@ -392,7 +396,7 @@
             pad(ctx, out, CHORDS(0, dur, [[45, 52, 57, 60, 64], [41, 53, 57, 60, 65], [43, 55, 59, 62, 67], [45, 52, 57, 59, 64]], 8), { level: 0.02, cutoff: 700, seed: 'pf1' })
             const pan = ctx.createStereoPanner()
             pan.connect(out)
-            for (let i = 1; f.T0 + i * f.RATE < dur - 4.6; i++) thump(ctx, pan, f.T0 + i * f.RATE, 0.22 + (i % 4 === 0 ? 0.06 : 0))
+            for (let i = 1; i <= f.PRINTS; i++) thump(ctx, pan, f.T0 + i * f.RATE, 0.22 + (i % 4 === 0 ? 0.06 : 0))
             pan.pan.setValueAtTime(-0.25, 0)
             pan.pan.linearRampToValueAtTime(0.25, dur)
             wash(ctx, out, 0, dur, { level: 0.01, freq: 1500, rate: 0.05 })
