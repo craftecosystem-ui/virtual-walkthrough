@@ -39,7 +39,7 @@ The admin's **Checklist** page lists, per item, what is still missing and export
 | Shop: real products, makers, "Visit the maker" / "Buy" / "Online shop" links | Museum Shop | Folded textiles, no links |
 | Sample book and design drawings | Reading Room | Generated from the museum's own motifs |
 | Capture guide and publications (links) | Reading Room, Resources board | Only the text guide is listed |
-| A fluent reader for each of the twenty-two languages beside English | Everywhere (`src/museum/i18n/words/<language>.json`) | Drafts, and the museum says so |
+| A fluent reader for each of the twenty-two languages beside English. None has been read by one yet, the texts of the craft boards and the workshop pieces included. Most needed: Kashmiri, Sindhi, Manipuri, Bodo and Santali | Everywhere (`src/museum/i18n/words/<language>.json`) | Drafts, and the museum says so |
 | Final partner credit wording | Reception partners wall | Logos with "Presented by" / "In collaboration with" |
 
 ## What the live database holds
