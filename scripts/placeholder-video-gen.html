@@ -9,7 +9,8 @@
     OfflineAudioContext → WebCodecs AudioEncoder   ├─► tiny WebM muxer below → .webm bytes
       (Opus; 5.1 is written as a 4-stream Opus     ┘
        multistream, channel-mapping family 1)
-  Everything drawn is a generic, procedurally generated stand-in — no documented design.
+  Everything drawn is a generic, procedurally generated stand-in — no documented design. No words are drawn into the
+  pictures: the museum writes them over the screen in the visitor's language (src/museum/media/filmWords.ts).
 -->
 <html lang="en">
   <head>
@@ -23,10 +24,6 @@
   <body>
     <div id="log"></div>
     <script type="module">
-      import '@fontsource/cormorant-garamond/400.css'
-      import '@fontsource/cormorant-garamond/500.css'
-      import '@fontsource/inter/300.css'
-      import '@fontsource/inter/400.css'
       import { drawMotif, paintCottonGround, mulberry32, hashString } from '/src/museum/exhibits/motifs.ts'
 
       const C = {
@@ -34,8 +31,6 @@
         madder: '#9b3326', madderDeep: '#7d2a20', ochre: '#b7862f',
         black: '#2a2522', ecru: '#efe6d3', cream: '#f3ead8', natural: '#e8dcc3',
       }
-      const SERIF = "'Cormorant Garamond', Georgia, serif"
-      const SANS = "Inter, system-ui, sans-serif"
 
       /* ======================================================================= */
       /* Drawing helpers                                                         */
@@ -143,63 +138,6 @@
         ctx.globalCompositeOperation = 'soft-light'
         ctx.fillStyle = g
         ctx.fillRect(0, 0, w, h)
-        ctx.restore()
-      }
-
-      function titleCard(ctx, w, h, a, title, sub, opts = {}) {
-        if (a <= 0.001) return
-        ctx.save()
-        ctx.globalAlpha = a * (opts.scrim ?? 0.55)
-        const g = ctx.createLinearGradient(0, h * 0.25, 0, h * 0.75)
-        g.addColorStop(0, 'rgba(12,10,8,0)')
-        g.addColorStop(0.5, 'rgba(12,10,8,1)')
-        g.addColorStop(1, 'rgba(12,10,8,0)')
-        ctx.fillStyle = g
-        ctx.fillRect(0, 0, w, h)
-        ctx.globalAlpha = a
-        ctx.textAlign = 'center'
-        ctx.textBaseline = 'middle'
-        ctx.fillStyle = '#f3ecdf'
-        ctx.font = `400 ${Math.round(h * (opts.size ?? 0.085))}px ${SERIF}`
-        ctx.fillText(title, w / 2, h * 0.47, w * 0.86)
-        if (sub) {
-          ctx.fillStyle = 'rgba(243,236,223,0.75)'
-          ctx.font = `300 ${Math.round(h * 0.026)}px ${SANS}`
-          spaced(ctx, sub.toUpperCase(), w / 2, h * 0.56, h * 0.006)
-        }
-        ctx.strokeStyle = 'rgba(214,190,150,0.55)'
-        ctx.lineWidth = Math.max(1, h / 720)
-        ctx.beginPath()
-        ctx.moveTo(w / 2 - h * 0.05, h * 0.395)
-        ctx.lineTo(w / 2 + h * 0.05, h * 0.395)
-        ctx.stroke()
-        ctx.restore()
-      }
-
-      function spaced(ctx, text, x, y, spacing) {
-        const chars = [...text]
-        const widths = chars.map((c) => ctx.measureText(c).width)
-        const total = widths.reduce((a, b) => a + b, 0) + spacing * (chars.length - 1)
-        let cx = x - total / 2
-        const align = ctx.textAlign
-        ctx.textAlign = 'left'
-        chars.forEach((c, i) => { ctx.fillText(c, cx, y); cx += widths[i] + spacing })
-        ctx.textAlign = align
-      }
-
-      const PLACEHOLDER_LINE = 'Placeholder film — footage to be supplied by the workshop'
-      function endCard(ctx, w, h, a, title) {
-        titleCard(ctx, w, h, a, PLACEHOLDER_LINE, title, { scrim: 0.72, size: 0.052 })
-      }
-
-      function caption(ctx, w, h, text) {
-        ctx.save()
-        ctx.fillStyle = 'rgba(243,236,223,0.42)'
-        ctx.font = `300 ${Math.round(h * 0.017)}px ${SANS}`
-        ctx.textAlign = 'left'
-        ctx.textBaseline = 'alphabetic'
-        let x = w * 0.045
-        for (const c of text.toUpperCase()) { ctx.fillText(c, x, h * 0.94); x += ctx.measureText(c).width + h * 0.003 }
         ctx.restore()
       }
 
@@ -360,9 +298,6 @@
             }
             lightSweep(ctx, w, h, t, 16, 0.14)
             ctx.drawImage(A.v, 0, 0)
-            titleCard(ctx, w, h, window01(t, 1.0, 8.0, 1.4), 'Hand Block Printing', 'Welcome to the exhibition')
-            endCard(ctx, w, h, window01(t, 23.5, 29.2, 1.2), 'Welcome Film')
-            caption(ctx, w, h, 'Placeholder')
             fadeBlack(ctx, w, h, 1 - smooth(t / 0.8) + smooth((t - 29.2) / 0.8))
           },
           sound(ctx, out, dur) {
@@ -408,13 +343,13 @@
             b.beginPath(); b.ellipse(94, 94, 22, 12, 0, 0, Math.PI * 2); b.fill()
             return { base, printed, stamps, cell, blk, committed: 0, rng: mulberry32(11), v: vignette(w, h, 0.5), cw, ch }
           },
-          T0: 3.2, RATE: 0.62,
+          T0: 3.2, RATE: 0.62, PRINTS: 28,
           draw(ctx, t, A, w, h) {
             const f = FILMS['process-film-1']
             const pc = A.printed.getContext('2d')
             const idx = (t - f.T0) / f.RATE
             // commit stamps whose impact has passed (sequential rendering keeps this deterministic)
-            while (A.committed < A.stamps.length && A.committed + 1 <= idx) {
+            while (A.committed < f.PRINTS && A.committed + 1 <= idx) {
               const s = A.stamps[A.committed++]
               stamp2(pc, 'rosette', s.x, s.y, A.cell * 0.86, 0, { outline: C.madderDeep, fill: C.madder, fillAlpha: 0.55 }, A.rng)
             }
@@ -430,9 +365,11 @@
             ctx.drawImage(A.printed, 0, 0)
             // the block: lifts, travels, presses
             const n = Math.floor(idx)
-            if (idx >= 0 && n < A.stamps.length) {
+            const gone = smooth((idx - f.PRINTS) / 0.95)
+            if (idx >= 0 && gone < 1) {
               const ph = idx - n // 0 = just pressed previous, 1 = pressing this one
-              const cur = A.stamps[n]
+              const last = A.stamps[f.PRINTS - 1]
+              const cur = n < f.PRINTS ? A.stamps[n] : { x: last.x + A.cell * 0.6, y: last.y + A.cell * 0.9 }
               const prev = A.stamps[Math.max(0, n - 1)]
               const travel = smooth((ph - 0.15) / 0.6)
               const x = prev.x + (cur.x - prev.x) * travel
@@ -440,19 +377,18 @@
               const lift = Math.sin(Math.PI * clamp01((ph - 0.05) / 0.9)) // 0 on cloth → 1 up
               const sz = A.cell * (1.05 + 0.18 * lift)
               ctx.save()
-              ctx.globalAlpha = 0.28 * (1 - 0.5 * lift)
+              ctx.globalAlpha = 0.28 * (1 - 0.5 * lift) * (1 - gone)
               ctx.fillStyle = '#000'
               ctx.filter = `blur(${4 + lift * 14}px)`
               ctx.fillRect(x - sz / 2 + 8 + lift * 26, y - sz / 2 + 10 + lift * 30, sz, sz)
               ctx.restore()
+              ctx.globalAlpha = 1 - gone
               ctx.drawImage(A.blk, x - sz / 2, y - sz / 2, sz, sz)
+              ctx.globalAlpha = 1
             }
             ctx.restore()
             lightSweep(ctx, w, h, t, 20, 0.08)
             ctx.drawImage(A.v, 0, 0)
-            titleCard(ctx, w, h, window01(t, 0.4, 3.6, 0.9), 'Printing', 'Process film')
-            endCard(ctx, w, h, window01(t, 21.2, 25.4, 1.0), 'Process Film — Printing')
-            caption(ctx, w, h, 'Placeholder')
             fadeBlack(ctx, w, h, 1 - smooth(t / 0.6) + smooth((t - 25.4) / 0.6))
           },
           sound(ctx, out, dur) {
@@ -460,7 +396,7 @@
             pad(ctx, out, CHORDS(0, dur, [[45, 52, 57, 60, 64], [41, 53, 57, 60, 65], [43, 55, 59, 62, 67], [45, 52, 57, 59, 64]], 8), { level: 0.02, cutoff: 700, seed: 'pf1' })
             const pan = ctx.createStereoPanner()
             pan.connect(out)
-            for (let i = 1; f.T0 + i * f.RATE < dur - 4.6; i++) thump(ctx, pan, f.T0 + i * f.RATE, 0.22 + (i % 4 === 0 ? 0.06 : 0))
+            for (let i = 1; i <= f.PRINTS; i++) thump(ctx, pan, f.T0 + i * f.RATE, 0.22 + (i % 4 === 0 ? 0.06 : 0))
             pan.pan.setValueAtTime(-0.25, 0)
             pan.pan.linearRampToValueAtTime(0.25, dur)
             wash(ctx, out, 0, dur, { level: 0.01, freq: 1500, rate: 0.05 })
@@ -520,9 +456,6 @@
             // wet sheen near the dye front
             lightSweep(ctx, w, h, t, 11, 0.12)
             ctx.drawImage(A.v, 0, 0)
-            titleCard(ctx, w, h, window01(t, 0.4, 3.8, 0.9), 'Dyeing', 'Process film')
-            endCard(ctx, w, h, window01(t, 21.2, 25.4, 1.0), 'Process Film — Dyeing')
-            caption(ctx, w, h, 'Placeholder')
             fadeBlack(ctx, w, h, 1 - smooth(t / 0.6) + smooth((t - 25.4) / 0.6))
           },
           sound(ctx, out, dur) {
@@ -540,12 +473,12 @@
           w: 1920, h: 1080, fps: 30, duration: 36, channels: 6, bitrate: 2_000_000, poster: 2.8,
           // WebAudio discrete 5.1 order: 0 L, 1 R, 2 C, 3 LFE, 4 SL, 5 SR
           TESTS: [
-            { t0: 4.0, t1: 6.4, ch: 0, label: 'Front left', note: 72 },
-            { t0: 6.5, t1: 8.9, ch: 2, label: 'Centre', note: 76 },
-            { t0: 9.0, t1: 11.4, ch: 1, label: 'Front right', note: 79 },
-            { t0: 11.5, t1: 13.9, ch: 5, label: 'Surround right', note: 81 },
-            { t0: 14.0, t1: 16.4, ch: 4, label: 'Surround left', note: 74 },
-            { t0: 16.5, t1: 18.9, ch: 3, label: 'Low-frequency effects', note: 28 },
+            { t0: 4.0, t1: 6.4, ch: 0, note: 72 },
+            { t0: 6.5, t1: 8.9, ch: 2, note: 76 },
+            { t0: 9.0, t1: 11.4, ch: 1, note: 79 },
+            { t0: 11.5, t1: 13.9, ch: 5, note: 81 },
+            { t0: 14.0, t1: 16.4, ch: 4, note: 74 },
+            { t0: 16.5, t1: 18.9, ch: 3, note: 28 },
           ],
           CIRCLE: { t0: 19.2, t1: 27.2, period: 4 },
           setup(w, h) {
@@ -608,18 +541,6 @@
             const test = f.TESTS.find((s) => t >= s.t0 && t <= s.t1)
             const circle = t > f.CIRCLE.t0 && t < f.CIRCLE.t1
             const la = test ? window01(t, test.t0, test.t1, 0.25) : circle ? window01(t, f.CIRCLE.t0, f.CIRCLE.t1, 0.5) : 0
-            if (la > 0) {
-              ctx.save()
-              ctx.globalAlpha = la
-              ctx.textAlign = 'center'
-              ctx.fillStyle = '#f3ecdf'
-              ctx.font = `400 ${Math.round(h * 0.06)}px ${SERIF}`
-              ctx.fillText(test ? test.label : 'Circling the room', w / 2, h * 0.5)
-              ctx.fillStyle = 'rgba(243,236,223,0.6)'
-              ctx.font = `300 ${Math.round(h * 0.02)}px ${SANS}`
-              spaced(ctx, 'SURROUND CALIBRATION', w / 2, h * 0.43, h * 0.005)
-              ctx.restore()
-            }
             // tiny top-down layout diagram (screen at top), lower right
             const dA = Math.max(la, window01(t, 3.4, 27.8, 0.6) * 0.6)
             if (dA > 0) {
@@ -638,9 +559,6 @@
               })
               ctx.restore()
             }
-            titleCard(ctx, w, h, window01(t, 0.6, 3.6, 0.8), 'Immersive Theatre', '5.1 surround · placeholder feature')
-            endCard(ctx, w, h, window01(t, 30.2, 35.2, 1.2), 'Immersive Theatre — Feature Film')
-            caption(ctx, w, h, 'Placeholder')
             fadeBlack(ctx, w, h, 1 - smooth(t / 0.7) + smooth((t - 35.2) / 0.7))
           },
           sound(ctx, out, dur) {
@@ -882,8 +800,6 @@
       async function renderFilm(id) {
         const film = FILMS[id]
         if (!film) throw new Error('unknown film ' + id)
-        await document.fonts.ready
-        await Promise.all([`400 40px ${SERIF}`, `300 20px ${SANS}`].map((f) => document.fonts.load(f)))
         const { w, h, fps, duration } = film
         const cv = canvas(w, h)
         const ctx = cv.getContext('2d', { alpha: false })
@@ -911,7 +827,7 @@
         const video = []
         let verr = null
         const venc = new VideoEncoder({ output: (c) => { const d = new Uint8Array(c.byteLength); c.copyTo(d); video.push({ timestamp: c.timestamp, key: c.type === 'key', data: d }) }, error: (e) => { verr = e } })
-        venc.configure({ codec: h > 720 ? 'vp09.00.40.08' : 'vp09.00.31.08', width: w, height: h, bitrate: film.bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality' })
+        venc.configure({ codec: h > 720 ? 'vp09.00.40.08' : 'vp09.00.31.08', width: w, height: h, bitrate: film.bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', hardwareAcceleration: 'prefer-software' })
         const frames = Math.round(duration * fps)
         let poster = null
         const posterFrame = Math.round(film.poster * fps)

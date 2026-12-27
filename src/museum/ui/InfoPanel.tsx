@@ -11,6 +11,7 @@ import { IconClose, IconCube, IconHeart, IconPause, IconPlay } from './icons'
 import { inWords, loc, useLang, useT, type Lang, type T, numberIn } from '../i18n'
 import { recordIn } from '../i18n/record'
 import { openExamine } from './deepzoom/deepZoomStore'
+import { filmFile } from '../media/filmWords'
 import { MakerCard } from './MakerCard'
 import { ItemLinks } from './ItemLinks'
 import { ShareButton } from '../share/ShareButton'
@@ -154,7 +155,7 @@ function resolve(sel: Selection, t: T = (k) => k, lang: Lang = 'en'): ViewModel 
       alt: L(v, 'alt'),
       facts: [],
       paragraphs: L(v, 'description') ? [{ text: L(v, 'description')! }] : [],
-      image: v.poster,
+      image: filmFile(v.poster),
       videoId: v.id,
     }
   }

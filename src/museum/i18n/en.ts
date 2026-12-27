@@ -575,6 +575,7 @@ export const en = {
   'exhibit.open': 'Click to inspect in 3D',
   'film.portrait': 'Portrait film',
   'film.unavailable': 'Film unavailable',
+  'film.placeholder': 'Placeholder film — footage to be supplied by the workshop',
   'board.kicker': 'READING ROOM',
   'board.title': 'Resources',
   'board.select': 'Select this board to open the links',

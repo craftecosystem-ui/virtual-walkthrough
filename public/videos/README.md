@@ -3,6 +3,8 @@
 Every screen in the museum is data-driven from `src/museum/config/videos.ts` (`VIDEOS`).
 The files here are **generated placeholders** (`node scripts/generate-placeholder-videos.mjs`)
 for layout, lighting and audio calibration only. Replace them with the workshop's footage.
+They hold no words: `src/museum/media/filmWords.ts` writes the titles over the screen in the visitor's
+language, for these four files only. When one of them is rendered anew, raise `CUT` there.
 
 | id | screen | file | audio |
 |---|---|---|---|
