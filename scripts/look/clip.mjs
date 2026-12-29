@@ -3,7 +3,7 @@
  * page draws in turn by the lists of the rooms alone, whole rooms by sight, and by sight and clipped. Every doorway, from
  * both sides. "Missing" are the points that two pictures of the whole rooms agree on and the clipped one between them does
  * not: a cloud that drifts on is not among them. Milliseconds count only on a machine with a graphics chip of its own.
- *   npx tsx scripts/look/clip.mjs <base> <outDir> [tier] [rounds]
+ *   npx tsx scripts/look/clip.mjs <base> <outDir> [tier] [rounds] [places, as a pattern: 'atrium|7-courtyard']
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -11,7 +11,7 @@ import sharp from 'sharp'
 import { DOORS } from '../../src/museum/config/doors.ts'
 import { enter, open, sleep } from './browser.mjs'
 
-const [base = 'http://localhost:3000', out = 'out', tier = 'medium', rounds = '1'] = process.argv.slice(2)
+const [base = 'http://localhost:3000', out = 'out', tier = 'medium', rounds = '1', only = ''] = process.argv.slice(2)
 fs.mkdirSync(out, { recursive: true })
 const heading = (dx, dz) => (Math.atan2(dx, -dz) * 180) / Math.PI
 const places = { 'middle-from-d': [-14, -12, 85, 0], atrium: [0, 18.5, 0, 0] }
@@ -21,6 +21,7 @@ DOORS.forEach((d, n) => {
     places[`${n}-${d.rooms.join('-')}-${side > 0 ? 'a' : 'b'}${along > 0 ? '-right' : along < 0 ? '-left' : ''}`] = [x, z, heading(d.x - x, d.z - z), 0]
   }
 })
+for (const id of Object.keys(places)) if (!new RegExp(only).test(id)) delete places[id]
 const MODES = ['lists', 'rooms', 'clipped']
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1]
 const browser = await open(['--disable-gpu-vsync', '--disable-frame-rate-limit'])
