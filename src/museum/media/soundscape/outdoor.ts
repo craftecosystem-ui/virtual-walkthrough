@@ -15,6 +15,7 @@
  *   dusk     birds thin out, the first crickets
  *   night    crickets, a frog-like chorus, an occasional owl-like hoot, soft night breeze
  * All synthesised (species-like, not species-accurate), low level.
+ * What curators set for wind and leaves goes by the room the visitor stands in, and for the water by the hour (updateSite).
  *
  * Recordings: /audio/ambience/<site>-<timeOfDay>.mp3, then /audio/ambience/<site>.mp3,
  * replace every synthesised part of that site for that time of day (incl. the water).
@@ -138,6 +139,8 @@ interface Layer {
   kind: 'synth' | 'file'
   gain: GainNode
   kit: Kit | null
+  /** Wind and leaves as loud as they are set for this room. */
+  blow: ((room: ZoneId | null) => void) | null
   fileSrc: AudioBufferSourceNode | null
   schedule: Schedule | null
   retireAt: number // < 0 while live
@@ -160,7 +163,7 @@ function makePanners(k: Kit, pts: Vec3[], dest: AudioNode, hrtf: boolean, ref: n
 }
 
 /** Build one time-of-day layer of synthesis for a site. */
-function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNode, noiseBufs: { pink: AudioBuffer }): { kit: Kit; schedule: Schedule } {
+function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNode, noiseBufs: { pink: AudioBuffer }, room: ZoneId | null): { kit: Kit; schedule: Schedule; blow: (room: ZoneId | null) => void } {
   const k = new Kit(ctx)
   const canopy = makePanners(k, def.canopy, out, true, 3)
   const ground = makePanners(k, def.ground, out, false, 2)
@@ -168,18 +171,25 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
   const near = (lx: number, lz: number, s: { pos: Vec3 }) => hdist(lx, lz, s.pos) < EVENT_RADIUS
 
   // Breeze bed (non-positional; the site bus already carries location/muffling).
-  const wind = setting('sound', 'wind', { hour: tod })
+  const windIn = (r: ZoneId | null) => setting('sound', 'wind', { hour: tod, room: r })
+  let wind = windIn(room)
+  const air = k.gain(wind)
+  air.connect(out)
+  const blow = (r: ZoneId | null) => {
+    const now = windIn(r)
+    if (now === wind) return
+    wind = now
+    air.gain.setTargetAtTime(wind, ctx.currentTime, SITE_TC)
+  }
   const birdsong = setting('sound', 'birds', { hour: tod })
   const nightlife = setting('sound', 'crickets', { hour: tod })
-  const bed = (made: number, cutoff: number, sway: number) => {
-    const level = made * wind
-    if (level <= 0) return
+  const bed = (level: number, cutoff: number, sway: number) => {
     const src = k.loop(noiseBufs.pink)
     const lp = k.filter('lowpass', cutoff, 0.5)
     k.lfo(rand(0.05, 0.09), cutoff * 0.35, lp.frequency)
     const g = k.gain(level)
     k.lfo(rand(0.06, 0.12), level * sway, g.gain)
-    src.connect(k.filter('highpass', 120, 0.5)).connect(lp).connect(g).connect(out)
+    src.connect(k.filter('highpass', 120, 0.5)).connect(lp).connect(g).connect(air)
   }
 
   const parts: Schedule[] = []
@@ -303,7 +313,7 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
       if (next < now - 1) next = now + rand(1, 5)
       while (next < horizon) {
         const s = pick(canopy)
-        if (near(lx, lz, s)) {
+        if (wind > 0 && near(lx, lz, s)) {
           const d = rand(0.8, 1.8)
           burst(ctx, s.p, Math.max(now, next), { type: 'highpass', f: rand(2000, 2800), q: 0.5, peak: rand(0.008, 0.014) * wind, attack: d * 0.4, decay: d * 0.6 })
           debug.events.leaves++
@@ -323,7 +333,7 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
     case 'midday':
       bed(0.035, 1100, 0.45)
       birds(canopy, 5, 14, [0, 2], 1, 0.8)
-      if (wind > 0) leaves()
+      leaves()
       break
     case 'golden':
       bed(0.02, 1200, 0.35)
@@ -346,38 +356,53 @@ function buildLayer(ctx: AudioContext, def: SiteDef, tod: TimeOfDay, out: GainNo
   const schedule: Schedule = (now, horizon, lx, lz) => {
     for (const p of parts) safe(() => p(now, horizon, lx, lz), undefined)
   }
-  return { kit: k, schedule }
+  return { kit: k, schedule, blow }
 }
 
-/** Time-independent part of a site (the courtyard's trickling water). */
-function buildStatic(ctx: AudioContext, def: SiteDef, out: GainNode, white: AudioBuffer): { kit: Kit; schedule: Schedule } | null {
-  const share = setting('sound', 'water')
-  if (!def.water || share <= 0) return null
+interface StaticPart {
+  kit: Kit
+  schedule: Schedule
+  /** The water as loud as it is set for this hour. */
+  flow: (hour: TimeOfDay) => void
+}
+/** The part of a site that is there at every hour (the courtyard's trickling water). */
+function buildStatic(ctx: AudioContext, def: SiteDef, out: GainNode, white: AudioBuffer, hour: TimeOfDay): StaticPart | null {
+  if (!def.water) return null
+  const waterAt = (h: TimeOfDay) => setting('sound', 'water', { hour: h })
+  let share = waterAt(hour)
   const k = new Kit(ctx)
+  const stream = k.gain(share)
+  stream.connect(out)
+  const flow = (h: TimeOfDay) => {
+    const now = waterAt(h)
+    if (now === share) return
+    share = now
+    ramp(stream.gain, ctx, share, TOD_FADE)
+  }
   const w = def.water
   const ps = [-w.half, 0, w.half].map((dx) => {
     const p = k.panner([w.pos[0] + dx, w.pos[1], w.pos[2]], 1.6, 1.1, 40)
-    p.connect(out)
+    p.connect(stream)
     return p
   })
   const trickle = k.loop(white)
-  const g = k.gain(0.035 * share)
-  k.lfo(5.3, 0.009 * share, g.gain)
-  k.lfo(7.9, 0.007 * share, g.gain)
+  const g = k.gain(0.035)
+  k.lfo(5.3, 0.009, g.gain)
+  k.lfo(7.9, 0.007, g.gain)
   trickle.connect(k.filter('bandpass', 2300, 0.6)).connect(k.filter('highpass', 800, 0.5)).connect(g)
   for (const p of ps) g.connect(p)
   let next = 0
   const schedule: Schedule = (now, horizon, lx, lz) => {
-    if (hdist(lx, lz, w.pos) >= 25) return
+    if (share <= 0 || hdist(lx, lz, w.pos) >= 25) return
     if (next < now - 0.5) next = now + rand(0, 0.1)
     while (next < horizon) {
       const f0 = rand(480, 1300)
-      tone(ctx, pick(ps), Math.max(now, next), { f0, f1: f0 * rand(1.5, 2.4), peak: rand(0.004, 0.013) * share, attack: 0.002, decay: rand(0.018, 0.06) })
+      tone(ctx, pick(ps), Math.max(now, next), { f0, f1: f0 * rand(1.5, 2.4), peak: rand(0.004, 0.013), attack: 0.002, decay: rand(0.018, 0.06) })
       debug.events.bubbles++
       next += Math.random() < 0.3 ? rand(0.02, 0.06) : rand(0.05, 0.25)
     }
   }
-  return { kit: k, schedule }
+  return { kit: k, schedule, flow }
 }
 
 /* ------------------------------------------------------------------ */
@@ -389,7 +414,7 @@ interface Site {
   bus: GainNode
   lp: BiquadFilterNode
   staticGain: GainNode
-  staticPart: { kit: Kit; schedule: Schedule } | null
+  staticPart: StaticPart | null
   staticOn: boolean
   layers: Layer[]
   target: number
@@ -401,7 +426,7 @@ let siteDefs: Record<SiteId, SiteDef> | null = null
 const sites = new Map<SiteId, Site>()
 let sitesCtx: AudioContext | null = null
 
-function createSite(ctx: AudioContext, out: AudioNode, def: SiteDef, white: AudioBuffer): Site {
+function createSite(ctx: AudioContext, out: AudioNode, def: SiteDef, white: AudioBuffer, hour: TimeOfDay): Site {
   const bus = ctx.createGain()
   bus.gain.value = 0
   const lp = ctx.createBiquadFilter()
@@ -412,7 +437,7 @@ function createSite(ctx: AudioContext, out: AudioNode, def: SiteDef, white: Audi
   const staticGain = ctx.createGain()
   staticGain.gain.value = 1
   staticGain.connect(bus)
-  const site: Site = { def, bus, lp, staticGain, staticPart: safe(() => buildStatic(ctx, def, staticGain, white), null), staticOn: true, layers: [], target: -1, lpTarget: -1, silentSince: -1 }
+  const site: Site = { def, bus, lp, staticGain, staticPart: safe(() => buildStatic(ctx, def, staticGain, white, hour), null), staticOn: true, layers: [], target: -1, lpTarget: -1, silentSince: -1 }
   sites.set(def.id, site)
   return site
 }
@@ -460,7 +485,7 @@ export function updateOutdoor(f: OutdoorFrame): boolean {
     let site = sites.get(id)
     if (!site) {
       if (aud.gain <= 0) continue
-      site = createSite(f.ctx, f.out, siteDefs[id], f.noise.white)
+      site = createSite(f.ctx, f.out, siteDefs[id], f.noise.white, f.tod)
     }
     safe(() => updateSite(site, f, aud), undefined)
   }
@@ -524,6 +549,9 @@ function updateSite(s: Site, f: OutdoorFrame, aud: { gain: number; lp: number })
   }
   debug.sources[`site:${s.def.id}`] = kind
 
+  s.staticPart?.flow(f.tod)
+  for (const l of s.layers) l.blow?.(f.zone)
+
   const lx = f.x
   const lz = f.z
   if (s.staticOn && s.staticPart) s.staticPart.schedule(now, f.horizon, lx, lz)
@@ -539,7 +567,7 @@ function createLayer(s: Site, f: OutdoorFrame, kind: Layer['kind'], buf: AudioBu
   const gain = ctx.createGain()
   gain.gain.value = 0
   gain.connect(s.bus)
-  const layer: Layer = { tod: f.tod, kind, gain, kit: null, fileSrc: null, schedule: null, retireAt: -1 }
+  const layer: Layer = { tod: f.tod, kind, gain, kit: null, blow: null, fileSrc: null, schedule: null, retireAt: -1 }
   if (kind === 'file' && buf) {
     const src = ctx.createBufferSource()
     src.buffer = buf
@@ -549,8 +577,9 @@ function createLayer(s: Site, f: OutdoorFrame, kind: Layer['kind'], buf: AudioBu
     layer.fileSrc = src
     ramp(gain.gain, ctx, FILE_LEVEL, TOD_FADE)
   } else {
-    const built = buildLayer(ctx, s.def, f.tod, gain, f.noise)
+    const built = buildLayer(ctx, s.def, f.tod, gain, f.noise, f.zone)
     layer.kit = built.kit
+    layer.blow = built.blow
     layer.schedule = built.schedule
     // First layer of a new site starts at once (the site bus does the fade-in).
     if (s.layers.length === 0) gain.gain.value = 1
