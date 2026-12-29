@@ -7,7 +7,9 @@ import { useEffect, useRef, useState } from 'react'
  * a short muted loop recorded from the museum fades in over it once it is actually playing —
  * but only on wider screens, with motion allowed and no data-saver.
  */
-export function HeroMedia({ poster, video, alt }: { poster: string | null; video: string | null; alt: string }) {
+export function HeroMedia({ poster, video, alt, focus }: { poster: string | null; video: string | null; alt: string; focus?: string }) {
+  // the film is cut as its first frame, or it would jump when it fades in
+  const cut = focus ? { style: { objectPosition: focus } } : {}
   const [useVideo, setUseVideo] = useState(false)
   const [playing, setPlaying] = useState(false)
   const ref = useRef<HTMLVideoElement>(null)
@@ -66,13 +68,14 @@ export function HeroMedia({ poster, video, alt }: { poster: string | null; video
 
   return (
     <div className="lp-hero__media" role="img" aria-label={alt}>
-      {poster ? <img className="lp-hero__still" src={poster} alt="" fetchPriority="high" decoding="async" /> : <div className="lp-hero__still lp-hero__still--empty" />}
+      {poster ? <img className="lp-hero__still" src={poster} alt="" {...cut} fetchPriority="high" decoding="async" /> : <div className="lp-hero__still lp-hero__still--empty" />}
       {useVideo && video && (
         <video
           ref={ref}
           className={`lp-hero__video${playing ? ' is-playing' : ''}`}
           src={video}
           poster={poster ?? undefined}
+          {...cut}
           muted
           loop
           playsInline

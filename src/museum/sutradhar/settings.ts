@@ -22,6 +22,8 @@ import { home } from '../i18n/more/home'
 import { pages } from '../i18n/more/pages'
 import { nearest, readScope, type At, type Row } from './reach'
 
+/** From the left and from the top, each 0 to 1. */
+export type Spot = readonly [number, number]
 interface Words { label: string; help?: string; says?: string }
 export type Field<T> = Words & { built: T } & (
   | { kind: 'number'; min: number; max: number; step: number; unit?: string }
@@ -37,6 +39,8 @@ export type Field<T> = Words & { built: T } & (
   | { kind: 'link' }
   /** [x, y, z] in metres. */
   | { kind: 'point' }
+  /** A place in a picture: from the left and from the top, each 0 to 1, to three places. null: as made. */
+  | { kind: 'spot' }
   /** Which of these, and in what order. */
   | { kind: 'list'; options: readonly (readonly [string, string])[]; least?: number }
   /** Short texts, one under the other. */
@@ -51,6 +55,7 @@ const bare = (kind: 'date' | 'link' | 'sound' | 'colour', label: string, says: s
 const list = (label: string, options: readonly (readonly [string, string])[], says: string, help?: string): Field<readonly string[]> => ({ kind: 'list', label, built: [], options, says, ...(help ? { help } : {}) })
 const lines = (label: string, most: number, longest: number, says: string, help?: string): Field<readonly string[]> => ({ kind: 'lines', label, built: [], most, longest, says, ...(help ? { help } : {}) })
 const point = (label: string, says: string, help?: string): Field<readonly number[]> => ({ kind: 'point', label, built: [], says, ...(help ? { help } : {}) })
+const spot = (label: string, says: string, help?: string): Field<Spot | null> => ({ kind: 'spot', label, built: null, says, ...(help ? { help } : {}) })
 /** Times what was made. */
 const TIMES = 'Of what the museum was made with, which is 1.'
 
@@ -152,6 +157,9 @@ export const SETTINGS = {
     matWidth: num('Width of the card inside the frames', 1, [0, 2, 0.05], { help: `Of pictures that have one. ${TIMES}` }),
     frameColour: bare('colour', 'Colour of the frames', 'as made', 'Painted in this colour; brass and wood go under the paint.'),
   } },
+  pictures: { name: 'Pictures', heading: 'Pictures', fields: {
+    focus: spot('What stays in sight', 'as made', 'Where a picture is cut to a shape, this place of it is kept. It holds for the file, wherever it is shown.'),
+  } },
   rooms: { name: 'Rooms', heading: 'Rooms', fields: {
     name: words('Name of a room', 60, 'its own name', false, EACH),
     short: words('Short name of a room', 18, 'its own short name', false, EACH),
@@ -243,7 +251,7 @@ type All = typeof SETTINGS
 export type Group = keyof All
 type Fields<G extends Group> = All[G]['fields']
 type Of<X> = X extends { built: infer T } ? T : never
-type Any = Field<number> | Field<boolean> | Field<string> | Field<readonly string[]> | Field<readonly number[]>
+type Any = Field<number> | Field<boolean> | Field<string> | Field<readonly string[]> | Field<readonly number[]> | Field<Spot | null>
 type Name = { [G in Group]: `${G}.${keyof Fields<G> & string}` }[Group]
 export type Reach = 'room' | 'work' | 'lang' | 'hour' | 'quality'
 
@@ -286,6 +294,8 @@ export const REACH: Partial<Record<Name, readonly Reach[]>> = {
   'works.frameWidth': ['room', 'work'],
   'works.matWidth': ['room', 'work'],
   'works.frameColour': ['room', 'work'],
+  // the "work" is a file of the museum: work:files/<the name it is stored under>
+  'pictures.focus': ['work'],
   'rooms.name': ['room', 'lang'],
   'rooms.short': ['room', 'lang'],
   'rooms.closed': ['hour', 'quality'],
@@ -296,8 +306,8 @@ export const REACH: Partial<Record<Name, readonly Reach[]>> = {
   ...Object.fromEntries([...Object.keys(en), ...PAGES.map(([k]) => k)].map((k) => [`words.${k}`, ['lang']])),
   ...Object.fromEntries(FRONT.map(([k]) => [`front.${k}`, ['lang']])),
 }
-/** Said of one work or one room, never of the whole museum. */
-export const ONLY: ReadonlySet<string> = new Set<Name>(['works.shown', 'works.from', 'works.until', 'works.order', 'works.related', 'works.sale', 'works.spoken', 'rooms.name', 'rooms.short', 'rooms.arrive', 'rooms.turn'])
+/** Said of one work, one file or one room, never of the whole museum. */
+export const ONLY: ReadonlySet<string> = new Set<Name>(['works.shown', 'works.from', 'works.until', 'works.order', 'works.related', 'works.sale', 'works.spoken', 'pictures.focus', 'rooms.name', 'rooms.short', 'rooms.arrive', 'rooms.turn'])
 
 /** Every line by its key. */
 export const LINES: ReadonlyMap<string, Any> = new Map(Object.entries(SETTINGS).flatMap(([g, { fields }]) => Object.entries(fields as unknown as Record<string, Any>).map(([f, x]) => [`${g}.${f}`, x] as const)))
@@ -315,6 +325,7 @@ export function wrong(f: Any, v: unknown): string | null {
     case 'date': return typeof v === 'string' && (v === '' || (/^\d{4}-\d\d-\d\d$/.test(v) && new Date(`${v}T00:00:00Z`).toJSON()?.startsWith(v))) ? null : `“${f.label}” is a day, like 2027-01-31.`
     case 'link': return typeof v === 'string' && v.length <= 500 && (v === '' || /^(\/(?!\/)|https:\/\/)[^\s"'<>\\]+$/.test(v)) ? null : `“${f.label}” is an address that begins with https://.`
     case 'point': return Array.isArray(v) && (v.length === 0 || v.length === 3) && v.every((x) => typeof x === 'number' && Math.abs(x) < 1000) ? null : `“${f.label}” is three numbers, in metres.`
+    case 'spot': return v === null || (Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'number' && x >= 0 && x <= 1 && Math.round(x * 1000) / 1000 === x)) ? null : `“${f.label}” is two numbers from 0 to 1, from the left and from the top, to three places.`
     case 'list': return Array.isArray(v) && v.length >= (f.least ?? 0) && new Set(v).size === v.length && v.every((x) => f.options.some(([o]) => o === x)) ? null : `“${f.label}” is ${f.least ? `at least ${f.least}` : 'any'} of: ${f.options.map(([, l]) => l).join(', ')}.`
     case 'lines': return Array.isArray(v) && v.length <= f.most && v.every((x) => typeof x === 'string' && x.length <= f.longest) ? null : `“${f.label}” is at most ${f.most} lines of ${f.longest} letters.`
   }

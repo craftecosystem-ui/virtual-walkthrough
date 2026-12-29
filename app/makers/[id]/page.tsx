@@ -7,6 +7,8 @@ import { inWords } from '../../../src/museum/i18n/core'
 import { rich } from '../../../src/museum/i18n/rich'
 import { pages } from '../../../src/museum/i18n/more/pages'
 import { spoken, type Search } from '../../../src/museum/i18n/page'
+import { cropped } from '../../../src/museum/sutradhar/focus'
+import { settled } from '../../../src/server/sutradhar'
 import { PageLang } from '../../PageLang'
 import '../../../src/museum/ui/standalone.css'
 
@@ -59,6 +61,7 @@ export default async function MakerPage({ params, searchParams }: Props) {
   }
   const { maker: m, works } = data
   const portrait = safeImg(m.portrait)
+  const cut = cropped(portrait, await settled())
   const links = [
     { label: s.t('maker.visit'), href: safeUrl(m.website), primary: true },
     { label: p('maker.commission.piece'), href: safeUrl(m.commissionUrl), primary: false },
@@ -81,7 +84,7 @@ export default async function MakerPage({ params, searchParams }: Props) {
         <div className="sp-head">
           {portrait ? (
             // Plain <img>: portraits come from the media library / S3 (any origin).
-            <img className="sp-portrait" src={portrait} alt={s.t('maker.portrait', { name: m.name })} width={144} height={144} />
+            <img className="sp-portrait" src={portrait} {...cut} alt={s.t('maker.portrait', { name: m.name })} width={144} height={144} />
           ) : (
             <div className="sp-portrait sp-portrait--empty" aria-hidden="true">?</div>
           )}

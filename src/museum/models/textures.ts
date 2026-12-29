@@ -5,6 +5,7 @@
 import * as THREE from 'three'
 import type { MotifId } from '../config/exhibits'
 import { drawMotif, hashString, MOTIF_IDS, mulberry32, paintCottonGround } from '../exhibits/motifs'
+import { cutAt } from '../sutradhar/focus'
 import { pictured } from '../utils/again'
 
 const cache = new Map<string, THREE.Texture>()
@@ -380,7 +381,7 @@ const atlasCache = new Map<string, Promise<THREE.CanvasTexture>>()
 
 /**
  * Packs images side by side into one texture (cell i spans u ∈ [i/n, (i+1)/n]), each
- * centre-cropped to the cell aspect and laid on a cotton ground. Missing images become
+ * cropped to the cell aspect (in the middle, or where the curators want it) and laid on a cotton ground. Missing images become
  * plain undyed cotton. Max 2048 px wide × `maxH` tall.
  */
 export function imageAtlas(urls: string[], cellAspect: number, maxH = 1024): Promise<THREE.CanvasTexture> {
@@ -402,7 +403,8 @@ export function imageAtlas(urls: string[], cellAspect: number, maxH = 1024): Pro
         if (ia > cellAspect) sw = sh * cellAspect
         else sh = sw / cellAspect
         ctx.globalCompositeOperation = 'multiply'
-        ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, i * cellW, 0, cellW, cellH)
+        const [left, top] = cutAt(urls[i])
+        ctx.drawImage(img, (img.naturalWidth - sw) * left, (img.naturalHeight - sh) * top, sw, sh, i * cellW, 0, cellW, cellH)
         ctx.globalCompositeOperation = 'source-over'
       })
       const t = finish(cv)

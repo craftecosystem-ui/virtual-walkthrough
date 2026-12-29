@@ -12,6 +12,7 @@ import { findPublicArtisan, safeUrl } from '../content/artisans'
 import type { Selection } from '../state/store'
 import { useLang, useT } from '../i18n'
 import { linkIn } from '../i18n/link'
+import { cropped } from '../sutradhar/focus'
 import './MakerCard.css'
 
 const EXCERPT = 180
@@ -48,7 +49,7 @@ export function MakerCard({ selection, tabIndex }: { selection: Selection | null
       <div className="ui-kicker ui-info__section">{t('maker.meet')}</div>
       <div className="ui-maker__row">
         {portrait ? (
-          <img className="ui-maker__portrait" src={portrait} alt={t('maker.portrait', { name: maker.name })} loading="lazy" decoding="async" onError={() => setBroken(portrait)} />
+          <img className="ui-maker__portrait" src={portrait} {...cropped(portrait)} alt={t('maker.portrait', { name: maker.name })} loading="lazy" decoding="async" onError={() => setBroken(portrait)} />
         ) : (
           <div className="ui-maker__portrait ui-maker__portrait--empty" aria-hidden="true">{initials}</div>
         )}

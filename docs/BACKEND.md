@@ -280,7 +280,7 @@ Sutradhar is a program of its own, for the curators of all the museums, at `sutr
 
 | Part | How |
 |---|---|
-| What can be set | light, sky and time of day, walking, picture quality, sound, rooms, works, walks, the home page and the words of each language; for the museum, an exhibition, a room or a work where that makes sense. The one list is `src/museum/sutradhar/settings.ts` |
+| What can be set | light, sky and time of day, walking, picture quality, sound, rooms, works, walks, the home page and the words of each language; for the museum, an exhibition, a room or a work where that makes sense, and for a picture what stays in sight where it is cut. The one list is `src/museum/sutradhar/settings.ts` |
 | With nothing set | nothing is different: the museum is as it was made |
 | Drafts | `?preview=<token>` shows them to whoever holds a link that Sutradhar has signed |
 | Its window | `?review` lets Sutradhar show the museum beside its forms. Only `/gallery` may be framed, and only by the address named when the site is built |

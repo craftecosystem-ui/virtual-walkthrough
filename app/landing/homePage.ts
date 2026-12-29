@@ -2,6 +2,7 @@
 import type { CSSProperties } from 'react'
 import { FEATURES, NAV, SECTIONS, SPACES } from '../../src/museum/config/home'
 import { languageOf, type Lang } from '../../src/museum/i18n/core'
+import { focusOf } from '../../src/museum/sutradhar/focus'
 import { nearest, readScope } from '../../src/museum/sutradhar/reach'
 import { settingIn } from '../../src/museum/sutradhar/settings'
 import { dayNow } from '../../src/museum/sutradhar/works'
@@ -32,6 +33,8 @@ export async function homePage(lang: Lang) {
     /** Its number among those that have one. */
     place: (section: string) => nav.findIndex((id) => id === section) + 1,
     news: text && (!from || today >= from) && (!until || today <= until) ? { text, link: settingIn(rows, 'home', 'newsLink', at), tag: said.tag, dir: said.dir } : null,
+    /** What of a picture stays in sight where it is cut; undefined: as made. */
+    focus: (url: string | null) => focusOf(url, rows),
     hero: { picture: settingIn(rows, 'home', 'picture', at), film: settingIn(rows, 'home', 'film', at) },
   }
 }
