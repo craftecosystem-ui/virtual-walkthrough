@@ -126,9 +126,13 @@ export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
     if (!enabled) return
     const before = scene.onBeforeRender, after = scene.onAfterRender
     scene.onBeforeRender = (gl, s, camera, ...rest) => {
+      // a mirror drawn in the middle of the picture looks from elsewhere; what the picture itself draws is settled by then
+      unclip()
       before.call(scene, gl, s, camera, ...rest)
-      const r = gl as THREE.WebGLRenderer
-      if (culling.mode !== 'clipped' || forceAll || camera !== get().camera || r.xr?.isPresenting || r.shadowMap.needsUpdate || r.shadowMap.autoUpdate) return
+      const r = gl as THREE.WebGLRenderer, shadows = r.shadowMap
+      if (culling.mode !== 'clipped' || forceAll || camera !== get().camera || r.xr?.isPresenting) return
+      // the shadows of whole rooms; with shadows off the flag is never taken back, and says nothing
+      if (shadows.enabled && (shadows.needsUpdate || shadows.autoUpdate)) return
       clipTo(camera)
     }
     scene.onAfterRender = (...a) => {
