@@ -165,7 +165,7 @@ export function installErrorReporting() {
   window.addEventListener('error', (e) => {
     // resource load errors (img/script) bubble here without `error`; ignore those (handled by loaders)
     // "Script error." = a cross-origin script (extension, third party) with muted details: nothing actionable
-    if (!e.error && (!e.message || /^script error\.?$/i.test(e.message))) return
+    if (!e.error && (!e.message || /^(script error|ResizeObserver loop (completed with undelivered notifications|limit exceeded))\.?$/i.test(e.message))) return
     reportError(e.error ?? e.message, { kind: 'error' })
   })
   window.addEventListener('unhandledrejection', (e) => reportError(e.reason, { kind: 'unhandledrejection' }))
