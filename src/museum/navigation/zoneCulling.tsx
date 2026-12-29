@@ -6,14 +6,20 @@
  * can be seen from there and from a metre further on, through one doorway or several; groups
  * outside that set are hidden — no draw calls, no shadow casting. So whatever a doorway shows is
  * drawn before it comes into view. Where nobody can stand, the zone's own list (ZONE_VISIBILITY) holds.
+ *
+ * Of the other rooms the visitor's own picture then draws only what the walls leave in sight (openView.ts): each group is
+ * asked for its own box, just before the picture is drawn, and shown again right after. So mirrors, light probes and
+ * the shadow maps, which look from elsewhere, still find whole rooms.
  */
 import { stand } from '../sutradhar/settings'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useRef, type ReactNode } from 'react'
-import type * as THREE from 'three'
+import * as THREE from 'three'
 import { ZONES, ZONE_VISIBILITY, zoneAt, type ZoneId } from '../config/layout'
 import { visitor } from '../state/visitor'
 import { requestShadowRefresh } from '../lighting/SkyAndSun'
+import { BLOCKERS } from './blockers'
+import { viewFrom, type Box } from './openView'
 import { seenFrom } from './sight'
 
 const groups = new Map<THREE.Group, ZoneId[]>()
@@ -48,11 +54,60 @@ function nearestZone(x: number, z: number): ZoneId | null {
 
 /** The zones to draw for a visitor at this place. */
 export function zonesDrawn(x: number, z: number, zone: ZoneId | null): ReadonlySet<ZoneId> {
-  const seen = seenFrom(x, z)
+  const seen = culling.mode === 'lists' ? undefined : seenFrom(x, z)
   if (seen) return seen
   const set = new Set<ZoneId>()
   for (const id of zone ? [zone, ...nearbyZones(x, z)] : ZONES.map((q) => q.id)) for (const v of ZONE_VISIBILITY[id] ?? [id]) set.add(v)
   return set
+}
+
+/** For measuring (scripts/look/clip.mjs): the lists of the rooms alone, whole rooms by sight, or by sight and clipped. */
+export const culling: { mode: 'lists' | 'rooms' | 'clipped'; hidden: THREE.Group[] } = { mode: 'clipped', hidden: [] }
+
+/** What a group fills, measured now and then, as models come in late and some things move. */
+interface Extent { box: Box | null; at: number; light: boolean }
+const extents = new WeakMap<THREE.Group, Extent>()
+const PAD = 0.25
+const measured = new THREE.Box3()
+function extentOf(g: THREE.Group, now: number): Extent {
+  let light = false
+  g.traverse((o) => { if ((o as THREE.Light).isLight) light = true })
+  measured.setFromObject(g)
+  const { min, max } = measured
+  const box = measured.isEmpty() || ![min.x, max.x, min.z, max.z, max.y].every(Number.isFinite) ? null : { minX: min.x - PAD, maxX: max.x + PAD, minZ: min.z - PAD, maxZ: max.z + PAD, top: max.y + PAD }
+  const e = { box, at: now, light }
+  extents.set(g, e)
+  return e
+}
+
+const eye = new THREE.Vector3()
+let view: ((box: Box) => boolean) | null = null
+/** Takes out of the picture what no line from this eye reaches in the other rooms. */
+function clipTo(camera: THREE.Camera) {
+  const x = camera.matrixWorld.elements[12], y = camera.matrixWorld.elements[13], z = camera.matrixWorld.elements[14]
+  if (!view || eye.x !== x || eye.y !== y || eye.z !== z) {
+    eye.set(x, y, z)
+    view = viewFrom(BLOCKERS, x, y, z)
+  }
+  const now = performance.now()
+  let budget = 8
+  for (const [g, zones] of groups) {
+    // the room one stands in stays whole
+    if (!g.visible || (current && zones.includes(current))) continue
+    let e = extents.get(g)
+    if ((!e || now - e.at > 1500) && budget > 0) {
+      budget--
+      e = extentOf(g, now)
+    }
+    // a light that goes would have every material made anew
+    if (!e?.box || e.light || view(e.box)) continue
+    g.visible = false
+    culling.hidden.push(g)
+  }
+}
+function unclip() {
+  for (const g of culling.hidden) g.visible = true
+  culling.hidden.length = 0
 }
 
 /** Show every zone regardless of the visitor (e.g. the arrival flight over the roofs). */
@@ -65,6 +120,27 @@ export function ZoneCuller({ enabled = true }: { enabled?: boolean }) {
   const last = useRef('')
   const stood = useRef<ZoneId | null>(null)
   const shown = useRef<ReadonlySet<ZoneId> | null>(null)
+  const scene = useThree((s) => s.scene)
+  const get = useThree((s) => s.get)
+  useLayoutEffect(() => {
+    if (!enabled) return
+    const before = scene.onBeforeRender, after = scene.onAfterRender
+    scene.onBeforeRender = (gl, s, camera, ...rest) => {
+      before.call(scene, gl, s, camera, ...rest)
+      const r = gl as THREE.WebGLRenderer
+      if (culling.mode !== 'clipped' || forceAll || camera !== get().camera || r.xr?.isPresenting || r.shadowMap.needsUpdate || r.shadowMap.autoUpdate) return
+      clipTo(camera)
+    }
+    scene.onAfterRender = (...a) => {
+      unclip()
+      after.apply(scene, a)
+    }
+    return () => {
+      unclip()
+      scene.onBeforeRender = before
+      scene.onAfterRender = after
+    }
+  }, [scene, get, enabled])
   useFrame(() => {
     const here = zoneAt(visitor.x, visitor.z)?.id ?? nearestZone(visitor.x, visitor.z)
     if (here && here !== stood.current) stand({ room: (stood.current = here) })

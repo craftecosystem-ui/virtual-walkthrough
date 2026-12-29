@@ -8,6 +8,7 @@ import { autoBounds, autoCeiling, QUALITY_ORDER, QUALITY_PRESETS, rememberAutoTi
 import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
+import { culling } from './museum/navigation/zoneCulling'
 import { useMuseum } from './museum/state/store'
 import { teleport, visitor } from './museum/state/visitor'
 import { useExamine } from './museum/ui/deepzoom/deepZoomStore'
@@ -22,10 +23,10 @@ import { webgpuGL, webgpuRequested } from './museum/utils/renderer'
 // Small automation/debug handle (used by scripts/screenshots.mjs and handy in the console).
 declare global {
   interface Window {
-    __museum?: { teleport: typeof teleport; visitor: typeof visitor; store: typeof useMuseum; gl?: THREE.WebGLRenderer }
+    __museum?: { teleport: typeof teleport; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer }
   }
 }
-window.__museum = { teleport, visitor, store: useMuseum }
+window.__museum = { teleport, visitor, store: useMuseum, culling }
 
 /**
  * Resolution. A tier the visitor picked is always drawn at its full resolution. Only "auto" may give way:
