@@ -20,7 +20,7 @@ test('the titles over our own films are in the language of the visit', async () 
         assert.ok(c.title && c.line, `${lang} ${v.id}: an empty line`)
         assert.notEqual(c.title, english.cards[i].title, `${lang} ${v.id}`)
         assert.notEqual(c.line, english.cards[i].line, `${lang} ${v.id}`)
-        assert.ok(c.note, `${lang} ${v.id}: no word that the film is a placeholder`)
+        assert.ok(c.note, `${lang} ${v.id}: no word that the film was made for this museum`)
         assert.notEqual(c.note, english.cards[i].note, `${lang} ${v.id}`)
       })
     }
@@ -29,7 +29,7 @@ test('the titles over our own films are in the language of the visit', async () 
 
 test('the welcome film opens with the name of the exhibition', () => {
   const v = walls.find((x) => x.id === 'welcome-film')!
-  assert.deepEqual(filmWords(v, 'en')!.cards[0], { title: 'Hand Block Printing', line: 'Welcome Film', note: 'Placeholder film — footage to be supplied by the workshop', ground: 'light', printed: 1 })
+  assert.deepEqual(filmWords(v, 'en')!.cards[0], { title: 'Hand Block Printing', line: 'Welcome Film', note: 'An animated film, made for this museum', ground: 'light', printed: 1 })
 })
 
 test('the words are dark on pale cloth and pale on dark cloth, each title for the ground it stands on', () => {
