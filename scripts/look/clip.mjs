@@ -3,7 +3,7 @@
  * page draws in turn by the lists of the rooms alone, whole rooms by sight, and by sight and clipped. Every doorway, from
  * both sides. "Missing" are the points where the clipped picture differs from the whole one of the very same moment (Low and
  * Medium; High draws through the composer and is only timed). Milliseconds count only on a machine with a graphics chip of
- * its own; 0 rounds leave them out.
+ * its own; 0 rounds leave them out. A museum from before the clipping has no such ways and is only timed, as 'before'.
  *   npx tsx scripts/look/clip.mjs <base> <outDir> [tier] [rounds] [places, as a pattern: 'atrium|7-courtyard']
  */
 import fs from 'node:fs'
@@ -23,10 +23,7 @@ DOORS.forEach((d, n) => {
   }
 })
 for (const id of Object.keys(places)) if (!new RegExp(only).test(id)) delete places[id]
-const MODES = ['lists', 'rooms', 'clipped']
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1]
-// from High up the picture reaches the screen through the composer
-const direct = tier === 'low' || tier === 'medium'
 const browser = await open(['--disable-gpu-vsync', '--disable-frame-rate-limit'])
 try {
   const page = await browser.newPage()
@@ -35,8 +32,11 @@ try {
   await page.evaluate(() => window.__museum.store.getState().setTimeOfDay('midday'))
   await page.addStyleTag({ content: 'body *{visibility:hidden!important}canvas{visibility:visible!important}' })
   await sleep(8000)
+  const MODES = (await page.evaluate(() => !!window.__museum.culling)) ? ['lists', 'rooms', 'clipped'] : ['before']
+  // from High up the picture reaches the screen through the composer
+  const direct = MODES.length > 1 && (tier === 'low' || tier === 'medium')
   const look = async (mode) => {
-    await page.evaluate((m) => { window.__museum.culling.mode = m }, mode)
+    await page.evaluate((m) => { if (window.__museum.culling) window.__museum.culling.mode = m }, mode)
     await sleep(400)
   }
   const cost = () => page.evaluate(async () => {
