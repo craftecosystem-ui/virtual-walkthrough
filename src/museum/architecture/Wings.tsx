@@ -9,7 +9,8 @@
  * Walls come from config/layout.ts WALLS (rendered by <Wall/>); this file builds floors,
  * roofs, roof lights, facade, interior linings and fixtures.
  */
-import { useEffect, useMemo } from 'react'
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { EXHIBITION_TITLE } from '../config/infographics'
 import { SIDE_ROOMS, surfacePoint } from '../config/layout'
@@ -18,7 +19,8 @@ import { useLang } from '../i18n'
 import { MUSEUM, type Vec3 } from '../config/museum'
 import { withDevOverrides, QUALITY_PRESETS } from '../config/quality'
 import { SCENE_OBJECTS } from '../config/objects'
-import { registerSpot } from '../lighting/SpotPool'
+import { registerSpot, type SpotRequest } from '../lighting/SpotPool'
+import { ambience } from '../lighting/timeOfDayState'
 import { createMeterBoxGeometry } from '../materials/geometry'
 import { useMaterials } from '../materials/materials'
 import { createTitleWallTexture } from '../materials/wallGraphics'
@@ -114,11 +116,19 @@ function RoofLight({ r, y, well, glass, plaster }: { r: Rect; y: number; well: n
   )
 }
 
-/** Register a pooled accent light (no fixture) — used by pendants and wall washers. */
-function PooledLight({ position, target, intensity, angle, color, penumbra = 0.8 }: { position: Vec3; target: Vec3; intensity: number; angle: number; color: string; penumbra?: number }) {
+/** Register a pooled accent light (no fixture) — used by pendants and wall washers. `byDay`: the part of it that burns in full daylight. */
+function PooledLight({ position, target, intensity, angle, color, penumbra = 0.8, byDay = 1 }: { position: Vec3; target: Vec3; intensity: number; angle: number; color: string; penumbra?: number; byDay?: number }) {
   const [px, py, pz] = position
   const [tx, ty, tz] = target
-  useEffect(() => registerSpot({ position: [px, py, pz], target: [tx, ty, tz], intensity, angle, penumbra, color }), [px, py, pz, tx, ty, tz, intensity, angle, penumbra, color])
+  const request = useRef<SpotRequest | null>(null)
+  useEffect(() => {
+    const own: SpotRequest = { position: [px, py, pz], target: [tx, ty, tz], intensity, angle, penumbra, color }
+    request.current = own
+    return registerSpot(own)
+  }, [px, py, pz, tx, ty, tz, intensity, angle, penumbra, color])
+  useFrame(() => {
+    if (byDay !== 1 && request.current) request.current.intensity = intensity * (1 - (1 - byDay) * ambience.daylight)
+  })
   return null
 }
 
@@ -128,6 +138,8 @@ const WARM = kelvinToHex(3000, LIGHTING.track.chromaticAdaptation)
 /* Grand Atrium                                                        */
 /* ------------------------------------------------------------------ */
 
+/** By day the wall has the light of the roof and of the glass front: with the full lamps as well it was so far over white that its small writing drowned in it. */
+const TITLE_BY_DAY = 0.2
 function AtriumTitle() {
   const lang = useLang()
   const w = 6.4
@@ -144,7 +156,7 @@ function AtriumTitle() {
         </mesh>
       )}
       {[3.6, 7.6].map((x) => (
-        <PooledLight key={x} position={[x, 7.4, W.atrium.minZ + 3.2]} target={[x, 3.2, W.atrium.minZ]} intensity={170} angle={0.42} color={WARM} />
+        <PooledLight key={x} position={[x, 7.4, W.atrium.minZ + 3.2]} target={[x, 3.2, W.atrium.minZ]} intensity={170} angle={0.42} color={WARM} byDay={TITLE_BY_DAY} />
       ))}
     </group>
   )
