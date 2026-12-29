@@ -70,7 +70,6 @@ export interface VideoConfig {
   i18n?: ContentI18n<'title' | 'description' | 'alt'>
 }
 
-const PORTRAIT_NOTE = 'A short portrait film of the craft.'
 const FILM_NOTE = 'A short film made for this exhibition.'
 
 /* ------------------------------------------------------------------ */
@@ -175,8 +174,8 @@ export const VIDEOS: VideoConfig[] = [
   //    printing tables II and IV (placeholder: centre crops of the process films)
   {
     id: 'maker-portrait-1',
-    title: 'Meet the Maker — Portrait I',
-    description: PORTRAIT_NOTE,
+    title: 'Printing with the Block',
+    description: FILM_NOTE,
     src: '/videos/process-film-1.webm',
     placement: { surface: 'workshop-east', at: 12.15, centerHeight: 1.45 },
     kind: 'portrait',
@@ -193,8 +192,8 @@ export const VIDEOS: VideoConfig[] = [
   },
   {
     id: 'maker-portrait-2',
-    title: 'Meet the Maker — Portrait II',
-    description: PORTRAIT_NOTE,
+    title: 'Dyeing the Cloth',
+    description: FILM_NOTE,
     src: '/videos/process-film-2.webm',
     placement: { surface: 'workshop-east', at: 16.45, centerHeight: 1.45 },
     kind: 'portrait',

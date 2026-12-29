@@ -33,4 +33,7 @@ export const OLD_TEXTS: ReadonlySet<string> = new Set([
   'To be supplied by the workshop',
   "Artisan profile — to be supplied by the workshop. This stand-in card shows where the maker's own words, portrait and links will appear once the workshop has supplied and approved them. No real person is described here.",
   'Artisan profile — to be supplied by the workshop (2)',
+  'Meet the Maker — Portrait I',
+  'Meet the Maker — Portrait II',
+  'A short portrait film of the craft.',
 ])

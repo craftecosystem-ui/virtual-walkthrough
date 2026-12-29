@@ -240,8 +240,8 @@ function applyPortraitCrop(tex: THREE.Texture, srcAspect: number, crop = 9 / 16,
 }
 
 /** "Meet the maker" card shown on portrait screens until the film has a frame. */
-function portraitCard(title: string): THREE.Texture {
-  const key = `portrait|${getLang()}|${title}`
+function portraitCard(title: string, line: string): THREE.Texture {
+  const key = `portrait|${getLang()}|${title}|${line}`
   let t = cards.get(key)
   if (t) return t
   const c = document.createElement('canvas')
@@ -270,7 +270,7 @@ function portraitCard(title: string): THREE.Texture {
       g.fillText(title, 270, 500, 420)
       g.fillStyle = 'rgba(233, 223, 204, 0.5)'
       g.font = `400 18px ${readIn(lang)}`
-      g.fillText(tr('film.portrait'), 270, 575, 440)
+      g.fillText(line, 270, 575, 440)
       tex.needsUpdate = true
     })
   t = tex
@@ -537,7 +537,7 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
   const title = loc(cfg, 'title', lang) ?? cfg.title
   const portrait = cfg.kind === 'portrait'
   const fallback = portrait
-    ? portraitCard(shortTitle(cfg, lang))
+    ? portraitCard(shortTitle(cfg, lang), tr(cfg.placeholder ? 'film.placeholder' : 'film.portrait'))
     : (poster?.texture ?? (posterDone && (m.status === 'failed' || !cfg.poster) ? unavailableCard(title) : null))
   const curvedCards = useMemo(() => {
     if (cfg.screen !== 'curved') return null

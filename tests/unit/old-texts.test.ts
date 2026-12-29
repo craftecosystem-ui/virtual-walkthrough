@@ -12,8 +12,8 @@ const OLD_CAPTURE = 'Artisan Capture — coming soon'
 const object = (id: string) => code.objects.find((o) => o.id === id)!
 const one = (o: object) => giveWay({ objects: [o] }, code).objects[0] as Record<string, unknown>
 
-test('the list holds thirty sentences, and none of them stands in the code', () => {
-  assert.equal(OLD_TEXTS.size, 30)
+test('the list holds thirty-three sentences, and none of them stands in the code', () => {
+  assert.equal(OLD_TEXTS.size, 33)
   const said = JSON.stringify(code)
   for (const t of OLD_TEXTS) assert.ok(!said.includes(JSON.stringify(t)), t)
 })
@@ -25,6 +25,14 @@ test('an old sentence gives way to the text of the code for that very field', ()
   assert.equal(capture.title, object('artisan-capture-1').title)
   assert.equal(capture.description, object('artisan-capture-1').description)
   assert.notEqual(capture.title, capture.description)
+})
+
+test('the two small screens are named after what they show, also where the old names are saved', () => {
+  const small = code.videos.filter((v) => v.kind === 'portrait')
+  assert.deepEqual(small.map((v) => v.title), ['Printing with the Block', 'Dyeing the Cloth'])
+  const saved = { videos: small.map((v, i) => ({ ...v, title: `Meet the Maker — Portrait ${'I'.repeat(i + 1)}`, description: 'A short portrait film of the craft.', i18n: { hi: { title: 'पुराना' } } })) }
+  assert.deepEqual(giveWay(saved, code).videos.map((v) => [v.title, v.description, v.i18n]), small.map((v) => [v.title, v.description, { hi: {} }]))
+  assert.equal(giveWay({ videos: [{ ...small[0], title: 'Meet the Maker — Asha' }] }, code).videos[0].title, 'Meet the Maker — Asha')
 })
 
 test('where the code says nothing, nothing is said', () => {
