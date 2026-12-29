@@ -65,8 +65,16 @@ try {
     const whole = await shot(id, 'rooms'), clipped = await shot(id, 'clipped'), again = await shot(id, 'rooms')
     for (const m of MODES) console.log(`${tier} ${id} ${m}: ${middle(said[m].map((s) => s.ms)).toFixed(1)} ms (${said[m].map((s) => s.ms.toFixed(1)).join(' ')}), ${said[m].at(-1).calls} calls, ${said[m].at(-1).triangles} triangles, ${said[m].at(-1).programs} programs${said[m].some((s) => s.dead) ? ', WRONG: context lost' : ''}`)
     const lost = await missing(whole, clipped, again)
+    await look('clipped')
+    // what is held back while the picture is drawn: none would mean that nothing was tried
+    const held = await page.evaluate(() => new Promise((done) => {
+      const list = window.__museum.culling.hidden, own = list.push
+      let n = 0
+      list.push = function (...a) { n++; return own.apply(this, a) }
+      requestAnimationFrame(() => { n = 0; requestAnimationFrame(() => { delete list.push; done(n) }) })
+    }))
     if (lost) wrong++
-    console.log(`${tier} ${id} ${lost ? 'WRONG' : 'right'}: ${lost} points missing`)
+    console.log(`${tier} ${id} ${lost ? 'WRONG' : 'right'}: ${lost} points missing, ${held} things held back${held ? '' : ' (nothing tried)'}`)
   }
   console.log(`${tier} DONE: ${Object.keys(places).length} places, ${wrong} with points missing`)
 } finally {

@@ -90,20 +90,23 @@ function clipTo(camera: THREE.Camera) {
     view = viewFrom(BLOCKERS, x, y, z)
   }
   const now = performance.now()
-  let budget = 8
+  let fresh = 12
+  const stale: THREE.Group[] = []
   for (const [g, zones] of groups) {
     // the room one stands in stays whole
     if (!g.visible || (current && zones.includes(current))) continue
     let e = extents.get(g)
-    if ((!e || now - e.at > 1500) && budget > 0) {
-      budget--
+    // what has no box yet comes first; the others have their turn, so that a model that came in late gets its true size
+    if (!e && fresh > 0) {
+      fresh--
       e = extentOf(g, now)
-    }
+    } else if (e && now - e.at > 1000) stale.push(g)
     // a light that goes would have every material made anew
     if (!e?.box || e.light || view(e.box)) continue
     g.visible = false
     culling.hidden.push(g)
   }
+  for (const g of stale.sort((a, b) => extents.get(a)!.at - extents.get(b)!.at).slice(0, 4)) extentOf(g, now)
 }
 function unclip() {
   for (const g of culling.hidden) g.visible = true
