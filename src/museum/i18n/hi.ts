@@ -171,7 +171,7 @@ export const hi: Partial<Dict> = {
   'help.highContrastNote': 'ठोस पैनल और गहरा पाठ',
   'help.largeText': 'बड़ा पाठ',
   'help.largeTextNote': 'स्क्रीन का सारा पाठ बड़ा करता है',
-  'help.ownPointer': 'मेरे उपकरण का अपना पॉइंटर इस्तेमाल करें',
+  'help.ownPointer': 'मेरे डिवाइस का अपना पॉइंटर इस्तेमाल करें',
   'help.guideLink': 'केवल-पाठ संग्रहालय गाइड खोलें',
   'hint.look': 'देखने के लिए खींचें',
   'hint.walk': 'चलने के लिए {keys}',
