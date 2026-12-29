@@ -1,7 +1,9 @@
 /**
  * What clipping by the doorways (navigation/openView.ts) saves and whether it leaves anything out: at each place the same
- * page draws in turn by the lists of the rooms alone, whole rooms by sight, and by sight and clipped.
- *   npx tsx scripts/look/clip.mjs <base> <outDir> [tier]
+ * page draws in turn by the lists of the rooms alone, whole rooms by sight, and by sight and clipped. Every doorway, from
+ * both sides. "Missing" are the points that two pictures of the whole rooms agree on and the clipped one between them does
+ * not: a cloud that drifts on is not among them. Milliseconds count only on a machine with a graphics chip of its own.
+ *   npx tsx scripts/look/clip.mjs <base> <outDir> [tier] [rounds]
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -9,17 +11,16 @@ import sharp from 'sharp'
 import { DOORS } from '../../src/museum/config/doors.ts'
 import { enter, open, sleep } from './browser.mjs'
 
-const [base = 'http://localhost:3000', out = 'out', tier = 'medium'] = process.argv.slice(2)
+const [base = 'http://localhost:3000', out = 'out', tier = 'medium', rounds = '1'] = process.argv.slice(2)
 fs.mkdirSync(out, { recursive: true })
 const heading = (dx, dz) => (Math.atan2(dx, -dz) * 180) / Math.PI
-const places = { 'middle-from-d': [-14, -12, 85, 0] }
-for (const room of ['courtyard', 'gallery-d', 'theatre']) for (const side of [1, -1]) {
-  const d = DOORS.find((q) => q.rooms.at(-1) === room || q.rooms[0] === room)
-  for (const [far, along] of [[1.8, 0], [2.2, 1.1]]) {
+const places = { 'middle-from-d': [-14, -12, 85, 0], atrium: [0, 18.5, 0, 0] }
+DOORS.forEach((d, n) => {
+  for (const side of [1, -1]) for (const [far, along] of [[1.8, 0], [2.2, 1.1], [2.2, -1.1]]) {
     const x = d.x + d.uz * side * far + d.ux * along, z = d.z + d.ux * side * far + d.uz * along
-    places[`${room}-${side > 0 ? 'a' : 'b'}-${far}`] = [x, z, heading(d.x - x, d.z - z), 0]
+    places[`${n}-${d.rooms.join('-')}-${side > 0 ? 'a' : 'b'}${along > 0 ? '-right' : along < 0 ? '-left' : ''}`] = [x, z, heading(d.x - x, d.z - z), 0]
   }
-}
+})
 const MODES = ['lists', 'rooms', 'clipped']
 const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1]
 const browser = await open(['--disable-gpu-vsync', '--disable-frame-rate-limit'])
@@ -32,7 +33,7 @@ try {
   await sleep(8000)
   const look = async (mode) => {
     await page.evaluate((m) => { window.__museum.culling.mode = m }, mode)
-    await sleep(700)
+    await sleep(400)
   }
   const cost = () => page.evaluate(async () => {
     const gl = window.__museum.gl, gaps = [], programs = gl.info.programs.length
@@ -45,22 +46,28 @@ try {
     return { ...said, ms: gaps.sort((a, b) => a - b)[20] }
   })
   const shot = async (id, mode) => { await look(mode); return page.screenshot({ path: path.join(out, `${id}-${mode}.png`) }) }
-  const apart = async (a, b) => {
-    const [p, q] = await Promise.all([a, b].map((s) => sharp(s).removeAlpha().raw().toBuffer()))
+  const pixels = (s) => sharp(s).removeAlpha().raw().toBuffer()
+  const differ = (p, q, i) => Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 24
+  const missing = async (a, b, c) => {
+    const [p, q, r] = await Promise.all([a, b, c].map(pixels))
     let n = 0
-    for (let i = 0; i < p.length; i += 3) if (Math.abs(p[i] - q[i]) + Math.abs(p[i + 1] - q[i + 1]) + Math.abs(p[i + 2] - q[i + 2]) > 24) n++
+    for (let i = 0; i < p.length; i += 3) if (!differ(p, r, i) && differ(p, q, i) && differ(r, q, i)) n++
     return n
   }
+  let wrong = 0
   for (const [id, at] of Object.entries(places)) {
     await page.evaluate((v) => window.__museum.teleport(...v), at)
     await look('clipped')
-    await sleep(2500)
+    await sleep(2000)
     const said = { lists: [], rooms: [], clipped: [] }
-    for (let round = 0; round < 3; round++) for (const mode of MODES) { await look(mode); said[mode].push(await cost()) }
-    const whole = await shot(id, 'rooms'), clipped = await shot(id, 'clipped'), again = await shot(id, 'rooms'), old = await shot(id, 'lists')
-    for (const m of MODES) console.log(`${tier} ${id} ${m}: ${middle(said[m].map((s) => s.ms)).toFixed(1)} ms (${said[m].map((s) => s.ms.toFixed(1)).join(' ')}), ${said[m][2].calls} calls, ${said[m][2].triangles} triangles, ${said[m][2].programs} programs${said[m].some((s) => s.dead) ? ', WRONG: context lost' : ''}`)
-    console.log(`${tier} ${id} points that differ from whole rooms: clipped ${await apart(whole, clipped)}, the same again ${await apart(whole, again)}, lists ${await apart(whole, old)}`)
+    for (let round = 0; round < +rounds; round++) for (const mode of MODES) { await look(mode); said[mode].push(await cost()) }
+    const whole = await shot(id, 'rooms'), clipped = await shot(id, 'clipped'), again = await shot(id, 'rooms')
+    for (const m of MODES) console.log(`${tier} ${id} ${m}: ${middle(said[m].map((s) => s.ms)).toFixed(1)} ms (${said[m].map((s) => s.ms.toFixed(1)).join(' ')}), ${said[m].at(-1).calls} calls, ${said[m].at(-1).triangles} triangles, ${said[m].at(-1).programs} programs${said[m].some((s) => s.dead) ? ', WRONG: context lost' : ''}`)
+    const lost = await missing(whole, clipped, again)
+    if (lost) wrong++
+    console.log(`${tier} ${id} ${lost ? 'WRONG' : 'right'}: ${lost} points missing`)
   }
+  console.log(`${tier} DONE: ${Object.keys(places).length} places, ${wrong} with points missing`)
 } finally {
   await browser.close()
 }
