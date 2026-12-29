@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
-import { wallInk } from '../../src/museum/materials/wallInk.ts'
+import { wallInk } from '../../src/museum/materials/wallInk'
 
 test('the cover is raised after the colour is set, before tone mapping, and not where a material draws straight to the screen', () => {
   const shader = { fragmentShader: THREE.ShaderLib.standard.fragmentShader } as THREE.WebGLProgramParametersWithUniforms
