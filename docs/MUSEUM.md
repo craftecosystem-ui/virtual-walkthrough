@@ -374,14 +374,14 @@ npm run test:visual -- http://localhost:3000
 
 ## Packages held back
 
-Looked up on 25 December 2026. The other packages are at their newest releases; these wait, each for the reason given.
+Looked up on 29 December 2026. The other direct dependencies are at their newest stable releases; these wait, each for the reason given.
 Look at the last column before raising one.
 
 | Package | Stays at | Newest | Why | Can move when |
 |---|---|---|---|---|
-| `three`, `@types/three` | 0.187 | 0.188 | [postprocessing 6.39.6](https://github.com/pmndrs/postprocessing/releases/tag/v6.39.6), its newest stable release, asks for three below 0.188 | postprocessing allows it. Then look at the night sky first: 0.188 no longer has the shader lines that `src/museum/lighting/nightSky.ts` replaces. Hemisphere and ambient light reflect in it, so rooms turn brighter |
+| `three`, `@types/three` | 0.187 | 0.188 | [postprocessing 6.39.6](https://github.com/pmndrs/postprocessing/releases/tag/v6.39.6), its newest stable release, asks for three `>= 0.168.0 < 0.188.0` | postprocessing allows it. Then look at the night sky first: 0.188 no longer has the shader lines that `src/museum/lighting/nightSky.ts` replaces. Hemisphere and ambient light reflect in it, so rooms turn brighter |
 | `three-gpu-pathtracer` | 0.0.28 | 0.0.31 | [0.0.29](https://github.com/gkjohnson/three-gpu-pathtracer/releases/tag/v0.0.29) removes `WebGLPathTracer`, which `effects/PathTracer.tsx` uses; `xatlas-web` stays with it | ray-traced photos are rewritten for the new renderer |
-| `typescript` (TypeScript 6, for ESLint and `next build`) | 6.0 | 7.1 | [typescript-eslint](https://github.com/typescript-eslint/typescript-eslint/issues/13457) allows only versions below 6.1 | typescript-eslint works with TypeScript 7 |
+| `typescript` (TypeScript 6, for ESLint and `next build`) | 6.0 | 7.1 | [typescript-eslint 8.79.0](https://github.com/typescript-eslint/typescript-eslint/releases/tag/v8.79.0) asks for typescript `>=4.8.4 <6.1.0`. It can use TypeScript 7.1 since 8.78, but only beside TypeScript 6, which has to stay installed as `typescript` ([issue 13496](https://github.com/typescript-eslint/typescript-eslint/issues/13496)). `npm run typecheck` already runs TypeScript 7, installed as `@typescript/native` | issue 13496 is closed and the peer range of typescript-eslint allows 7 |
 | `puppeteer` in `readme-check.yml` | 25 | 26 | mermaid-cli 12.2.0 asks for puppeteer 25 | mermaid-cli allows 26 |
 | `mermaid` in `readme-check.yml` | 12.2.0 | 13 | mermaid-cli 12.2.0 asks for mermaid 12 | mermaid-cli allows 13 and github.com ships it |
 
