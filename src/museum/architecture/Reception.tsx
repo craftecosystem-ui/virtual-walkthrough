@@ -11,6 +11,7 @@ import { RECEPTION_DESK } from '../config/layout'
 import { createMeterBoxGeometry } from '../materials/geometry'
 import { useMaterials } from '../materials/materials'
 import { createWelcomeTexture } from '../materials/wallGraphics'
+import { wallInk } from '../materials/wallInk'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { kelvinToHex } from '../config/lighting'
 
@@ -57,7 +58,7 @@ function WelcomeWall() {
       {tex && (
         <mesh position={[x, 1.6, z + 0.027]} raycast={() => null}>
           <planeGeometry args={[w, h]} />
-          <meshStandardMaterial map={tex} transparent roughness={0.9} polygonOffset polygonOffsetFactor={-2} depthWrite={false} />
+          <meshStandardMaterial {...wallInk} map={tex} transparent roughness={0.9} polygonOffset polygonOffsetFactor={-2} depthWrite={false} />
         </mesh>
       )}
     </group>

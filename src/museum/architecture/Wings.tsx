@@ -24,6 +24,7 @@ import { ambience } from '../lighting/timeOfDayState'
 import { createMeterBoxGeometry } from '../materials/geometry'
 import { useMaterials } from '../materials/materials'
 import { createTitleWallTexture } from '../materials/wallGraphics'
+import { wallInk } from '../materials/wallInk'
 import { useMuseum } from '../state/store'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { StaticMerge } from '../effects/StaticMerge'
@@ -152,7 +153,7 @@ function AtriumTitle() {
       {tex && (
         <mesh position={p.position} rotation={[0, p.rotationY, 0]} raycast={() => null}>
           <planeGeometry args={[w, h]} />
-          <meshStandardMaterial map={tex} transparent roughness={0.7} polygonOffset polygonOffsetFactor={-2} depthWrite={false} />
+          <meshStandardMaterial {...wallInk} map={tex} transparent roughness={0.7} polygonOffset polygonOffsetFactor={-2} depthWrite={false} />
         </mesh>
       )}
       {[3.6, 7.6].map((x) => (

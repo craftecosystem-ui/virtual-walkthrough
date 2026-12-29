@@ -14,6 +14,7 @@ import { coverAngle, TrackSpot } from '../lighting/TrackLight'
 import { mountFor } from '../lighting/tracks'
 import { useMaterials } from '../materials/materials'
 import { createInfographicTexture, createTitleWallTexture } from '../materials/wallGraphics'
+import { wallInk } from '../materials/wallInk'
 import { focusOn } from '../navigation/focus'
 import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
@@ -51,7 +52,7 @@ export function RevealWallTitle() {
       {tex && (
         <mesh position={p.position} rotation={[0, p.rotationY, 0]} raycast={() => null}>
           <planeGeometry args={[w, h]} />
-          <meshStandardMaterial map={tex} transparent roughness={0.7} polygonOffset polygonOffsetFactor={-2} depthWrite={false} />
+          <meshStandardMaterial {...wallInk} map={tex} transparent roughness={0.7} polygonOffset polygonOffsetFactor={-2} depthWrite={false} />
         </mesh>
       )}
       {spots.map((s, i) => (
