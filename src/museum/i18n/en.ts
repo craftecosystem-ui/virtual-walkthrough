@@ -186,6 +186,7 @@ export const en = {
   'help.highContrastNote': 'Solid panels and stronger text',
   'help.largeText': 'Larger text',
   'help.largeTextNote': 'Enlarges all on-screen text',
+  'help.ownPointer': 'Use my system’s pointer',
   'help.guideLink': 'Open the text-only museum guide',
   'hint.look': 'Drag to look',
   'hint.walk': '{keys} to walk',

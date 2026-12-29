@@ -15,6 +15,7 @@ import { mountFor } from '../lighting/tracks'
 import { useMaterials } from '../materials/materials'
 import { createInfographicTexture, createTitleWallTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { wasDrag } from '../navigation/tap'
@@ -105,9 +106,9 @@ function InfographicPanel({ cfg }: { cfg: InfographicConfig }) {
         onClick={onClick}
         onPointerOver={(e) => {
           e.stopPropagation()
-          document.body.style.cursor = 'pointer'
+          pointAt('open')
         }}
-        onPointerOut={() => (document.body.style.cursor = '')}
+        onPointerOut={() => pointAt(null)}
       >
         <mesh position={[0, 0, depth / 2]} material={m.paintWhite} castShadow receiveShadow>
           <boxGeometry args={[cfg.width, cfg.height, depth]} />

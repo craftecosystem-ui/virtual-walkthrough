@@ -9,6 +9,7 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { MUSEUM } from '../config/museum'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { buzz } from '../utils/buzz'
@@ -69,10 +70,12 @@ export function WalkFloor() {
 
   const onMove = (e: ThreeEvent<PointerEvent>) => {
     over.current = setting('walking', 'click') && e.pointerType === 'mouse'
+    if (over.current) pointAt('walk')
     hover.current?.position.set(e.point.x, RING_Y, e.point.z)
   }
   const onOut = () => {
     over.current = false
+    pointAt(null)
   }
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     const st = useMuseum.getState()

@@ -18,6 +18,7 @@ import { useLang } from '../i18n'
 import { registerSpot } from '../lighting/SpotPool'
 import { useModelMaterials } from '../models/modelMaterials'
 import { ZoneGroup } from '../navigation/zoneCulling'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { useTrail } from '../trail/trail'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
@@ -217,11 +218,11 @@ function Medallion({ m }: { m: TrailMedallion }) {
         onPointerOver={(e) => {
           e.stopPropagation()
           setHover(true)
-          document.body.style.cursor = 'pointer'
+          pointAt('act')
         }}
         onPointerOut={() => {
           setHover(false)
-          document.body.style.cursor = ''
+          pointAt(null)
         }}
       />
     </group>

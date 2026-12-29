@@ -8,6 +8,7 @@ import * as THREE from 'three'
 import { MUSEUM } from '../config/museum'
 import { chooseWork } from '../interaction/choose'
 import { interactiveItems } from '../interaction/registry'
+import { turnView } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { resolveCircle, segmentBlocked } from './collision'
@@ -86,11 +87,13 @@ export function VisitorController() {
     let active: number | null = null
     let lx = 0
     let ly = 0
+    let from: [number, number] = [0, 0]
     const onDown = (e: PointerEvent) => {
       if (active !== null) return
       active = e.pointerId
       lx = e.clientX
       ly = e.clientY
+      from = [lx, ly]
     }
     const onMove = (e: PointerEvent) => {
       if (e.pointerId !== active) return
@@ -99,13 +102,17 @@ export function VisitorController() {
       lx = e.clientX
       ly = e.clientY
       if (dx === 0 && dy === 0) return
+      // no further than this it is still a click
+      if (e.pointerType === 'mouse' && Math.hypot(lx - from[0], ly - from[1]) > 6) turnView(true)
       const s = V.lookSensitivity * (e.pointerType === 'touch' ? 1.5 : 1)
       look.current.yaw += dx * s
       look.current.pitch = THREE.MathUtils.clamp(look.current.pitch + dy * s, -PITCH_LIMIT, PITCH_LIMIT)
       letLook()
     }
     const onUp = (e: PointerEvent) => {
-      if (e.pointerId === active) active = null
+      if (e.pointerId !== active) return
+      active = null
+      turnView(false)
     }
     el.addEventListener('pointerdown', onDown)
     window.addEventListener('pointermove', onMove)

@@ -25,6 +25,7 @@ import type { Vec3 } from '../config/museum'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import type { VideoConfig } from '../config/videos'
 import { registerItem } from '../interaction/registry'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { cutAt } from '../sutradhar/focus'
@@ -637,12 +638,12 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
     e.stopPropagation()
     setHovered(true)
     setHoveredStore({ kind: 'video', id: cfg.id })
-    document.body.style.cursor = 'pointer'
+    pointAt('act')
   }
   const onOut = () => {
     setHovered(false)
     setHoveredStore(null)
-    document.body.style.cursor = ''
+    pointAt(null)
   }
 
   const playingNow = !!m.el && !m.el.paused

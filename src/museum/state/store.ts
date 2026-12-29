@@ -82,7 +82,9 @@ interface MuseumState {
   highContrast: boolean
   /** Larger UI text. */
   largeText: boolean
-  setA11y: (p: Partial<Pick<MuseumState, 'reducedMotion' | 'highContrast' | 'largeText'>>) => void
+  /** The system's own pointer over the view instead of the museum's. */
+  ownPointer: boolean
+  setA11y: (p: Partial<Pick<MuseumState, 'reducedMotion' | 'highContrast' | 'largeText' | 'ownPointer'>>) => void
 
   // ── Social (backend) — see src/museum/api/social.ts ───────────────
   /** Backend reachable? null = still probing, false = static site (all social UI hidden). */
@@ -106,15 +108,15 @@ const initialQuality = readStoredQuality()
 const MAP = setting('visit', 'map')
 
 const A11Y_KEY = 'museum.a11y'
-type A11yFlags = { reducedMotion: boolean; highContrast: boolean; largeText: boolean }
+type A11yFlags = { reducedMotion: boolean; highContrast: boolean; largeText: boolean; ownPointer: boolean }
 function readA11y(): A11yFlags {
-  const out: A11yFlags = { reducedMotion: setting('ease', 'calm'), highContrast: setting('ease', 'contrast'), largeText: setting('ease', 'large') }
+  const out: A11yFlags = { reducedMotion: setting('ease', 'calm'), highContrast: setting('ease', 'contrast'), largeText: setting('ease', 'large'), ownPointer: false }
   if (typeof window === 'undefined') return out
   try {
     out.reducedMotion ||= !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     out.highContrast ||= !!window.matchMedia?.('(prefers-contrast: more)').matches || !!window.matchMedia?.('(forced-colors: active)').matches
     const stored = JSON.parse(localStorage.getItem(A11Y_KEY) ?? '{}') as Partial<A11yFlags>
-    for (const k of ['reducedMotion', 'highContrast', 'largeText'] as const) if (typeof stored[k] === 'boolean') out[k] = stored[k]
+    for (const k of ['reducedMotion', 'highContrast', 'largeText', 'ownPointer'] as const) if (typeof stored[k] === 'boolean') out[k] = stored[k]
   } catch {
     /* storage unavailable */
   }

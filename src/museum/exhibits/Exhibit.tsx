@@ -17,6 +17,7 @@ import { useMaterials } from '../materials/materials'
 import { loc, translate, useLang } from '../i18n'
 import { createLabelTexture } from '../materials/wallGraphics'
 import { focusOn } from '../navigation/focus'
+import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { setting } from '../sutradhar/settings'
 import { workOf } from '../sutradhar/works'
@@ -112,7 +113,7 @@ export function Exhibit({ exhibit }: { exhibit: ExhibitConfig }) {
   }
   const pointer = (on: boolean) => (e: ThreeEvent<PointerEvent>) => {
     if (on) e.stopPropagation()
-    document.body.style.cursor = on ? 'pointer' : ''
+    pointAt(on ? 'open' : null)
   }
 
   return (

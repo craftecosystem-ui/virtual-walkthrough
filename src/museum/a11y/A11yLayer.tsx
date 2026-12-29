@@ -18,12 +18,14 @@ export function useA11yDocumentClasses() {
   const reducedMotion = useMuseum((s) => s.reducedMotion)
   const highContrast = useMuseum((s) => s.highContrast)
   const largeText = useMuseum((s) => s.largeText)
+  const ownPointer = useMuseum((s) => s.ownPointer)
   useEffect(() => {
     const c = document.documentElement.classList
     c.toggle('a11y-reduce-motion', reducedMotion)
     c.toggle('a11y-contrast', highContrast)
     c.toggle('a11y-large', largeText)
-  }, [reducedMotion, highContrast, largeText])
+    c.toggle('own-pointer', ownPointer)
+  }, [reducedMotion, highContrast, largeText, ownPointer])
 }
 
 /** Follow later OS-level changes of prefers-reduced-motion (until the visitor chooses in the UI). */

@@ -1,0 +1,39 @@
+/*
+ * The pointer over the view: one arrow, its tip the point that clicks, and beside it what a click there does: footprints on the floor, a
+ * magnifier on a work, a hand on what can be played or opened. Turning the view shows an arrow to both sides. Only a mouse has them; panels and
+ * fields keep the system's pointer, and so does everything where forced colours or more contrast are asked for or the visitor chooses it
+ * (html.own-pointer, the switch in the help). Where a value is missing here, the pointer named after the comma is used.
+ */
+@media (hover: hover) and (pointer: fine) {
+  html:not(.own-pointer) {
+    --sign-rest: url('/brand/pointers/rest.png') 2 2, auto;
+    --sign-walk: url('/brand/pointers/walk.png') 2 2, auto;
+    --sign-open: url('/brand/pointers/open.png') 2 2, pointer;
+    --sign-act: url('/brand/pointers/act.png') 2 2, pointer;
+    --sign-turn: url('/brand/pointers/turn.png') 16 16, auto;
+  }
+  @supports (cursor: image-set(url('/a.png') 1x, url('/b.png') 2x) 2 2, auto) {
+    html:not(.own-pointer) {
+      --sign-rest: image-set(url('/brand/pointers/rest.png') 1x, url('/brand/pointers/rest@2x.png') 2x) 2 2, auto;
+      --sign-walk: image-set(url('/brand/pointers/walk.png') 1x, url('/brand/pointers/walk@2x.png') 2x) 2 2, auto;
+      --sign-open: image-set(url('/brand/pointers/open.png') 1x, url('/brand/pointers/open@2x.png') 2x) 2 2, pointer;
+      --sign-act: image-set(url('/brand/pointers/act.png') 1x, url('/brand/pointers/act@2x.png') 2x) 2 2, pointer;
+      --sign-turn: image-set(url('/brand/pointers/turn.png') 1x, url('/brand/pointers/turn@2x.png') 2x) 16 16, auto;
+    }
+  }
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  html:not(.own-pointer) {
+    --sign-rest: initial;
+    --sign-walk: initial;
+    --sign-open: initial;
+    --sign-act: initial;
+    --sign-turn: initial;
+  }
+}
+
+.museum-canvas { cursor: var(--sign-rest, auto); }
+body[data-sign='walk'] .museum-canvas { cursor: var(--sign-walk, auto); }
+body[data-sign='open'] .museum-canvas { cursor: var(--sign-open, pointer); }
+body[data-sign='act'] .museum-canvas { cursor: var(--sign-act, pointer); }
+body[data-turning] .museum-canvas { cursor: var(--sign-turn, auto); }
