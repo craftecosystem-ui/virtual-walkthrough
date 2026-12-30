@@ -35,7 +35,7 @@ export function spotIn(room: Zone, x: number, z: number): { x: number; z: number
   const own = zoneAt(at.x, at.z)
   // a hand's breadth from a wall is still the spot that was clicked
   if (own && !isClosed(own.id) && Math.hypot(at.x - x, at.z - z) <= R && reached(at)) return at
-  let tries = 0
+  const shut: { x: number; z: number }[] = []
   for (let r = STEP; r <= FAR; r += STEP) {
     const n = Math.ceil((2 * Math.PI * r) / STEP)
     for (let i = 0; i < n; i++) {
@@ -44,8 +44,10 @@ export function spotIn(room: Zone, x: number, z: number): { x: number; z: number
       if (zoneAt(p.x, p.z)?.id !== room.id) continue
       const q = resolveCircle(p.x, p.z, R)
       if (Math.hypot(q.x - p.x, q.z - p.z) > 1e-6) continue
+      // what lies open to a spot nobody gets to is not got to either
+      if (shut.some((o) => !segmentBlocked(o.x, o.z, q.x, q.z))) continue
       if (reached(q)) return q
-      if (++tries > 12) return null
+      if (shut.push(q) > 40) return null
     }
   }
   return null
