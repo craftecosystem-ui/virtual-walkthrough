@@ -63,6 +63,13 @@ describe('wayTo', () => {
     assert.ok(round > 20, `only ${round} obstacles tried`)
   })
 
+  it('leads in between two rows of seats, and out again', () => {
+    const door = spawns.find((a) => a.id === 'theatre')!
+    const seat = { x: -22.6, z: 13.4 }
+    assert.ok(walk(door, seat) !== null, 'not in')
+    assert.ok(walk(seat, door) !== null, 'not out')
+  })
+
   it('is straight when nothing is in the way', () => {
     assert.deepEqual(wayTo({ x: 0, z: 18.6 }, { x: 0, z: 17.6 }), [])
   })
