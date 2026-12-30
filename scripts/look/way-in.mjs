@@ -54,6 +54,8 @@ async function visit(round) {
     page.on('pageerror', (e) => console.log('page error', e.message))
     await page.evaluateOnNewDocument(() => {
       window.__long = []
+      window.__frames = []
+      if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) new PerformanceObserver((l) => l.getEntries().forEach((e) => e.duration > 300 && window.__frames.push([e.startTime, e.duration, e.scripts.sort((a, b) => b.duration - a.duration).slice(0, 2).map((s) => `${s.invoker.replace(/^https?:.*\//, '')} ${s.sourceFunctionName} ${Math.round(s.duration)}`).join(' + ')]))).observe({ type: 'long-animation-frame', buffered: true })
       new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true })
     })
     await page.goto(`${base}/gallery?noanalytics&noarrival&quality=${tier}${FIXED}`, { waitUntil: 'domcontentloaded', timeout: 240000 })
@@ -65,7 +67,7 @@ async function visit(round) {
     const before = [...files.values()].filter((f) => f.from < ready)
     const kinds = {}
     for (const f of before) {
-      const k = (kinds[kindOf(f.url)] ??= { n: 0, size: 0, last: 0, open: 0, elsewhere: 0 })
+      const k = (kinds[kindOf(f.url)] ??= { n: 0, size: 0, first: f.from, last: 0, open: 0, elsewhere: 0 })
       k.n++
       k.size += f.size
       if (new URL(f.url).host !== own) k.elsewhere++
@@ -75,7 +77,7 @@ async function visit(round) {
     const large = ['pictures', 'models'].map((k) => kinds[k]).filter(Boolean)
     const r = { ready, last: Math.max(...large.map((k) => k.last)), missing: large.reduce((n, k) => n + k.open, 0), tookIn: { ...door.took } }
     console.log(`round ${round}: "Enter" after ${ready.toFixed(1)} s; the last picture or model of the opening after ${r.last.toFixed(1)} s, ${r.missing} still missing at the door`)
-    for (const [k, v] of Object.entries(kinds)) console.log(`   ${k.padEnd(15)} ${String(v.n).padStart(4)} files ${mb(v.size).padStart(6)} MB, the last after ${v.last.toFixed(1)} s${v.open ? `, ${v.open} not finished` : ''}${v.elsewhere ? `, ${v.elsewhere} from another host` : ''}`)
+    for (const [k, v] of Object.entries(kinds)) console.log(`   ${k.padEnd(15)} ${String(v.n).padStart(4)} files ${mb(v.size).padStart(6)} MB, from ${v.first.toFixed(1)} s, the last after ${v.last.toFixed(1)} s${v.open ? `, ${v.open} not finished` : ''}${v.elsewhere ? `, ${v.elsewhere} from another host` : ''}`)
     r.haltBefore = await page.evaluate(() => Math.max(0, ...window.__long.map((l) => l[1])))
     await page.focus('.ui-entry__enter').catch(() => {})
     await page.keyboard.press('Enter')
@@ -106,6 +108,7 @@ async function visit(round) {
     r.took = { ...door.took }
     r.bad = [...files.values()].filter((f) => f.status >= 400 && !/\/api\//.test(f.url)).map((f) => `${f.status} ${f.url}`)
     r.twice = door.asked
+    for (const [at, ms, by] of (await page.evaluate(() => window.__frames)).sort((a, b) => b[1] - a[1]).slice(0, 6).sort((a, b) => a[0] - b[0])) console.log(`   halt at ${(at / 1000).toFixed(1)} s, ${Math.round(ms)} ms: ${by}`)
     const hosts = (t) => Object.entries(t).filter(([, n]) => n > 1e5).map(([h, n]) => `${h} ${mb(n)} MB`).join(', ')
     console.log(`   longest halt ${Math.round(r.haltBefore)} ms before the door, ${Math.round(r.haltAfter)} ms in the rooms; a full picture takes ${r.full.toFixed(2)} s`)
     console.log(`   on the line until "Enter": ${hosts(r.tookIn)}; the whole visit: ${hosts(r.took)}`)

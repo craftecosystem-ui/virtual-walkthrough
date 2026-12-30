@@ -14,7 +14,7 @@ const files = fs.existsSync('files.json') ? (JSON.parse(fs.readFileSync('files.j
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // What the pages know of it: that it is there, not where (src/museum/office.ts).
-  env: { ...(office ? { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } : {}), ...(files ? { NEXT_PUBLIC_FILES: files } : {}) },
+  ...(office || files ? { env: { ...(office ? { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } : {}), ...(files ? { NEXT_PUBLIC_FILES: files } : {}) } } : {}),
   // The floating dev badge overlaps the museum minimap.
   devIndicators: false,
   // three's example modules ship untranspiled ESM.

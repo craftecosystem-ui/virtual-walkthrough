@@ -56,14 +56,14 @@ jobs:
         env: { SOFT: '1' }
 
   way-in:
-    name: ${{ matrix.tier }}, ${{ matrix.line }}
+    name: ${{ matrix.tier }}, ${{ matrix.part }}
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        tier: [medium, high]
-        line: ['16', '50/16', '70/16']
+        tier: [high, medium]
+        part: [quick, slow]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { path: after }
@@ -72,22 +72,23 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 26, cache: npm, cache-dependency-path: after/package-lock.json }
       - name: build and start both
+        env: { S3_PUBLIC_BASE_URL: 'https://d3rtt6mxyznwx8.cloudfront.net' }
         run: |
-          (cd after && node -e "import('./scripts/look/slow.mjs').then((m) => fs.writeFileSync('files.json', JSON.stringify({ at: m.STORE })))")
-          for d in before after; do (cd $d && npm ci --no-audit --no-fund > /dev/null && npx next build > build.log 2>&1) || { tail -40 $d/build.log; exit 1; }; done
+          for d in before after; do (cd $d && npm ci --no-audit --no-fund > /dev/null && npm run build > build.log 2>&1) || { tail -40 $d/build.log; exit 1; }; done
+          cat after/files.json
           (cd before && npx next start -p 3201 > start.log 2>&1 &)
           (cd after && npx next start -p 3202 > start.log 2>&1 &)
           for p in 3201 3202; do for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
       - run: |
-          for k in 1 2; do
-            NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER $LINE 2 out/before
-            NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER $LINE 2 out/after
+          for line in $([ $PART = quick ] && echo 70/16 0 || echo 16 50/16); do
+            NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER $line 3 out/before
+            NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER $line 3 out/after
           done
         working-directory: after
         env:
           STATIC: '1'
           TIER: ${{ matrix.tier }}
-          LINE: ${{ matrix.line }}
+          PART: ${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: 'way-in-${{ matrix.tier }}', path: after/out, overwrite: true, if-no-files-found: ignore, retention-days: 7 }
+        with: { name: 'way-in-${{ matrix.tier }}-${{ matrix.part }}', path: after/out, if-no-files-found: ignore, retention-days: 7 }

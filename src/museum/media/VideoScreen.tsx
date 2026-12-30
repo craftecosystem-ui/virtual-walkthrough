@@ -63,6 +63,10 @@ interface Media {
 
 const media = new Map<string, Media>()
 
+useMuseum.subscribe((s, was) => {
+  if (was.phase === 'loading' && s.phase !== 'loading') for (const m of media.values()) if (m.el) m.el.preload = 'metadata'
+})
+
 function notify(m: Media) {
   for (const l of m.listeners) l()
 }
@@ -86,7 +90,8 @@ function getMedia(cfg: VideoConfig): Media {
     el.defaultMuted = true
     el.setAttribute('muted', '')
     el.loop = cfg.loop
-    el.preload = 'metadata'
+    // the films' beginnings (10 MB) would take the line from the pictures and models the opening screen waits for
+    el.preload = useMuseum.getState().phase === 'loading' ? 'none' : 'metadata'
     el.disablePictureInPicture = true
     el.addEventListener('loadedmetadata', () => {
       if (el.videoWidth > 0 && el.videoHeight > 0) m.aspect = el.videoWidth / el.videoHeight
