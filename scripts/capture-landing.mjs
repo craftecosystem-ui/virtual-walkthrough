@@ -376,14 +376,14 @@ await shot('f-hindi', async () => {
   await goStop('hero-02')
   await click('.ui-lang .ui-icon-btn')
   await sleep(400)
-  await click('.ui-lang .ui-quality__opt', 'हिन्दी')
+  await click('.ui-lang .ui-tongues__one', 'हिन्दी')
   await sleep(800)
   await page.evaluate(() => window.__museum.store.getState().select({ kind: 'artwork', id: 'hero-02' }))
   await sleep(2400)
   await snap('f-hindi')
   await click('.ui-lang .ui-icon-btn').catch(() => {})
   await sleep(300)
-  await click('.ui-lang .ui-quality__opt', 'English').catch(() => {})
+  await click('.ui-lang .ui-tongues__one', 'English').catch(() => {})
 })
 
 /* ------------------------------------------------------------------ hero film */
