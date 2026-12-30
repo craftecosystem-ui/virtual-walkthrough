@@ -54,23 +54,31 @@ test('a file comes whole and with its kind; one that breaks off does not count',
   assert.equal(file!.type, 'image/webp')
   assert.equal(await fromStore(PICTURE, s, async () => new Response('pict', { headers: { 'content-length': '7' } })), null)
 })
-test('silence counts over all that was asked for: a slow line is not a store that is away', async () => {
-  let now = 0
-  const s = new Store(AT, () => now)
-  s.came()
-  now = PATIENCE - 1
-  assert.equal(s.silent(0), false)
-  s.came()
-  now += PATIENCE - 1
-  assert.equal(s.silent(0), false)
-  now += 2
-  assert.equal(s.silent(0), true)
-  assert.equal(s.silent(now), false, 'who has only just asked waits as long as everybody')
-  const real = new Store(AT, () => performance.now() * 100)
-  const t = performance.now()
-  assert.equal(await fromStore(PICTURE, real, () => new Promise(() => {})), null)
-  assert.ok(performance.now() - t < 2000)
-  assert.equal(real.of(PICTURE), null)
+test('silence counts over all that was asked for, in the page’s own beats: neither a slow line nor a page that stood still is a store that is away', async () => {
+  const s = new Store(AT)
+  let mute = 0
+  let still = s.listen(() => mute++, undefined, 5)
+  await new Promise((ok) => setTimeout(ok, 40))
+  const until = Date.now() + PATIENCE / 10
+  while (Date.now() < until) { /* the page stands still */ }
+  await new Promise((ok) => setTimeout(ok, 40))
+  assert.equal(mute, 0)
+  still()
+  const quick = { of: s.of.bind(s), lost: s.lost.bind(s), came: s.came.bind(s), listen: (f: () => void) => { const t = setTimeout(f, 20); return () => clearTimeout(t) } } as unknown as Store
+  assert.equal(await fromStore(PICTURE, quick, () => new Promise(() => {})), null)
+  assert.equal(s.of(PICTURE), null, 'a store that says nothing is left alone')
+  const t = new Store(AT)
+  const real = globalThis.setInterval
+  const bells: (() => void)[] = []
+  globalThis.setInterval = ((f: () => void) => (bells.push(f), 0)) as unknown as typeof setInterval
+  try { still = t.listen(() => mute++, undefined, 1000) } finally { globalThis.setInterval = real }
+  for (let k = 0; k < 5; k++) bells[0]()
+  t.came()
+  for (let k = 0; k < 6; k++) bells[0]()
+  assert.equal(mute, 0)
+  bells[0]()
+  assert.equal(mute, 1)
+  still()
 })
 test('a loader takes the file from the store, else from the site, and the opening screen counts it until it is there', async () => {
   const was = globalThis.fetch

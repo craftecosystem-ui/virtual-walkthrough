@@ -149,6 +149,8 @@ export default function App() {
             camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [s.x, MUSEUM.visitor.eyeHeight, s.z] }}
             onCreated={({ gl }) => {
               if (window.__museum) window.__museum.gl = gl
+              // asking each program for its log makes the page wait for the compiler
+              if (process.env.NODE_ENV === 'production' && gl.debug) gl.debug.checkShaderErrors = false
               const canvas = gl.domElement
               let restored = false
               canvas.addEventListener('webglcontextrestored', () => {

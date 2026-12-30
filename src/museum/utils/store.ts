@@ -17,7 +17,8 @@ export class Store {
   private at: string
   private now: () => number
   private until = -Infinity
-  private heard = -Infinity
+  /** How often something came from there. */
+  private heard = 0
   constructor(at: string, now: () => number = () => performance.now()) {
     this.at = at
     this.now = now
@@ -34,11 +35,25 @@ export class Store {
   }
   /** Something came from there. */
   came() {
-    this.heard = this.now()
+    this.heard++
   }
-  /** Nothing has come from there since `since`, nor for as long as one has patience. */
-  silent(since: number) {
-    return this.now() - Math.max(since, this.heard) > PATIENCE
+  /**
+   * Calls `mute` once nothing at all has come from there for as long as one has patience. Counted in the page's own beats: while the page
+   * stood still nothing could be heard, and that is not the store's fault. `waits`: whether there is anything to wait for just now.
+   */
+  listen(mute: () => void, waits: () => boolean = () => true, beat = 250) {
+    let quiet = 0
+    let heard = this.heard
+    const bell = setInterval(() => {
+      if (this.heard !== heard || !waits()) quiet = 0
+      else quiet += beat
+      heard = this.heard
+      if (quiet > PATIENCE) {
+        clearInterval(bell)
+        mute()
+      }
+    }, beat)
+    return () => clearInterval(bell)
   }
 }
 
@@ -56,11 +71,10 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
   let bell: ReturnType<typeof setInterval> | undefined
   // a download that does not listen to its signal is left behind all the same
   const over = new Promise<never>((_, no) => {
-    bell = setInterval(() => {
-      if (!from.silent(since)) return
+    still = from.listen(() => {
       no(new Error('silent'))
       stop.abort()
-    }, 250)
+    })
   })
   over.catch(() => {})
   try {
@@ -87,7 +101,7 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
     from.lost(0)
     return null
   } finally {
-    clearInterval(bell)
+    still()
   }
 }
 
@@ -96,15 +110,15 @@ export function filmFrom(film: HTMLVideoElement, url: string, from: Store = stor
   const first = from.of(url)
   film.src = first ?? url
   if (!first) return () => false
-  let came = performance.now()
-  let waits = came
-  let watch: ReturnType<typeof setInterval> | undefined
-  const heard = () => (came = performance.now())
+  let onStore = true
+  let came = false
+  film.addEventListener('progress', () => {
+    came = true
+  })
   const toSite = () => {
-    if (!watch) return false
-    clearInterval(watch)
-    watch = undefined
-    film.removeEventListener('progress', heard)
+    if (!onStore) return false
+    onStore = false
+    still()
     const at = film.currentTime
     const played = !film.paused
     film.src = url
@@ -112,12 +126,10 @@ export function filmFrom(film: HTMLVideoElement, url: string, from: Store = stor
     if (played) film.play().catch(() => {})
     return true
   }
-  film.addEventListener('progress', heard)
-  watch = setInterval(() => {
-    // waits for its first picture, or for the next while it plays
-    const waiting = film.readyState === 0 ? film.networkState === 2 : !film.paused && film.readyState < 3
-    if (!waiting) waits = performance.now()
-    else if (from.silent(Math.max(waits, came))) toSite()
-  }, 1000)
+  const still = from.listen(toSite, () => {
+    if (came) return (came = false)
+    // for its first picture, or for the next while it plays
+    return film.readyState === 0 ? film.networkState === 2 : !film.paused && film.readyState < 3
+  })
   return toSite
 }

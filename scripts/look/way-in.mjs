@@ -58,7 +58,7 @@ async function visit(round) {
       if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) new PerformanceObserver((l) => l.getEntries().forEach((e) => e.duration > 300 && window.__frames.push([e.startTime, e.duration, e.scripts.sort((a, b) => b.duration - a.duration).slice(0, 2).map((s) => `${s.invoker.replace(/^https?:.*\//, '')} ${s.sourceFunctionName} ${Math.round(s.duration)}`).join(' + ')]))).observe({ type: 'long-animation-frame', buffered: true })
       new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true })
     })
-    await page.goto(`${base}/gallery?noanalytics&noarrival&quality=${tier}${FIXED}`, { waitUntil: 'domcontentloaded', timeout: 240000 })
+    await page.goto(`${base}/gallery?noanalytics${process.env.FLIGHT ? '' : '&noarrival'}&quality=${tier}${FIXED}`, { waitUntil: 'domcontentloaded', timeout: 240000 })
     const began = await page.evaluate(() => performance.timeOrigin)
     const now = () => page.evaluate(() => performance.now() / 1000)
     await page.waitForFunction(() => (window.__museum?.store.getState().phase ?? 'loading') !== 'loading', { timeout: 240000, polling: 100 })
@@ -79,11 +79,13 @@ async function visit(round) {
     console.log(`round ${round}: "Enter" after ${ready.toFixed(1)} s; the last picture or model of the opening after ${r.last.toFixed(1)} s, ${r.missing} still missing at the door`)
     for (const [k, v] of Object.entries(kinds)) console.log(`   ${k.padEnd(15)} ${String(v.n).padStart(4)} files ${mb(v.size).padStart(6)} MB, from ${v.first.toFixed(1)} s, the last after ${v.last.toFixed(1)} s${v.open ? `, ${v.open} not finished` : ''}${v.elsewhere ? `, ${v.elsewhere} from another host` : ''}`)
     r.haltBefore = await page.evaluate(() => Math.max(0, ...window.__long.map((l) => l[1])))
+    const programs = () => page.evaluate(() => (window.__museum.gl?.info.programs ?? []).map((p) => [p.id, p.name, p.cacheKey]))
+    const built = new Map((await programs()).map((p) => [p[0], p]))
     await page.focus('.ui-entry__enter').catch(() => {})
     await page.keyboard.press('Enter')
     await page.waitForFunction(() => window.__museum.store.getState().phase === 'entered', { timeout: 30000, polling: 100 })
     const inside = await page.evaluate(() => performance.now())
-    await sleep(3000)
+    await sleep(process.env.FLIGHT ? 14000 : 3000)
     const waits = []
     for (const [id, v] of Object.entries(ROOMS)) {
       const since = files.size
@@ -103,6 +105,8 @@ async function visit(round) {
         await page.screenshot({ path: path.join(out, `${tier}-${id}.png`) })
       }
     }
+    const late = (await programs()).filter((p) => !built.has(p[0]))
+    console.log(`   programs: ${built.size} at the door, ${late.length} built later${late.length ? `: ${late.map((p) => p[1]).join(', ')}` : ''}`)
     r.haltAfter = await page.evaluate((from) => Math.max(0, ...window.__long.filter((l) => l[0] > from).map((l) => l[1])), inside)
     r.full = waits.sort((a, b) => a - b)[waits.length >> 1] ?? 0
     r.took = { ...door.took }

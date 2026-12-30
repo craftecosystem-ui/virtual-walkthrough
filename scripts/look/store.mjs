@@ -42,7 +42,8 @@ try {
   const works = /^\/artworks\/.*\.1024\.webp/
   const models = /^\/models\/.*\.glb/
   check(!said.length, `nothing is said to be missing ${said.slice(0, 3).join(' | ')}`)
-  check(await page.evaluate(() => document.documentElement.lang) === 'ta', 'the page speaks Tamil')
+  const tongue = await page.evaluate(() => document.documentElement.lang)
+  check(/^ta/.test(tongue), `the page speaks Tamil (${tongue})`)
   if (how === 'answers') {
     check(count(door.asked.store, works) > 40 && count(door.asked.store, models) > 10, `${count(door.asked.store, works)} pictures and ${count(door.asked.store, models)} models came from the store`)
     check(!count(door.asked.site, works) && !count(door.asked.site, models), 'and none of them from the site')
@@ -67,6 +68,7 @@ try {
   for (const f of films) check(f.plays && f.jumped && f.src.includes('/hand-block/') === (how === 'answers'), `film ${f.src}: ${f.plays ? 'plays' : 'does not play'}, ${f.jumped ? 'jumps' : 'does not jump'}`)
   check(films.length >= 4, `${films.length} films`)
   await sleep(2000)
+  console.log('the worker:', JSON.stringify(await page.evaluate(async () => ({ at: navigator.serviceWorker.controller?.scriptURL ?? null, all: (await navigator.serviceWorker.getRegistrations()).map((r) => [r.active?.state, r.waiting?.state, r.installing?.state]), stores: await caches.keys(), ready: document.readyState }))))
   const copies = await page.evaluate(async () => {
     const all = []
     for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) all.push(new URL(r.url).pathname)

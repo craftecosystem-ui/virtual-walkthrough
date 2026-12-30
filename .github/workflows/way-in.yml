@@ -55,6 +55,38 @@ jobs:
       - run: node scripts/look/store.mjs http://localhost:3202 ${{ matrix.how }}
         env: { SOFT: '1' }
 
+  # Direct3D without a graphics chip: its compiler works as on a visitor's Windows, and the picture is kept small
+  halts:
+    name: halts on Windows, ${{ matrix.tier }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [high, medium]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: after }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: before }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm, cache-dependency-path: after/package-lock.json }
+      - run: |
+          for d in before after; do (cd $d && npm ci --no-audit --no-fund > /dev/null && npx next build > build.log 2>&1) || { tail -40 $d/build.log; exit 1; }; done
+          (cd before && npx next start -p 3201 > start.log 2>&1 &)
+          (cd after && npx next start -p 3202 > start.log 2>&1 &)
+          for p in 3201 3202; do for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
+          cd after
+          NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1
+          NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER 0 1
+          NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1
+        env:
+          STATIC: '1'
+          WARP: '1'
+          FLIGHT: '1'
+          TIER: ${{ matrix.tier }}
+
   way-in:
     if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'only the store')
     name: ${{ matrix.tier }}, ${{ matrix.part }}
