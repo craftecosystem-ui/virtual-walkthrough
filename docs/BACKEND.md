@@ -360,7 +360,7 @@ Setup guides (they create cloud resources; read them first): `infra/setup-supaba
 | Roles | enforced server-side on every admin route; access-list elevation needs a verified email |
 | Google | ID tokens verified locally against Google's rotating JWKS, `aud` pinned to `GOOGLE_CLIENT_ID` |
 | Analytics | a random session id from Web Crypto only; no IPs, user agents or accounts |
-| Deployments | always set `ADMIN_EMAIL` and `ADMIN_PASSWORD` for a shared deployment; never commit `.env*` |
+| Deployments | leave `ADMIN_EMAIL` and `ADMIN_PASSWORD` unset on the live museums: the owner has an account of their own, and a password set there would replace theirs at every cold start; never commit `.env*` |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="readme-kit/assets/footer-dark.svg">
