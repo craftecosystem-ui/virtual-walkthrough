@@ -29,7 +29,9 @@ const STEP = 0.3
 
 /** Null when nobody can stand anywhere near: then one goes to where one arrives in the room. */
 export function spotIn(room: Zone, x: number, z: number): { x: number; z: number } | null {
-  const from = arrival(room)
+  // where one arrives may touch a table: one is pushed clear of it with the first step
+  const door = arrival(room)
+  const from = resolveCircle(door.x, door.z, R)
   const reached = (p: { x: number; z: number }) => wayTo(from, p) !== null
   const at = resolveCircle(x, z, R)
   const own = zoneAt(at.x, at.z)
