@@ -33,10 +33,15 @@ export function spotIn(room: Zone, x: number, z: number): { x: number; z: number
   const door = arrival(room)
   const from = resolveCircle(door.x, door.z, R)
   const reached = (p: { x: number; z: number }) => wayTo(from, p) !== null
+  /** In a narrow corner one is pushed from wall to wall, and comes to rest nowhere. */
+  const rests = (p: { x: number; z: number }) => {
+    const q = resolveCircle(p.x, p.z, R)
+    return Math.hypot(q.x - p.x, q.z - p.z) < 1e-3
+  }
   const at = resolveCircle(x, z, R)
   const own = zoneAt(at.x, at.z)
   // a hand's breadth from a wall is still the spot that was clicked
-  if (own && !isClosed(own.id) && Math.hypot(at.x - x, at.z - z) <= R && reached(at)) return at
+  if (own && !isClosed(own.id) && Math.hypot(at.x - x, at.z - z) <= R && rests(at) && reached(at)) return at
   const shut: { x: number; z: number }[] = []
   for (let r = STEP; r <= FAR; r += STEP) {
     const n = Math.ceil((2 * Math.PI * r) / STEP)
