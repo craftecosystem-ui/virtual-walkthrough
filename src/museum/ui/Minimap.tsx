@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMuseum } from '../state/store'
-import { arrival, isClosed } from '../sutradhar/rooms'
-import { lookFrom, pointOn, spotIn } from '../navigation/mapSpot'
+import { isClosed } from '../sutradhar/rooms'
+import { arriveIn, lookFrom, pointOn, spotIn } from '../navigation/mapSpot'
 import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, WALLS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
 import { IconMap, IconMinus } from './icons'
@@ -157,7 +157,7 @@ export function Minimap() {
   const go = (z: Zone, click?: { x: number; z: number } | null) => {
     if (isClosed(z.id)) return
     const at = click ? spotIn(z, click.x, click.z) : null
-    const a = at ? { ...at, yawDeg: lookFrom(at, visitor.yaw) } : arrival(z)
+    const a = at ? { ...at, yawDeg: lookFrom(at, visitor.yaw) } : arriveIn(z)
     travel(() => teleport(a.x, a.z, a.yawDeg))
     if (narrow) setMapOpen(false)
   }
@@ -238,7 +238,7 @@ export function Minimap() {
               <circle className="ui-map__dot" r={0.5} style={here ? { fill: here } : undefined} />
             </g>
 
-            <g transform={`translate(${bounds.minX + 1.3} ${bounds.minZ + 1.5}) scale(1.9)`} aria-hidden="true">
+            <g transform={`translate(${bounds.minX + 1.3} ${bounds.minZ + 1.5}) scale(1.9)`} style={{ pointerEvents: 'none' }} aria-hidden="true">
               <path d="M0 -0.42 L0.2 0.18 L0 0.06 L-0.2 0.18 Z" fill="#6f665c" />
               <text className="ui-map__north" y={0.78}>
                 N

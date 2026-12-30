@@ -360,7 +360,7 @@ export const ZONES: Zone[] = [
   { id: 'reveal', name: 'Craft Court & Reveal Wall', short: 'Craft Court', rect: { minX: -gx, maxX: gx, minZ: gzNorth, maxZ: passageNorthZ }, spawn: { x: -rw.width / 2 - 1.6, z: KEY.revealSouthZ + 0.6, yawDeg: 25 }, height: H },
   { id: 'gallery-a', name: 'Gallery Display A', short: 'Gallery A', rect: { minX: -gx, maxX: -PO, minZ: passageNorthZ, maxZ: 0 }, spawn: { x: -KEY.aisleInnerX, z: passageNorthZ + 0.8, yawDeg: 180 }, height: H },
   { id: 'gallery-b', name: 'Gallery Display B', short: 'Gallery B', rect: { minX: PO, maxX: gx, minZ: passageNorthZ, maxZ: bayDividerZ }, spawn: { x: KEY.aisleInnerX, z: passageNorthZ + 0.8, yawDeg: 180 }, height: H },
-  { id: 'gallery-c', name: 'Gallery Display C', short: 'Gallery C', rect: { minX: PO, maxX: gx, minZ: bayDividerZ, maxZ: 0 }, spawn: { x: KEY.aisleInnerX, z: bayDividerZ - 0.2, yawDeg: 180 }, height: H },
+  { id: 'gallery-c', name: 'Gallery Display C', short: 'Gallery C', rect: { minX: PO, maxX: gx, minZ: bayDividerZ, maxZ: 0 }, spawn: { x: KEY.aisleInnerX, z: bayDividerZ + 0.8, yawDeg: 180 }, height: H },
 ]
 
 export function zoneAt(x: number, z: number): Zone | undefined {

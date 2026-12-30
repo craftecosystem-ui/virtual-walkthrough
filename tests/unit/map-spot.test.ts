@@ -4,7 +4,7 @@ import { MUSEUM } from '../../src/museum/config/museum'
 import { ZONES, zoneAt } from '../../src/museum/config/layout'
 import { resolveCircle } from '../../src/museum/navigation/collision'
 import { wayTo } from '../../src/museum/navigation/way'
-import { lookFrom, pointOn, spotIn } from '../../src/museum/navigation/mapSpot'
+import { arriveIn, lookFrom, pointOn, spotIn } from '../../src/museum/navigation/mapSpot'
 
 const ROOMS = ZONES
 const R = MUSEUM.visitor.collisionRadius + 0.02
@@ -47,4 +47,13 @@ test('the point in the drawing is found at every size, and a key means the room'
   assert.ok(Math.abs(at.x) < 1e-9 && Math.abs(at.z + 10) < 1e-9)
   assert.ok(Math.abs(pointOn(svg, { clientX: 300, clientY: 200, detail: 1 })!.x - 10) < 1e-9)
   assert.equal(pointOn(svg, { clientX: 200, clientY: 200, detail: 0 }), null)
+})
+
+test('without a spot one arrives in the room that was asked for, clear of everything', () => {
+  for (const room of ROOMS) {
+    const a = arriveIn(room)
+    assert.equal(zoneAt(a.x, a.z)?.id, room.id, room.id)
+    const still = resolveCircle(a.x, a.z, MUSEUM.visitor.collisionRadius)
+    assert.ok(Math.hypot(still.x - a.x, still.z - a.z) < 1e-6, `${room.id}: touches something`)
+  }
 })

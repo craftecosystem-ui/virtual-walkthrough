@@ -23,7 +23,13 @@ export function pointOn(svg: SVGSVGElement | null, e: { clientX: number; clientY
   return { x: v.x + v.width / 2 + (e.clientX - (b.left + b.width / 2) * zoom) / k, z: v.y + v.height / 2 + (e.clientY - (b.top + b.height / 2) * zoom) / k }
 }
 
-const R = MUSEUM.visitor.collisionRadius + 0.02
+const R = MUSEUM.visitor.collisionRadius + 0.005 // more, and nobody would stand between two rows of seats
+/** Where one arrives in a room, clear of whatever stands there: set down against a table one would be pushed off it, and slide on. */
+export function arriveIn(room: Zone) {
+  const a = arrival(room)
+  return { ...a, ...resolveCircle(a.x, a.z, MUSEUM.visitor.collisionRadius + 0.02) }
+}
+
 const FAR = 10
 const STEP = 0.3
 
