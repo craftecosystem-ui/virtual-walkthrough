@@ -1,0 +1,64 @@
+/**
+ * A click on the map: where in the drawing it fell, and where one comes to stand for it. On that very spot if one
+ * can stand there; otherwise (a wall, a table, a plinth) as near to it as the room allows. Pure maths apart from
+ * `pointOn`; tests/unit/map-spot.test.ts asks it for every room.
+ */
+import { MUSEUM } from '../config/museum'
+import { zoneAt, type Zone } from '../config/layout'
+import { arrival, isClosed } from '../sutradhar/rooms'
+import { resolveCircle, segmentBlocked } from './collision'
+import { wayTo } from './way'
+
+/** Null for a click made with a key or by a reader of the page: that means the room, and no spot in it. */
+export function pointOn(svg: SVGSVGElement | null, e: { clientX: number; clientY: number; detail: number }): { x: number; z: number } | null {
+  if (!svg || !e.detail) return null
+  // older browsers give the box of a thing that is zoomed in its own units, not in the window's
+  let zoom = 1
+  if (!('currentCSSZoom' in svg)) for (let n: Element | null = svg; n; n = n.parentElement) zoom *= Number.parseFloat(getComputedStyle(n).getPropertyValue('zoom')) || 1
+  const b = svg.getBoundingClientRect()
+  const v = svg.viewBox.baseVal
+  const k = Math.min(b.width / v.width, b.height / v.height) * zoom
+  if (!(k > 0)) return null
+  // the drawing lies in the middle of its box
+  return { x: v.x + v.width / 2 + (e.clientX - (b.left + b.width / 2) * zoom) / k, z: v.y + v.height / 2 + (e.clientY - (b.top + b.height / 2) * zoom) / k }
+}
+
+const R = MUSEUM.visitor.collisionRadius + 0.02
+const FAR = 10
+const STEP = 0.3
+
+/** Null when nobody can stand anywhere near: then one goes to where one arrives in the room. */
+export function spotIn(room: Zone, x: number, z: number): { x: number; z: number } | null {
+  const from = arrival(room)
+  const reached = (p: { x: number; z: number }) => wayTo(from, p) !== null
+  const at = resolveCircle(x, z, R)
+  const own = zoneAt(at.x, at.z)
+  // a hand's breadth from a wall is still the spot that was clicked
+  if (own && !isClosed(own.id) && Math.hypot(at.x - x, at.z - z) <= R && reached(at)) return at
+  let tries = 0
+  for (let r = STEP; r <= FAR; r += STEP) {
+    const n = Math.ceil((2 * Math.PI * r) / STEP)
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * 2 * Math.PI
+      const p = { x: x + Math.sin(a) * r, z: z - Math.cos(a) * r }
+      if (zoneAt(p.x, p.z)?.id !== room.id) continue
+      const q = resolveCircle(p.x, p.z, R)
+      if (Math.hypot(q.x - p.x, q.z - p.z) > 1e-6) continue
+      if (reached(q)) return q
+      if (++tries > 12) return null
+    }
+  }
+  return null
+}
+
+const TURNS = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180]
+
+/** Which way one looks there, as a compass gives it: as before, unless that would be straight at a wall. */
+export function lookFrom(at: { x: number; z: number }, yaw: number): number {
+  const compass = (-yaw * 180) / Math.PI
+  const open = TURNS.find((t) => {
+    const a = ((compass + t) * Math.PI) / 180
+    return !segmentBlocked(at.x, at.z, at.x + Math.sin(a) * 2, at.z - Math.cos(a) * 2)
+  })
+  return compass + (open ?? 0)
+}

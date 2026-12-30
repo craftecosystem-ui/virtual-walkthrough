@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMuseum } from '../state/store'
 import { arrival, isClosed } from '../sutradhar/rooms'
+import { lookFrom, pointOn, spotIn } from '../navigation/mapSpot'
 import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, WALLS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
 import { IconMap, IconMinus } from './icons'
@@ -152,9 +153,11 @@ export function Minimap() {
 
   if (phase !== 'entered') return null
 
-  const go = (z: Zone) => {
+  /** To the very spot that was clicked; without one (a key), to where one arrives in the room. */
+  const go = (z: Zone, click?: { x: number; z: number } | null) => {
     if (isClosed(z.id)) return
-    const a = arrival(z)
+    const at = click ? spotIn(z, click.x, click.z) : null
+    const a = at ? { ...at, yawDeg: lookFrom(at, visitor.yaw) } : arrival(z)
     travel(() => teleport(a.x, a.z, a.yawDeg))
     if (narrow) setMapOpen(false)
   }
@@ -214,7 +217,7 @@ export function Minimap() {
                     onClick={(e) => {
                       // whoever clicked walks on with the keys: the frame is for those who chose the room with the keyboard
                       if (e.detail) e.currentTarget.blur()
-                      go(z)
+                      go(z, pointOn(svgRef.current, e))
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
