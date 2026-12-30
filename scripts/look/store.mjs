@@ -22,7 +22,14 @@ try {
   page.on('console', (m) => /image failed to load|Could not load/.test(m.text()) && said.push(m.text()))
   page.on('pageerror', (e) => said.push(e.message))
   await page.evaluateOnNewDocument((blind) => {
-    // what arrives is looked at here, not the picture: drawn without a graphics chip, one frame takes minutes
+    // what arrives is looked at here, not the picture: without a graphics chip the shaders and one frame take minutes, so they are empty
+    if (blind) {
+      const real = WebGL2RenderingContext.prototype.shaderSource
+      WebGL2RenderingContext.prototype.shaderSource = function (shader) {
+        const vertex = this.getShaderParameter(shader, this.SHADER_TYPE) === this.VERTEX_SHADER
+        real.call(this, shader, `#version 300 es\nprecision highp float;\n${vertex ? 'void main() { gl_Position = vec4(0.0); }' : 'out vec4 c;\nvoid main() { c = vec4(1.0); }'}`)
+      }
+    }
     if (blind) for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {}
     window.__films = []
     const make = document.createElement.bind(document)

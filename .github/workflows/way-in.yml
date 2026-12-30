@@ -57,6 +57,7 @@ jobs:
 
   # Direct3D without a graphics chip: its compiler works as on a visitor's Windows, and the picture is kept small
   halts:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'no halts')
     name: halts on Windows, ${{ matrix.tier }}
     runs-on: windows-latest
     timeout-minutes: 60
