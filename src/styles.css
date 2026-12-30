@@ -2170,7 +2170,8 @@ a.ui-account__opt {
   gap: 5px;
 }
 
-.ui-auth__label > span {
+.ui-auth__label > span:not(.ui-auth__password),
+.ui-auth__label > label {
   font-size: 10.5px;
   font-weight: 500;
   letter-spacing: 0.16em;
@@ -2182,6 +2183,23 @@ a.ui-account__opt {
   font-style: normal;
   letter-spacing: 0.04em;
   text-transform: none;
+}
+
+.ui-auth__password {
+  position: relative;
+  display: block;
+}
+
+.ui-auth__password .ui-field {
+  padding-inline-end: 48px;
+}
+
+.ui-auth__password .ui-icon-btn {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 44px;
+  height: 100%;
 }
 
 .ui-auth__submit {

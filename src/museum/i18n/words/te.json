@@ -253,6 +253,7 @@
   "auth.displayName": "చూపించాల్సిన పేరు",
   "auth.email": "ఈమెయిల్",
   "auth.password": "పాస్‌వర్డ్",
+  "auth.password.show": "పాస్‌వర్డ్‌ను చూపించు",
   "auth.busy": "ఒక్క క్షణం…",
   "auth.submitRegister": "ఖాతా తెరవండి",
   "auth.signIn": "సైన్ ఇన్ చేయండి",

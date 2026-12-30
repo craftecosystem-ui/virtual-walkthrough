@@ -263,6 +263,7 @@ export const bn: Partial<Dict> = {
   'auth.displayName': 'প্রদর্শিত নাম',
   'auth.email': 'ইমেল',
   'auth.password': 'পাসওয়ার্ড',
+  'auth.password.show': 'পাসওয়ার্ড দেখান',
   'auth.busy': 'একটু অপেক্ষা করুন…',
   'auth.submitRegister': 'অ্যাকাউন্ট তৈরি করুন',
   'auth.signIn': 'সাইন ইন করুন',

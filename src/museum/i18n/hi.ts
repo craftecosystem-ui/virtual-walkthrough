@@ -263,6 +263,7 @@ export const hi: Partial<Dict> = {
   'auth.displayName': 'प्रदर्शित नाम',
   'auth.email': 'ईमेल',
   'auth.password': 'पासवर्ड',
+  'auth.password.show': 'पासवर्ड दिखाएँ',
   'auth.busy': 'एक क्षण…',
   'auth.submitRegister': 'खाता बनाएँ',
   'auth.signIn': 'साइन इन करें',

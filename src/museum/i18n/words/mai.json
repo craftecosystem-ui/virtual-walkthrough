@@ -253,6 +253,7 @@
   "auth.displayName": "देखाओल जाए वला नाम",
   "auth.email": "ईमेल",
   "auth.password": "पासवर्ड",
+  "auth.password.show": "पासवर्ड देखाउ",
   "auth.busy": "एक क्षण…",
   "auth.submitRegister": "खाता बनाउ",
   "auth.signIn": "साइन इन करू",

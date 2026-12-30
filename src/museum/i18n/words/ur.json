@@ -253,6 +253,7 @@
   "auth.displayName": "دکھائی دینے والا نام",
   "auth.email": "ای میل",
   "auth.password": "پاس ورڈ",
+  "auth.password.show": "پاس ورڈ دکھائیں",
   "auth.busy": "ایک لمحہ…",
   "auth.submitRegister": "اکاؤنٹ بنائیں",
   "auth.signIn": "سائن ان کریں",

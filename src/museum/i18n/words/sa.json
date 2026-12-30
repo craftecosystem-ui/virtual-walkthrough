@@ -253,6 +253,7 @@
   "auth.displayName": "दर्शनीयं नाम",
   "auth.email": "वि-पत्रम्",
   "auth.password": "कूटशब्दः",
+  "auth.password.show": "कूटशब्दं दर्शयतु",
   "auth.busy": "एकं क्षणम्…",
   "auth.submitRegister": "लेखां रचयतु",
   "auth.signIn": "लेखां प्रविशतु",

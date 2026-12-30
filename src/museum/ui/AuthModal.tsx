@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useMuseum } from '../state/store'
 import { register, signIn, signInWithGoogle } from '../api/social'
 import { GoogleSignInButton } from './GoogleSignInButton'
-import { IconClose } from './icons'
+import { IconClose, IconEye } from './icons'
 import { useT } from '../i18n'
 import { useFocusTrap } from '../a11y/focus'
 
@@ -14,6 +14,7 @@ export function AuthModal() {
   const openAuth = useMuseum((s) => s.openAuth)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [seen, setSeen] = useState(false)
   const [name, setName] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -27,6 +28,7 @@ export function AuthModal() {
     if (!auth) return
     setError(null)
     setBusy(false)
+    setSeen(false)
     const h = window.setTimeout(() => firstRef.current?.focus({ preventScroll: true }), 60)
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -128,19 +130,27 @@ export function AuthModal() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label className="ui-auth__label">
-            <span>
+          <div className="ui-auth__label">
+            <label htmlFor="ui-auth-password">
               {t('auth.password')}
               {isRegister && <em> · {t('auth.passwordHint')}</em>}
+            </label>
+            <span className="ui-auth__password">
+              <input
+                id="ui-auth-password"
+                className="ui-field"
+                type={seen ? 'text' : 'password'}
+                autoComplete={isRegister ? 'new-password' : 'current-password'}
+                autoCapitalize="none"
+                spellCheck={false}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button type="button" className="ui-icon-btn" aria-pressed={seen} aria-label={t('auth.password.show')} title={t('auth.password.show')} onClick={() => setSeen((s) => !s)}>
+                <IconEye />
+              </button>
             </span>
-            <input
-              className="ui-field"
-              type="password"
-              autoComplete={isRegister ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
+          </div>
           {error && (
             <p className="ui-auth__error" role="alert">
               {error}

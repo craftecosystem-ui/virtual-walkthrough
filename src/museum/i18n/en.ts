@@ -284,6 +284,7 @@ export const en = {
   'auth.displayName': 'Display name',
   'auth.email': 'Email',
   'auth.password': 'Password',
+  'auth.password.show': 'Show password',
   'auth.busy': 'One moment…',
   'auth.submitRegister': 'Create account',
   'auth.signIn': 'Sign in',

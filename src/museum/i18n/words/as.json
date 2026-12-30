@@ -253,6 +253,7 @@
   "auth.displayName": "দেখুৱাবলগীয়া নাম",
   "auth.email": "ইমেইল",
   "auth.password": "পাছৱৰ্ড",
+  "auth.password.show": "পাছৱৰ্ড দেখুৱাওক",
   "auth.busy": "এক মুহূৰ্ত…",
   "auth.submitRegister": "একাউণ্ট খোলক",
   "auth.signIn": "ছাইন ইন কৰক",

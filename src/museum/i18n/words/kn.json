@@ -253,6 +253,7 @@
   "auth.displayName": "ತೋರಿಸಬೇಕಾದ ಹೆಸರು",
   "auth.email": "ಇಮೇಲ್",
   "auth.password": "ಪಾಸ್‌ವರ್ಡ್",
+  "auth.password.show": "ಪಾಸ್‌ವರ್ಡ್ ತೋರಿಸಿ",
   "auth.busy": "ಒಂದು ಕ್ಷಣ…",
   "auth.submitRegister": "ಖಾತೆ ರಚಿಸಿ",
   "auth.signIn": "ಸೈನ್ ಇನ್ ಮಾಡಿ",

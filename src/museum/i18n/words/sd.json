@@ -253,6 +253,7 @@
   "auth.displayName": "ڏيکارڻ لاءِ نالو",
   "auth.email": "اي ميل",
   "auth.password": "پاسورڊ",
+  "auth.password.show": "پاسورڊ ڏيکاريو",
   "auth.busy": "هڪ گهڙي…",
   "auth.submitRegister": "اڪائونٽ ٺاهيو",
   "auth.signIn": "سائن اِن",

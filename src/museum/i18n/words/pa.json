@@ -253,6 +253,7 @@
   "auth.displayName": "ਦਿਖਾਇਆ ਜਾਣ ਵਾਲਾ ਨਾਂ",
   "auth.email": "ਈਮੇਲ",
   "auth.password": "ਪਾਸਵਰਡ",
+  "auth.password.show": "ਪਾਸਵਰਡ ਦਿਖਾਓ",
   "auth.busy": "ਇੱਕ ਪਲ…",
   "auth.submitRegister": "ਖਾਤਾ ਬਣਾਓ",
   "auth.signIn": "ਸਾਈਨ ਇਨ ਕਰੋ",

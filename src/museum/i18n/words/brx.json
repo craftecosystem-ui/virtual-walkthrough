@@ -253,6 +253,7 @@
   "auth.displayName": "दिन्थिनो मुं",
   "auth.email": "इ-मेइल",
   "auth.password": "पासवर्ड",
+  "auth.password.show": "पासवर्डखौ दिन्थि",
   "auth.busy": "एसे नेदो…",
   "auth.submitRegister": "एकाउन्ट बानाय",
   "auth.signIn": "साइन इन",

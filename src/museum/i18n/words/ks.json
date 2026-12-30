@@ -253,6 +253,7 @@
   "auth.displayName": "ہاونُک ناو",
   "auth.email": "ای میل",
   "auth.password": "پاسوَرڈ",
+  "auth.password.show": "پاسوَرڈ ہٲوِو",
   "auth.busy": "اَکھ لَمحہٕ…",
   "auth.submitRegister": "کھاتہٕ بَنٲوِو",
   "auth.signIn": "دٲخِل گٔژھِو",

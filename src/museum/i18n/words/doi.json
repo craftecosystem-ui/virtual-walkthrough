@@ -253,6 +253,7 @@
   "auth.displayName": "दस्सने आह्ला नांऽ",
   "auth.email": "ईमेल",
   "auth.password": "पासवर्ड",
+  "auth.password.show": "पासवर्ड दस्सो",
   "auth.busy": "इक पल…",
   "auth.submitRegister": "खाता बनाओ",
   "auth.signIn": "साइन इन करो",

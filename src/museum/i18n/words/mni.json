@@ -253,6 +253,7 @@
   "auth.displayName": "ꯎꯠꯀꯗꯕ ꯃꯃꯤꯡ",
   "auth.email": "ꯏꯃꯦꯜ",
   "auth.password": "ꯄꯥꯁꯋꯥꯔꯗ",
+  "auth.password.show": "ꯄꯥꯁꯋꯥꯔꯗ ꯎꯠꯄꯤꯌꯨ",
   "auth.busy": "ꯃꯤꯀꯨꯞ ꯑꯃ ꯉꯥꯢꯕꯤꯌꯨ…",
   "auth.submitRegister": "ꯑꯦꯀꯥꯎꯟꯠ ꯁꯦꯝꯕ",
   "auth.signIn": "ꯁꯥꯏꯟ ꯏꯟ",

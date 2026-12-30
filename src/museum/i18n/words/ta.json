@@ -253,6 +253,7 @@
   "auth.displayName": "காட்டப்படும் பெயர்",
   "auth.email": "மின்னஞ்சல்",
   "auth.password": "கடவுச்சொல்",
+  "auth.password.show": "கடவுச்சொல்லைக் காட்டு",
   "auth.busy": "ஒரு கணம்…",
   "auth.submitRegister": "கணக்கை உருவாக்கு",
   "auth.signIn": "உள்நுழை",

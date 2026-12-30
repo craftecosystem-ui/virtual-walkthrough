@@ -253,6 +253,7 @@
   "auth.displayName": "ଦେଖାଯିବାକୁ ଥିବା ନାମ",
   "auth.email": "ଇମେଲ୍",
   "auth.password": "ପାସୱାର୍ଡ",
+  "auth.password.show": "ପାସୱାର୍ଡ ଦେଖାନ୍ତୁ",
   "auth.busy": "ଟିକେ ଅପେକ୍ଷା କରନ୍ତୁ…",
   "auth.submitRegister": "ଆକାଉଣ୍ଟ ତିଆରି କରନ୍ତୁ",
   "auth.signIn": "ସାଇନ୍ ଇନ୍ କରନ୍ତୁ",
