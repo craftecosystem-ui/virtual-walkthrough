@@ -24,6 +24,7 @@ export function pointOn(svg: SVGSVGElement | null, e: { clientX: number; clientY
 }
 
 const R = MUSEUM.visitor.collisionRadius + 0.005 // more, and nobody would stand between two rows of seats
+
 /** Where one arrives in a room, clear of whatever stands there: set down against a table one would be pushed off it, and slide on. */
 export function arriveIn(room: Zone) {
   const a = arrival(room)
@@ -49,21 +50,26 @@ export function spotIn(room: Zone, x: number, z: number): { x: number; z: number
   // a hand's breadth from a wall is still the spot that was clicked
   if (own && !isClosed(own.id) && Math.hypot(at.x - x, at.z - z) <= R && rests(at) && reached(at)) return at
   const shut: { x: number; z: number }[] = []
-  for (let r = STEP; r <= FAR; r += STEP) {
-    const n = Math.ceil((2 * Math.PI * r) / STEP)
+  let best: { x: number; z: number } | null = null
+  let least = Infinity
+  // whoever is pushed clear of a thing may come to rest nearer than any spot that was free by itself; a ring beyond that has nothing nearer
+  for (let r = 0; r <= FAR && r - R < least; r += STEP) {
+    const n = Math.max(1, Math.ceil((2 * Math.PI * r) / STEP))
     for (let i = 0; i < n; i++) {
       const a = (i / n) * 2 * Math.PI
       const p = { x: x + Math.sin(a) * r, z: z - Math.cos(a) * r }
-      if (zoneAt(p.x, p.z)?.id !== room.id) continue
       const q = resolveCircle(p.x, p.z, R)
-      if (Math.hypot(q.x - p.x, q.z - p.z) > 1e-6) continue
+      const far = Math.hypot(q.x - x, q.z - z)
+      if (far >= least || zoneAt(q.x, q.z)?.id !== room.id || !rests(q)) continue
       // what lies open to a spot nobody gets to is not got to either
       if (shut.some((o) => !segmentBlocked(o.x, o.z, q.x, q.z))) continue
-      if (reached(q)) return q
-      if (shut.push(q) > 40) return null
+      if (reached(q)) {
+        best = q
+        least = far
+      } else if (Math.hypot(q.x - p.x, q.z - p.z) < 1e-6 && shut.push(q) > 40) return best // a spot right at a wall says nothing of the room around it
     }
   }
-  return null
+  return best
 }
 
 const TURNS = [0, 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180]
