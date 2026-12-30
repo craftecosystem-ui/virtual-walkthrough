@@ -14,7 +14,7 @@ export function pointOn(svg: SVGSVGElement | null, e: { clientX: number; clientY
   if (!svg || !e.detail) return null
   // older browsers give the box of a thing that is zoomed in its own units, not in the window's
   let zoom = 1
-  if (!('currentCSSZoom' in svg)) for (let n: Element | null = svg; n; n = n.parentElement) zoom *= Number.parseFloat(getComputedStyle(n).getPropertyValue('zoom')) || 1
+  if ((svg as { currentCSSZoom?: number }).currentCSSZoom === undefined) for (let n: Element | null = svg; n; n = n.parentElement) zoom *= Number.parseFloat(getComputedStyle(n).getPropertyValue('zoom')) || 1
   const b = svg.getBoundingClientRect()
   const v = svg.viewBox.baseVal
   const k = Math.min(b.width / v.width, b.height / v.height) * zoom
