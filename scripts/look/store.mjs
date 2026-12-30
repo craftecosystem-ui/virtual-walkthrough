@@ -81,13 +81,13 @@ try {
     for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) all.push(new URL(r.url).pathname)
     return all.filter((p) => /^\/(artworks|models)\//.test(p))
   })
-  check(new Set(copies).size === copies.length, `${copies.length} large files are kept for the next visit, each once`)
+  check(copies.length > 60 && new Set(copies).size === copies.length, `${copies.length} large files are kept for the next visit, each once`)
   // the worker is there from the second visit on; what it did not see the first time comes from the browser's own store or once more
   await visit()
   await sleep(1000)
-  const before = [...door.asked.store, ...door.asked.site].length
+  const before = { store: door.asked.store.length, site: door.asked.site.length }
   console.log(`the third visit's door opens after ${(await visit()).toFixed(1)} s`)
-  const again = [...door.asked.store, ...door.asked.site].slice(before).filter((u) => works.test(u) || models.test(u))
+  const again = ['store', 'site'].flatMap((h) => door.asked[h].slice(before[h]).filter((u) => works.test(u) || models.test(u)).map((u) => `${h}: ${u}`))
   check(!again.length, `the third visit asks for ${again.length} pictures and models again ${again.slice(0, 3).join(' ')}`)
 } finally {
   await browser.close()

@@ -53,16 +53,51 @@ async function visit(round) {
     })
     page.on('pageerror', (e) => console.log('page error', e.message))
     await page.evaluateOnNewDocument(() => {
+      // how many programs there are when the preparation says it is ready: more at the door were built while the first picture was drawn
+      const look = setInterval(() => {
+        const m = window.__museum
+        if (!m?.store || !m.gl) return
+        clearInterval(look)
+        m.store.subscribe((s, was) => { if (s.sceneCompiled && !was.sceneCompiled) window.__ready = m.gl.info.programs.map((p) => p.id) })
+      }, 50)
       window.__long = []
       window.__frames = []
-      if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) new PerformanceObserver((l) => l.getEntries().forEach((e) => e.duration > 300 && window.__frames.push([e.startTime, e.duration, e.scripts.sort((a, b) => b.duration - a.duration).slice(0, 2).map((s) => `${s.invoker.replace(/^https?:.*\//, '')} ${s.sourceFunctionName} ${Math.round(s.duration)}`).join(' + ')]))).observe({ type: 'long-animation-frame', buffered: true })
+      if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) new PerformanceObserver((l) => l.getEntries().forEach((e) => e.duration > 300 && window.__frames.push([e.startTime, e.duration, [...e.scripts].sort((a, b) => b.duration - a.duration).slice(0, 2).map((s) => `${s.invoker.replace(/^https?:.*\//, '')} ${s.sourceFunctionName} ${Math.round(s.duration)}`).join(' + ')]))).observe({ type: 'long-animation-frame', buffered: true })
       new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true })
     })
+    if (process.env.PROFILE) {
+      await cdp.send('Profiler.enable')
+      await cdp.send('Profiler.setSamplingInterval', { interval: 5000 })
+      await cdp.send('Profiler.start')
+    }
+    if (process.env.FEW) {
+      // the blur of the rooms' reflections takes minutes without a graphics chip, before and after alike
+      await page.evaluateOnNewDocument(() => {
+        const real = WebGL2RenderingContext.prototype.shaderSource
+        WebGL2RenderingContext.prototype.shaderSource = function (shader, text) {
+          real.call(this, shader, text.replace(/#define GGX_SAMPLES \d+/, '#define GGX_SAMPLES 2'))
+        }
+      })
+    }
     await page.goto(`${base}/gallery?noanalytics${process.env.FLIGHT ? '' : '&noarrival'}&quality=${tier}${FIXED}`, { waitUntil: 'domcontentloaded', timeout: 240000 })
     const began = await page.evaluate(() => performance.timeOrigin)
     const now = () => page.evaluate(() => performance.now() / 1000)
     await page.waitForFunction(() => (window.__museum?.store.getState().phase ?? 'loading') !== 'loading', { timeout: 240000, polling: 100 })
     const ready = await now()
+    if (process.env.PROFILE) {
+      const { profile } = await cdp.send('Profiler.stop')
+      const nodes = new Map(profile.nodes.map((n) => [n.id, n]))
+      for (const n of profile.nodes) for (const c of n.children ?? []) nodes.get(c).parent = n
+      const own = new Map()
+      profile.samples.forEach((id, k) => {
+        const n = nodes.get(id)
+        const way = []
+        for (let p = n; p && way.length < 6; p = p.parent) way.push(`${p.callFrame.functionName || '?'}${p.callFrame.url ? `@${p.callFrame.url.split('/').pop().slice(0, 12)}:${p.callFrame.columnNumber}` : ''}`)
+        const name = way.join(' < ')
+        own.set(name, (own.get(name) ?? 0) + profile.timeDeltas[k] / 1e6)
+      })
+      for (const [name, s] of [...own].filter(([n]) => !/^\(idle|^\(program/.test(n)).sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`   profile ${s.toFixed(1)} s ${name}`)
+    }
     const own = new URL(base).host
     const before = [...files.values()].filter((f) => f.from < ready)
     const kinds = {}
@@ -80,6 +115,9 @@ async function visit(round) {
     for (const [k, v] of Object.entries(kinds)) console.log(`   ${k.padEnd(15)} ${String(v.n).padStart(4)} files ${mb(v.size).padStart(6)} MB, from ${v.first.toFixed(1)} s, the last after ${v.last.toFixed(1)} s${v.open ? `, ${v.open} not finished` : ''}${v.elsewhere ? `, ${v.elsewhere} from another host` : ''}`)
     r.haltBefore = await page.evaluate(() => Math.max(0, ...window.__long.map((l) => l[1])))
     const programs = () => page.evaluate(() => (window.__museum.gl?.info.programs ?? []).map((p) => [p.id, p.name, p.cacheKey]))
+    const prepared = await page.evaluate(() => window.__ready ?? [])
+    const chip = await page.evaluate(() => { const g = window.__museum.gl.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown' })
+    if (round === 1) console.log(`   graphics: ${chip}`)
     const built = new Map((await programs()).map((p) => [p[0], p]))
     await page.focus('.ui-entry__enter').catch(() => {})
     await page.keyboard.press('Enter')
@@ -106,7 +144,7 @@ async function visit(round) {
       }
     }
     const late = (await programs()).filter((p) => !built.has(p[0]))
-    console.log(`   programs: ${built.size} at the door, ${late.length} built later${late.length ? `: ${late.map((p) => p[1]).join(', ')}` : ''}`)
+    console.log(`   programs: ${prepared.length} prepared, ${built.size} at the door (${[...built.values()].filter((p) => !prepared.includes(p[0])).map((p) => p[1]).join(', ')}), ${late.length} built later${late.length ? `: ${late.map((p) => p[1]).join(', ')}` : ''}`)
     r.haltAfter = await page.evaluate((from) => Math.max(0, ...window.__long.filter((l) => l[0] > from).map((l) => l[1])), inside)
     r.full = waits.sort((a, b) => a - b)[waits.length >> 1] ?? 0
     r.took = { ...door.took }

@@ -110,7 +110,7 @@ test('silence counts over all that was asked for, in the page’s own beats: nei
   await new Promise((ok) => setTimeout(ok, 40))
   assert.equal(mute, 0)
   still()
-  const quick = { of: s.of.bind(s), lost: s.lost.bind(s), came: s.came.bind(s), listen: (f: () => void) => { const t = setTimeout(f, 20); return () => clearTimeout(t) } } as unknown as Store
+  const quick = { of: s.of.bind(s), lost: s.lost.bind(s), came: s.came.bind(s), rest: s.rest.bind(s), listen: (f: () => void) => { const t = setTimeout(f, 20); return () => clearTimeout(t) } } as unknown as Store
   assert.equal(await fromStore(PICTURE, quick, () => new Promise(() => {})), null)
   assert.equal(s.of(PICTURE), null, 'a store that says nothing is left alone')
   const t = new Store(AT)

@@ -1,6 +1,6 @@
 /**
  * Everything the graphics card has to get ready is made ready behind the opening screen, so that no picture of the visit waits for it:
- *   1. every shader program is built off the page's thread (KHR_parallel_shader_compile via renderer.compileAsync), for the target the
+ *   1. every shader program is built off the page's thread (KHR_parallel_shader_compile), for the target the
  *      frames are drawn into. Colour space and tone mapping are part of a program: built for the canvas while post-processing draws into a
  *      buffer of its own, every one of them was built a second time in the first frame, and the page stood still for 16 to 20 seconds;
  *   2. pictures go to the card one after another;
@@ -58,6 +58,44 @@ function drawKey(o: Drawable, gl: THREE.WebGLRenderer): string {
     return `${program?.id ?? m.uuid}${o.castShadow ? `s${m.alphaTest > 0}${!!s.alphaMap}${!!s.displacementMap}${m.side}` : ''}`
   })
   return [o.type, (o as THREE.InstancedMesh).isInstancedMesh, !!(o as THREE.InstancedMesh).instanceColor, g?.index?.array.constructor.name, layout, made.join('+')].join('|')
+}
+
+/**
+ * Asks for every program of the scene, hidden pieces too, a few at a stretch, and waits for them without holding the page up.
+ * What `renderer.compileAsync` does, but that asks for all of them at once: a second at a standstill. False: given up.
+ */
+async function buildPrograms(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, cancelled: () => boolean) {
+  const kinds = new Map<string, Drawable>()
+  scene.traverse((o) => {
+    if (!isDrawable(o)) return
+    const i = o as THREE.InstancedMesh
+    const kind = [o.type, i.isInstancedMesh, !!i.instanceColor, o.receiveShadow, Object.keys((o.geometry as THREE.BufferGeometry | undefined)?.attributes ?? {}).sort()].join()
+    for (const m of materialsOf(o)) if (!kinds.has(m.uuid + kind)) kinds.set(m.uuid + kind, o)
+  })
+  const waiting = new Set<THREE.Material>()
+  const pause = breather()
+  for (const o of new Set(kinds.values())) {
+    if (cancelled()) return false
+    // alone, without what hangs on it: a light there is already counted in the scene
+    const { children } = o
+    o.children = []
+    try {
+      // every zone shown: compile() takes the lights from what is visible
+      withZonesVisible(null, () => bound(gl, target, () => gl.compile(o, camera, scene))).forEach((m) => waiting.add(m))
+    } finally {
+      o.children = children
+    }
+    await pause()
+  }
+  while (waiting.size) {
+    if (cancelled()) return false
+    for (const m of waiting) {
+      const program = (gl.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram
+      if (!program || program.isReady()) waiting.delete(m)
+    }
+    if (waiting.size) await sleep(20)
+  }
+  return true
 }
 
 /** One drawable for each distinct draw, and every picture they wear. */
@@ -125,8 +163,8 @@ export function Precompile() {
       if (cancelled) return
       const target = standIn(composer)
       try {
-        // every zone shown: compile() takes the lights from what is visible
-        await bound(gl, target, () => withZonesVisible(null, () => gl.compileAsync(scene, get().camera)))
+        if (isWebGPU()) await withZonesVisible(null, () => gl.compileAsync(scene, get().camera))
+        else if (!(await buildPrograms(gl, scene, get().camera, target, () => cancelled))) return
         if (!isWebGPU()) {
           const { draws, pictures } = withZonesVisible(null, () => whatIsDrawn(gl, scene))
           // a camera of its own: the visitor's sees only what the walls leave in sight (navigation/zoneCulling.tsx)
