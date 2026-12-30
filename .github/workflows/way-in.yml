@@ -118,6 +118,7 @@ jobs:
             NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER $line 3 out/before
             NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER $line 3 out/after
           done
+          node scripts/look/same.mjs out/before out/after
         working-directory: after
         env:
           STATIC: '1'

@@ -100,9 +100,9 @@ async function visit(round) {
       const full = [...files.values()].slice(since).filter((f) => kindOf(f.url) === 'full pictures' && f.to !== null)
       waits.push(...full.map((f) => f.to - f.from))
       if (full.length) console.log(`   ${id}: ${full.length} full pictures, ${mb(full.reduce((n, f) => n + f.size, 0))} MB, all there after ${(Math.max(...full.map((f) => f.to)) - at).toFixed(1)} s`)
-      if (out && round === 1) {
+      if (out && round <= 2) {
         fs.mkdirSync(out, { recursive: true })
-        await page.screenshot({ path: path.join(out, `${tier}-${id}.png`) })
+        await page.screenshot({ path: path.join(out, `${tier}-${id}-${round}.png`) })
       }
     }
     const late = (await programs()).filter((p) => !built.has(p[0]))
