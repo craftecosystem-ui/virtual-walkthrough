@@ -94,6 +94,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 2 # the museums share five Macs
       matrix:
         tier: [high, medium]
         part: [quick, slow]

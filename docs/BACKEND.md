@@ -353,7 +353,7 @@ Setup guides (they create cloud resources; read them first): `infra/setup-supaba
 The site's own host brings a visitor in India 12 to 23 Mbit/s of a line of 70 to 76, the CDN in front of the bucket 66 to 77. So the pictures in
 `public/artworks`, the models in `public/models/opt` and `public/models/team` and the films in `public/videos` are sent to the bucket too, 283 files
 and 187 MB, and the museum asks there first (`src/museum/utils/store.ts`). They stay in the deployment: a visitor whom the store refuses, or to whom it
-sends nothing for 5 seconds, gets the same file from the site, and so does the rest of the visit for 5 minutes. A file the store merely lacks comes from the site alone.
+sends nothing for 5 seconds, gets the same file from the site, and so does the rest of the visit for 5 minutes. A file the store merely lacks comes from the site alone. A byte of any file or film from there is a sign of life for all that wait behind it on a slow line, and one download that breaks off is fetched from the site alone; three in a row count as a store that is away.
 Code, fonts, icons, sounds and the pictures of the home page always come from the site.
 
 Whenever one of these files has changed, **before** the push to `main`, from a machine with `S3_BUCKET`, `S3_PUBLIC_BASE_URL` and the AWS keys:

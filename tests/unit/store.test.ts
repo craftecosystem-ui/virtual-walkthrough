@@ -13,7 +13,7 @@ import { ARTWORKS } from '../../src/museum/config/artworks'
 import { VIDEOS } from '../../src/museum/config/videos'
 import { filmFile } from '../../src/museum/media/filmWords'
 import { askAgain } from '../../src/museum/utils/again'
-import { fromStore, LARGE, PATIENCE, Store } from '../../src/museum/utils/store'
+import { filmFrom, fromStore, LARGE, PATIENCE, Store } from '../../src/museum/utils/store'
 
 const AT = 'https://store.example.org/hand-block/assets/0123456789ab'
 const HERE = 'https://museum.example.org'
@@ -40,8 +40,13 @@ test('a store that is away is left alone for five minutes, one that lacks a file
   const s = new Store(AT, () => now)
   assert.equal(await fromStore(PICTURE, s, status(403)), null)
   assert.ok(s.of(PICTURE))
-  assert.equal(await fromStore(PICTURE, s, refuses), null)
+  await fromStore(PICTURE, s, refuses)
+  assert.ok(s.of(PICTURE), 'it had just answered')
+  await fromStore(PICTURE, s, refuses)
   assert.equal(s.of(PICTURE), null)
+  const never = new Store(AT)
+  await fromStore(PICTURE, never, refuses)
+  assert.equal(never.of(PICTURE), null, 'one that never answered is left at once')
   now = 300_000
   assert.ok(s.of(PICTURE))
   assert.equal(await fromStore(PICTURE, s, status(503)), null)
@@ -53,6 +58,47 @@ test('a file comes whole and with its kind; one that breaks off does not count',
   assert.equal(await file!.text(), 'picture')
   assert.equal(file!.type, 'image/webp')
   assert.equal(await fromStore(PICTURE, s, async () => new Response('pict', { headers: { 'content-length': '7' } })), null)
+})
+test('one download that breaks off while others arrive does not send the visit to the site; three in a row do', async () => {
+  const s = new Store(AT)
+  const cut = async () => new Response('pict', { headers: { 'content-length': '7' } })
+  const fine = async () => new Response('picture', { headers: { 'content-length': '7' } })
+  for (const get of [cut, cut, fine, cut, cut]) await fromStore(PICTURE, s, get)
+  assert.ok(s.of(PICTURE))
+  await fromStore(PICTURE, s, cut)
+  assert.equal(s.of(PICTURE), null)
+})
+test('a file that waits behind others on a slow line is not given up: a byte of any of them, or of a film, is a sign of life', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const s = new Store(AT)
+  const settle = () => new Promise((ok) => setImmediate(ok))
+  let write!: ReadableStreamDefaultController<Uint8Array>
+  const busy = fromStore(PICTURE, s, async () => new Response(new ReadableStream({ start: (c) => { write = c } })))
+  let given = false
+  const waiting = fromStore('/artworks/hero-02.2048.webp', s, () => new Promise(() => {})).then((f) => { given = true; return f })
+  for (let k = 0; k < 10; k++) {
+    await settle()
+    write.enqueue(new Uint8Array(1))
+    await settle()
+    t.mock.timers.tick(4000)
+  }
+  await settle()
+  assert.equal(given, false, '40 seconds behind another file')
+  write.close()
+  assert.equal((await busy)!.size, 10)
+  const film = Object.assign(new EventTarget(), { src: '', readyState: 0, networkState: 2, paused: true, currentTime: 0 }) as unknown as HTMLVideoElement
+  filmFrom(film, '/videos/welcome-film.webm', s)
+  for (let k = 0; k < 10; k++) {
+    film.dispatchEvent(new Event('progress'))
+    t.mock.timers.tick(4000)
+  }
+  await settle()
+  assert.equal(given, false, '40 seconds behind a film')
+  assert.ok(s.of(PICTURE))
+  t.mock.timers.tick(6000)
+  assert.equal(await waiting, null, 'silence altogether is given up')
+  assert.equal(s.of(PICTURE), null)
+  assert.equal(film.src, '/videos/welcome-film.webm')
 })
 test('silence counts over all that was asked for, in the page’s own beats: neither a slow line nor a page that stood still is a store that is away', async () => {
   const s = new Store(AT)

@@ -12,6 +12,8 @@ export const LARGE = /^\/(?:artworks\/[\w.-]+\.(?:webp|jpg)|models\/(?:opt\/cc0|
 const REST = 300_000
 /** Without a byte from the store for so many milliseconds, of all that was asked for there, it counts as not answering. */
 export const PATIENCE = 5000
+/** So many downloads that broke off, one after another and none whole in between, and the store counts as away. */
+const BROKEN = 3
 
 export class Store {
   private at: string
@@ -19,6 +21,8 @@ export class Store {
   private until = -Infinity
   /** How often something came from there. */
   private heard = 0
+  private heardAtLoss = 0
+  private broken = 0
   constructor(at: string, now: () => number = () => performance.now()) {
     this.at = at
     this.now = now
@@ -29,9 +33,24 @@ export class Store {
     const path = url.split('?')[0]
     return LARGE.test(path) ? this.at + path : null
   }
-  /** It could not be had there. `status`: what was answered, 0 for nothing: then the store itself is away, and nobody else waits for it. */
+  /**
+   * It could not be had there. `status`: what was answered, 0 for a download that failed. The store itself is away, and nobody else waits
+   * for it, if it says so, or nothing came from there since the last failure. One that broke off while others arrive is only that one.
+   */
   lost(status: number) {
-    if (!status || status >= 500) this.until = this.now() + REST
+    if (status && status < 500) return
+    const alive = this.heard !== this.heardAtLoss
+    this.heardAtLoss = this.heard
+    if (status || !alive || ++this.broken >= BROKEN) this.rest()
+  }
+  /** Nothing is asked there for a while. */
+  rest() {
+    this.broken = 0
+    this.until = this.now() + REST
+  }
+  /** A file came whole. */
+  whole() {
+    this.broken = 0
   }
   /** Something came from there. */
   came() {
@@ -70,6 +89,7 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
   // a download that does not listen to its signal is left behind all the same
   const over = new Promise<never>((_, no) => {
     still = from.listen(() => {
+      from.rest()
       no(new Error('silent'))
       stop.abort()
     })
@@ -94,9 +114,11 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
       size += value.length
     }
     if (size < Number(r.headers.get('content-length') ?? 0)) throw new Error('broke off')
+    from.whole()
     return new Blob(parts, { type: r.headers.get('content-type') ?? '' })
   } catch {
-    from.lost(0)
+    // silent: it rests already
+    if (!stop.signal.aborted) from.lost(0)
     return null
   } finally {
     still()
@@ -112,6 +134,7 @@ export function filmFrom(film: HTMLVideoElement, url: string, from: Store = stor
   let came = false
   film.addEventListener('progress', () => {
     came = true
+    if (onStore) from.came() // a film that fills the line is a sign of life for the pictures that wait behind it
   })
   const toSite = () => {
     if (!onStore) return false
