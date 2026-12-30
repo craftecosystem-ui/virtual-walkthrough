@@ -36,6 +36,16 @@ function allNodes(): Spot[] {
   const all: Spot[] = NAV_WAYPOINTS.map(([x, z]) => ({ x, z }))
   for (const c of COLLIDERS)
     for (const x of [c.minX - CORNER, c.maxX + CORNER]) for (const z of [c.minZ - CORNER, c.maxZ + CORNER]) all.push({ x, z })
+  // between two rows of seats there is just room for a person: only from the middle of the gap's ends does a straight line lead in
+  for (const a of COLLIDERS)
+    for (const b of COLLIDERS) {
+      const wide = b.minX - a.maxX
+      const deep = b.minZ - a.maxZ
+      if (wide > 2 * (R - 0.04) && wide < 2 * CORNER && a.minZ < b.maxZ && b.minZ < a.maxZ)
+        for (const z of [Math.min(a.minZ, b.minZ) - CORNER, Math.max(a.maxZ, b.maxZ) + CORNER]) all.push({ x: a.maxX + wide / 2, z })
+      if (deep > 2 * (R - 0.04) && deep < 2 * CORNER && a.minX < b.maxX && b.minX < a.maxX)
+        for (const x of [Math.min(a.minX, b.minX) - CORNER, Math.max(a.maxX, b.maxX) + CORNER]) all.push({ x, z: a.maxZ + deep / 2 })
+    }
   // only where one can stand
   nodes = all.filter((p) => segmentClear(p.x, p.z, p.x, p.z, CLEAR))
   return nodes
