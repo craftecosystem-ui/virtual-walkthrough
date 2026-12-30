@@ -1,0 +1,123 @@
+/**
+ * The museum's large files (pictures of the works, models, films) lie in its own store as well, behind a CDN that brings them several
+ * times faster than the site's host. They are asked for there first; whatever is wrong there, the site has the same file.
+ * scripts/deploy/files.mjs sends them and writes the address of this build's own folder into the build (next.config.ts); the folder's
+ * name is a hash of all that lies in it, so a build never meets the files of another. Without it everything comes from the site.
+ */
+
+/** What lies in the store, by its address on the site. Small things, and what the pages show without the museum, stay with the site. */
+export const LARGE = /^\/(?:artworks\/[\w.-]+\.(?:webp|jpg)|models\/(?:opt\/cc0|team)\/[\w-]+\.glb|videos\/[\w-]+\.(?:webm|jpg))$/
+
+/** So long nothing more is asked of a store that did not answer, in milliseconds. */
+const REST = 300_000
+/** Without a byte from the store for so many milliseconds, of all that was asked for there, it counts as not answering. */
+export const PATIENCE = 5000
+
+export class Store {
+  private at: string
+  private now: () => number
+  private until = -Infinity
+  private heard = -Infinity
+  constructor(at: string, now: () => number = () => performance.now()) {
+    this.at = at
+    this.now = now
+  }
+  /** The address to try first, or null if that is the site's own. */
+  of(url: string): string | null {
+    if (!this.at || this.now() < this.until) return null
+    const path = url.split('?')[0]
+    return LARGE.test(path) ? this.at + path : null
+  }
+  /** It could not be had there. `status`: what was answered, 0 for nothing: then the store itself is away, and nobody else waits for it. */
+  lost(status: number) {
+    if (!status || status >= 500) this.until = this.now() + REST
+  }
+  /** Something came from there. */
+  came() {
+    this.heard = this.now()
+  }
+  /** Nothing has come from there since `since`, nor for as long as one has patience. */
+  silent(since: number) {
+    return this.now() - Math.max(since, this.heard) > PATIENCE
+  }
+}
+
+export const store = new Store(process.env.NEXT_PUBLIC_FILES ?? '')
+/** The store's host, for the page to join it before the museum asks for anything. */
+export const storeHost = /^https?:\/\/[^/]+/.exec(process.env.NEXT_PUBLIC_FILES ?? '')?.[0]
+
+/** The whole file from the store, or null: then the site is asked. */
+export async function fromStore(url: string, from: Store = store, get: typeof fetch = fetch): Promise<Blob | null> {
+  const first = from.of(url)
+  if (!first) return null
+  const stop = new AbortController()
+  const since = performance.now()
+
+  let bell: ReturnType<typeof setInterval> | undefined
+  // a download that does not listen to its signal is left behind all the same
+  const over = new Promise<never>((_, no) => {
+    bell = setInterval(() => {
+      if (!from.silent(since)) return
+      no(new Error('silent'))
+      stop.abort()
+    }, 250)
+  })
+  over.catch(() => {})
+  try {
+    const r = await Promise.race([get(first, { signal: stop.signal, credentials: 'omit' }), over])
+    from.came()
+    if (!r.ok || !r.body) {
+      void r.body?.cancel().catch(() => {})
+      from.lost(r.status)
+      return null
+    }
+    const parts: BlobPart[] = []
+    const reader = r.body.getReader()
+    let size = 0
+    for (;;) {
+      const { done, value } = await Promise.race([reader.read(), over])
+      if (done) break
+      from.came()
+      parts.push(value as Uint8Array<ArrayBuffer>)
+      size += value.length
+    }
+    if (size < Number(r.headers.get('content-length') ?? 0)) throw new Error('broke off')
+    return new Blob(parts, { type: r.headers.get('content-type') ?? '' })
+  } catch {
+    from.lost(0)
+    return null
+  } finally {
+    clearInterval(bell)
+  }
+}
+
+/** Gives a film its address: the store's, and from where it broke off or went silent the site's. The answer says whether there was another one left. */
+export function filmFrom(film: HTMLVideoElement, url: string, from: Store = store): () => boolean {
+  const first = from.of(url)
+  film.src = first ?? url
+  if (!first) return () => false
+  let came = performance.now()
+  let waits = came
+  let watch: ReturnType<typeof setInterval> | undefined
+  const heard = () => (came = performance.now())
+  const toSite = () => {
+    if (!watch) return false
+    clearInterval(watch)
+    watch = undefined
+    film.removeEventListener('progress', heard)
+    const at = film.currentTime
+    const played = !film.paused
+    film.src = url
+    if (at) film.addEventListener('loadedmetadata', () => (film.currentTime = at), { once: true })
+    if (played) film.play().catch(() => {})
+    return true
+  }
+  film.addEventListener('progress', heard)
+  watch = setInterval(() => {
+    // waits for its first picture, or for the next while it plays
+    const waiting = film.readyState === 0 ? film.networkState === 2 : !film.paused && film.readyState < 3
+    if (!waiting) waits = performance.now()
+    else if (from.silent(Math.max(waits, came))) toSite()
+  }, 1000)
+  return toSite
+}
