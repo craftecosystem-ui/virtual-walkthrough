@@ -5,6 +5,7 @@
  *   cache-first     hashed build assets (/_next/static), /fonts, web fonts, /videos, /deepzoom
  *   stale-while-    /artworks /models /textures /decor /brand /audio — URLs are not content-hashed,
  *   revalidate      so a replaced file is picked up on the next visit (revalidated at most every 6 h)
+ *   cache-first     /artworks /models /videos from the museums' store (STORE): one copy, whichever address is asked
  *   network-first   GET /api/* (public content: falls back to the last good copy offline)
  *   network-first   page navigations (falls back to the cached page, then /gallery)
  *   never touched   /sutradhar: another program, forwarded (next.config.ts)
@@ -30,6 +31,9 @@ const REVALIDATE_MS = 6 * 60 * 60 * 1000
 
 const IMMUTABLE_PREFIXES = ['/_next/static/', '/fonts/', '/videos/']
 const SWR_PREFIXES = ['/artworks/', '/models/', '/textures/', '/decor/', '/brand/', '/audio/']
+/** The museum's large files in its own store (src/museum/utils/store.ts): the folder's name is a hash of all that lies in it, so nothing there ever
+    changes. A copy is kept under the name it has here with the folder's behind it (?of=…), so that a page which asks the site finds it too. */
+const STORE = /^\/hand-block\/assets\/([0-9a-f]{12})(\/.+)$/
 /** WebKit closes a worker that has lived for a while, and with it dies every download it was passing on ("Service Worker context closed").
     So in Safari, and in every browser on an iPhone or iPad, the large files go straight to the browser, whose own store keeps them. */
 const AGENT = (self.navigator && self.navigator.userAgent) || ''
@@ -91,10 +95,34 @@ async function cacheFirst(req, cacheName, max) {
   return res
 }
 
+/** From the store, kept once: a copy of an earlier folder, or from the site, makes room. */
+async function fromStore(req, folder, path) {
+  const c = await caches.open(STATIC)
+  const key = `${self.location.origin}${path}?of=${folder}`
+  const hit = await c.match(key, { ignoreVary: true })
+  if (hit) return hit
+  const res = await fetch(req)
+  if (cacheable(res)) {
+    const keep = async (copy) => {
+      await c.put(key, copy)
+      for (const k of await c.keys(self.location.origin + path, { ignoreSearch: true, ignoreVary: true })) if (k.url !== key) await c.delete(k, { ignoreVary: true })
+      await trim(STATIC, MAX_STATIC)
+    }
+    keep(res.clone()).catch(() => undefined)
+  }
+  return res
+}
+
+/** The copy that came from the store, for who asks the site for the same file. */
+async function storesCopy(c, req) {
+  const hit = await c.match(req, { ignoreSearch: true, ignoreVary: true })
+  return hit && hit.url && STORE.test(new URL(hit.url).pathname) ? hit : undefined
+}
+
 /** Serve the cached copy immediately; refresh it in the background when it is older than REVALIDATE_MS. */
 async function staleWhileRevalidate(event, req, cacheName, max) {
   const c = await caches.open(cacheName)
-  const hit = await c.match(req)
+  const hit = (await c.match(req)) || (await storesCopy(c, req))
   // A failed cache write must never fail the response: Chrome rejects a put while another put
   // for the same URL is in flight ("Entry already exists"), which happens whenever the page asks
   // for one file twice at once on a first visit.
@@ -131,6 +159,11 @@ self.addEventListener('fetch', (event) => {
   if (sameOrigin && (url.pathname === '/sutradhar' || url.pathname.startsWith('/sutradhar/'))) return
   // lost once and asked for again (src/museum/utils/again.ts), or too large for this browser's worker: the browser fetches it itself
   if (sameOrigin && (url.searchParams.has('again') || OWN_STORE.some((p) => url.pathname.startsWith(p)))) return
+  const [, folder, large] = (!sameOrigin && STORE.exec(url.pathname)) || []
+  if (large) {
+    if (!OWN_STORE.some((p) => large.startsWith(p))) event.respondWith(fromStore(req, folder, large))
+    return
+  }
   const isFont = req.destination === 'font' || /^https:\/\/fonts\.(gstatic|googleapis)\.com$/.test(url.origin)
 
   if (sameOrigin && url.pathname.startsWith('/api/')) {

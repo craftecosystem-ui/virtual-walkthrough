@@ -1,0 +1,236 @@
+/** The large files are asked for in the museum's store first, and come from the site where that does not answer (utils/store.ts, utils/again.ts, public/sw.js, scripts/deploy/files.mjs). */
+import assert from 'node:assert/strict'
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import fs from 'node:fs'
+import http from 'node:http'
+import type { AddressInfo } from 'node:net'
+import os from 'node:os'
+import path from 'node:path'
+import { after, before, test } from 'node:test'
+import vm from 'node:vm'
+import { ARTWORKS } from '../../src/museum/config/artworks'
+import { VIDEOS } from '../../src/museum/config/videos'
+import { filmFile } from '../../src/museum/media/filmWords'
+import { askAgain } from '../../src/museum/utils/again'
+import { fromStore, LARGE, PATIENCE, Store } from '../../src/museum/utils/store'
+
+const AT = 'https://store.example.org/hand-block/assets/0123456789ab'
+const HERE = 'https://museum.example.org'
+const PICTURE = '/artworks/hero-01.2048.webp'
+const refuses = () => Promise.reject(new TypeError('Failed to fetch'))
+const status = (n: number) => async () => new Response('no', { status: n })
+
+test('pictures, models and films are asked for in the store, small things and uploads are not', () => {
+  const s = new Store(AT)
+  assert.equal(s.of(PICTURE), AT + PICTURE)
+  assert.equal(s.of('/models/opt/cc0/brass_pot_01.glb'), `${AT}/models/opt/cc0/brass_pot_01.glb`)
+  assert.equal(s.of(filmFile('/videos/welcome-film.jpg')), `${AT}/videos/welcome-film.jpg`)
+  for (const u of ['/brand/og-image.jpg', '/decor/mandala.svg', '/audio/ambience.mp3', '/api/content', '/models/cc0/brass_pot_01/brass_pot_01_1k.gltf', 'https://cdn.example/artworks/a-01234567.jpg', '/media/artworks/a-01234567.jpg', '/artworks/../x.jpg', 'blob:x', 'data:x']) assert.equal(s.of(u), null, u)
+  assert.equal(new Store('').of(PICTURE), null)
+})
+test('what the museum hangs by itself is there under these names', () => {
+  for (const u of [...ARTWORKS.map((a) => a.image), ...VIDEOS.flatMap((v) => [v.src, v.poster])].filter((u): u is string => !!u && u.startsWith('/'))) {
+    assert.ok(LARGE.test(u), u)
+    assert.ok(fs.existsSync(`public${u}`), u)
+  }
+})
+test('a store that is away is left alone for five minutes, one that lacks a file is not', async () => {
+  let now = 0
+  const s = new Store(AT, () => now)
+  assert.equal(await fromStore(PICTURE, s, status(403)), null)
+  assert.ok(s.of(PICTURE))
+  assert.equal(await fromStore(PICTURE, s, refuses), null)
+  assert.equal(s.of(PICTURE), null)
+  now = 300_000
+  assert.ok(s.of(PICTURE))
+  assert.equal(await fromStore(PICTURE, s, status(503)), null)
+  assert.equal(s.of(PICTURE), null)
+})
+test('a file comes whole and with its kind; one that breaks off does not count', async () => {
+  const s = new Store(AT)
+  const file = await fromStore(PICTURE, s, async () => new Response('picture', { headers: { 'content-type': 'image/webp', 'content-length': '7' } }))
+  assert.equal(await file!.text(), 'picture')
+  assert.equal(file!.type, 'image/webp')
+  assert.equal(await fromStore(PICTURE, s, async () => new Response('pict', { headers: { 'content-length': '7' } })), null)
+})
+test('silence counts over all that was asked for: a slow line is not a store that is away', async () => {
+  let now = 0
+  const s = new Store(AT, () => now)
+  s.came()
+  now = PATIENCE - 1
+  assert.equal(s.silent(0), false)
+  s.came()
+  now += PATIENCE - 1
+  assert.equal(s.silent(0), false)
+  now += 2
+  assert.equal(s.silent(0), true)
+  assert.equal(s.silent(now), false, 'who has only just asked waits as long as everybody')
+  const real = new Store(AT, () => performance.now() * 100)
+  const t = performance.now()
+  assert.equal(await fromStore(PICTURE, real, () => new Promise(() => {})), null)
+  assert.ok(performance.now() - t < 2000)
+  assert.equal(real.of(PICTURE), null)
+})
+test('a loader takes the file from the store, else from the site, and the opening screen counts it until it is there', async () => {
+  const was = globalThis.fetch
+  const list: string[] = []
+  const manager = { itemStart: (u: string) => list.push(`+${u}`), itemEnd: (u: string) => list.push(`-${u}`) }
+  const asked: string[] = []
+  class Kind {
+    manager = manager
+    load(url: string, ok: (d: unknown) => void) {
+      asked.push(url.replace(/^blob:.*/, 'blob'))
+      manager.itemStart('inner')
+      setTimeout(() => { ok('file'); manager.itemEnd('inner') }, 5)
+    }
+  }
+  askAgain(Kind, [1], new Store(AT))
+  try {
+    for (const [answer, from] of [[async () => new Response('x'), 'blob'], [refuses, PICTURE]] as const) {
+      asked.length = list.length = 0
+      globalThis.fetch = answer as typeof fetch
+      await new Promise((ok) => new Kind().load(PICTURE, ok))
+      await new Promise((ok) => setTimeout(ok, 5))
+      assert.deepEqual(asked, [from])
+      assert.deepEqual(list, [`+${PICTURE}`, '+inner', `-${PICTURE}`, '-inner'], 'the list is never empty in between')
+    }
+  } finally {
+    globalThis.fetch = was
+  }
+})
+
+/** The worker with stores that keep what is put into them. */
+function worker(userAgent = 'Chrome/143.0.0.0') {
+  const heard: Record<string, (e: unknown) => void> = {}
+  const kept = new Map<string, Response>()
+  const asked: string[] = []
+  const name = (k: string | { url: string }) => (typeof k === 'string' ? k : k.url)
+  const bare = (u: string) => u.split('?')[0]
+  const c = {
+    match: async (k: string | { url: string }, o?: { ignoreSearch?: boolean }) => (o?.ignoreSearch ? [...kept].find(([u]) => bare(u) === bare(name(k)))?.[1] : kept.get(name(k))),
+    put: async (k: string | { url: string }, r: Response) => void kept.set(name(k), r),
+    keys: async (k?: string) => [...kept.keys()].filter((u) => !k || bare(u) === bare(k)).map((url) => ({ url })),
+    delete: async (k: { url: string }) => kept.delete(k.url),
+  }
+  const answer = (u: string) => Object.defineProperties(new Response(u, { headers: { 'cache-control': 'public', date: new Date().toUTCString() } }), { url: { value: u }, clone: { value: () => answer(u) } }) as Response
+  const self = { navigator: { userAgent }, addEventListener: (k: string, f: (e: unknown) => void) => { heard[k] = f }, location: { origin: HERE }, clients: { claim: async () => {} } }
+  vm.runInNewContext(fs.readFileSync('public/sw.js', 'utf8'), { self, URL, caches: { open: async () => c, keys: async () => [] }, fetch: async (r: { url: string }) => { asked.push(r.url); return answer(r.url) }, console })
+  const ask = async (url: string, range = false) => {
+    let p: Promise<Response> | undefined
+    heard.fetch({ request: { method: 'GET', url, mode: 'cors', destination: '', headers: new Headers(range ? { range: 'bytes=0-' } : {}) }, respondWith: (x: Promise<Response>) => { p = x }, waitUntil() {} })
+    const r = await p
+    await new Promise((ok) => setTimeout(ok, 5))
+    return r?.url
+  }
+  return { ask, asked, kept }
+}
+test('the worker keeps one copy of a file, whichever address is asked, and lets go of the one of an earlier build', async () => {
+  const w = worker()
+  assert.equal(await w.ask(HERE + PICTURE), HERE + PICTURE)
+  assert.equal(await w.ask(AT + PICTURE), AT + PICTURE, 'nobody knows of which build the site’s copy was')
+  assert.equal(await w.ask(AT + PICTURE), AT + PICTURE)
+  assert.equal(await w.ask(HERE + PICTURE), AT + PICTURE, 'a page that asks the site gets the same copy')
+  assert.equal(w.asked.length, 2)
+  assert.equal(w.kept.size, 1)
+  const next = AT.replace('0123456789ab', 'ba9876543210')
+  assert.equal(await w.ask(next + PICTURE), next + PICTURE)
+  assert.deepEqual([...w.kept.keys()], [`${HERE + PICTURE}?of=ba9876543210`])
+})
+test('the worker leaves parts of films, and in Safari all large files, to the browser', async () => {
+  const w = worker()
+  assert.equal(await w.ask(`${AT}/videos/welcome-film.webm`, true), undefined)
+  assert.equal(await w.ask('https://elsewhere.example/a.glb'), undefined)
+  const safari = worker('Mozilla/5.0 (iPad; CPU OS 26_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/604.1')
+  assert.equal(await safari.ask(AT + PICTURE), undefined)
+})
+
+/* ------------------------------ scripts/deploy/files.mjs against a store that answers as told ------------------------------ */
+const ROOT = process.cwd()
+const FILES: Record<string, [string, string]> = { '/artworks/a.jpg': ['image/jpeg', 'picture'], '/models/team/b.glb': ['model/gltf-binary', 'shape'], '/videos/c.webm': ['video/webm', 'f'.repeat(300)] }
+interface Lying { head: Record<string, string>; body: string }
+let dir = ''
+let lies = new Map<string, Lying>()
+let list: Record<string, { sha: string; size: number }> | null = null
+const good = () => new Map(Object.entries(FILES).map(([f, [type, body]]) => [f, { body, head: { 'content-type': type, 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=31536000, immutable' } as Record<string, string> }]))
+const listOf = () => Object.fromEntries(Object.entries(FILES).map(([f, [, body]]) => [f, { sha: createHash('sha256').update(body).digest('hex'), size: body.length }]))
+const cdn = http.createServer((q, r) => {
+  const f = /^\/hand-block\/assets\/[0-9a-f]{12}(\/.*)$/.exec(q.url!)?.[1]
+  if (f === '/complete.json' && list) return r.end(JSON.stringify(list))
+  const x = f && lies.get(f)
+  if (!x) return r.writeHead(403).end()
+  const m = /^bytes=(\d+)-(\d+)$/.exec(q.headers.range ?? '')
+  const b = m ? x.body.slice(+m[1], +m[2] + 1) : x.body
+  r.writeHead(m ? 206 : 200, { ...x.head, 'content-length': b.length }).end(q.method === 'HEAD' ? undefined : b)
+})
+before(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'files-'))
+  for (const [f, [, body]] of Object.entries({ ...FILES, '/brand/small.jpg': ['', 'small'] as [string, string] })) {
+    fs.mkdirSync(path.join(dir, 'public', path.dirname(f)), { recursive: true })
+    fs.writeFileSync(path.join(dir, 'public', f), body)
+  }
+  await new Promise<void>((ok) => cdn.listen(0, '127.0.0.1', ok))
+})
+after(() => {
+  cdn.close()
+  fs.rmSync(dir, { recursive: true, force: true })
+})
+const run = (what: string, more: Record<string, string> = {}) =>
+  new Promise<{ code: number; said: string; note: { at: string } | null }>((ok) => {
+    const env = { ...process.env, VERCEL_ENV: 'production', FILES: '', S3_PUBLIC_BASE_URL: `http://127.0.0.1:${(cdn.address() as AddressInfo).port}/`, ...more }
+    execFile(process.execPath, [path.join(ROOT, 'scripts/deploy/files.mjs'), what], { cwd: dir, env }, (e, out, err) => {
+      const note = path.join(dir, 'files.json')
+      ok({ code: e ? Number(e.code) : 0, said: out + err, note: fs.existsSync(note) ? JSON.parse(fs.readFileSync(note, 'utf8')) : null })
+    })
+  })
+
+test('a build whose files are all in the store notes the address, and keeps them in the deployment', async () => {
+  lies = good()
+  list = listOf()
+  const r = await run('build')
+  assert.equal(r.code, 0, r.said)
+  assert.match(r.note!.at, /\/hand-block\/assets\/[0-9a-f]{12}$/)
+  assert.ok(fs.existsSync(path.join(dir, 'public/artworks/a.jpg')))
+  const c = await run('check')
+  assert.equal(c.code, 0, c.said)
+})
+test('for production it stops when one is missing, short, of another kind, packed on the way, or not to be read from here', async () => {
+  const wrong: [(m: Map<string, Lying>) => void, RegExp][] = [
+    [(m) => m.delete('/artworks/a.jpg'), /a\.jpg: the store answers 403/],
+    [(m) => { m.get('/artworks/a.jpg')!.body = 'pic' }, /a\.jpg: 3 bytes lie there, not 7/],
+    [(m) => { m.get('/artworks/a.jpg')!.head['content-type'] = 'text/html' }, /its type is "text\/html"/],
+    [(m) => { m.get('/models/team/b.glb')!.head['content-encoding'] = 'br' }, /packed on the way/],
+    [(m) => { delete m.get('/videos/c.webm')!.head['access-control-allow-origin'] }, /no other address may read it/],
+  ]
+  for (const [spoil, says] of wrong) {
+    lies = good()
+    list = listOf()
+    spoil(lies)
+    const r = await run('build')
+    assert.equal(r.code, 1, r.said)
+    assert.match(r.said, says)
+    assert.match(r.said, /STOPPED/)
+    assert.equal(r.note, null)
+  }
+  lies = good()
+  list = null
+  assert.match((await run('build')).said, /answers 403 for its complete\.json/)
+  assert.equal((await run('build', { S3_PUBLIC_BASE_URL: '' })).code, 1)
+})
+test('a preview, a check without settings, and whoever asks for it build from the site alone', async () => {
+  lies = good()
+  list = null
+  for (const more of [{ VERCEL_ENV: 'preview' }, { VERCEL_ENV: '', S3_PUBLIC_BASE_URL: '' }, { FILES: 'inside' }] as Record<string, string>[]) {
+    const r = await run('build', more)
+    assert.equal(r.code, 0, r.said)
+    assert.equal(r.note, null)
+  }
+})
+test('the comparison after sending reads every file and finds one that is another', async () => {
+  lies = good()
+  list = listOf()
+  lies.get('/artworks/a.jpg')!.body = 'pictur!'
+  const r = await run('check')
+  assert.equal(r.code, 1)
+  assert.match(r.said, /a\.jpg: another file lies there/)
+})

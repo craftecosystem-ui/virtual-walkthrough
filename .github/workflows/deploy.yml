@@ -42,6 +42,12 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      # The large files are sent by hand before a release (docs/BACKEND.md); every one is fetched and compared here, so that nothing
+      # is migrated or built without them.
+      - if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        run: node scripts/deploy/files.mjs check
+        env:
+          S3_PUBLIC_BASE_URL: ${{ vars.S3_PUBLIC_BASE_URL || 'https://d3rtt6mxyznwx8.cloudfront.net' }}
       # Unit tests (tests/unit): no database, a few seconds.
       - run: npm test
 

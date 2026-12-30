@@ -34,6 +34,7 @@ import { VR_MODE } from '../utils/vr'
 import { inverseDistanceGain, isAudioUnsupported, onAudioUnlock, onUserGesture, setVideoAudibility } from './audioEngine'
 import { FilmCards } from './FilmCards'
 import { filmFile } from './filmWords'
+import { filmFrom } from '../utils/store'
 import { curveRadius, DEFAULT_ASPECT, MASK, screenDepth, screenPlacement } from './screenMath'
 import { routeVideoAudio, type VideoAudioRoute } from './videoAudio'
 import { wasDrag } from '../navigation/tap'
@@ -110,11 +111,12 @@ function getMedia(cfg: VideoConfig): Media {
       emitState(cfg.id, false)
     })
     el.addEventListener('error', () => {
+      if (toSite()) return
       m.status = 'failed'
       m.hasFrame = false
       notify(m)
     })
-    el.src = filmFile(cfg.src)
+    const toSite = filmFrom(el, filmFile(cfg.src))
     m.el = el
     const tex = new THREE.VideoTexture(el)
     tex.colorSpace = THREE.SRGBColorSpace

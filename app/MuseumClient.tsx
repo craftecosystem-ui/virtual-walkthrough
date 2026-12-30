@@ -1,7 +1,9 @@
 'use client'
 
 import { useEffect, useState, type ComponentType } from 'react'
+import { preconnect } from 'react-dom'
 import { en, type DictKey } from '../src/museum/i18n/en'
+import { storeHost } from '../src/museum/utils/store'
 
 const RELOAD_FLAG = 'museum.bootReload'
 
@@ -15,6 +17,7 @@ const isChunkError = (e: unknown) => /ChunkLoadError|Loading chunk|Failed to fet
  * `exhibition`: slug of the exhibition to show (/gallery/<slug>); omitted = the default exhibition.
  */
 export function MuseumClient({ exhibition }: { exhibition?: string } = {}) {
+  if (storeHost) preconnect(storeHost, { crossOrigin: 'anonymous' })
   const [App, setApp] = useState<ComponentType | null>(null)
   const [failed, setFailed] = useState<((key: DictKey) => string) | null>(null)
 

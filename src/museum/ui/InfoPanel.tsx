@@ -12,6 +12,7 @@ import { inWords, loc, useLang, useT, type Lang, type T, numberIn } from '../i18
 import { recordIn } from '../i18n/record'
 import { openExamine } from './deepzoom/deepZoomStore'
 import { filmFile } from '../media/filmWords'
+import { LargePicture } from './LargePicture'
 import { MakerCard } from './MakerCard'
 import { ItemLinks } from './ItemLinks'
 import { ShareButton } from '../share/ShareButton'
@@ -260,7 +261,7 @@ export function InfoPanel() {
             <StaffEditLink selection={shown} tabIndex={open ? 0 : -1} />
             {vm.image && imgFailed !== vm.image && (
               <figure className="ui-info__thumb">
-                <img src={vm.image} alt={vm.alt ?? vm.title} loading="lazy" decoding="async" onError={() => setImgFailed(vm.image ?? null)} />
+                <LargePicture key={vm.image} src={vm.image} alt={vm.alt ?? vm.title} loading="lazy" decoding="async" onError={() => setImgFailed(vm.image ?? null)} />
               </figure>
             )}
 

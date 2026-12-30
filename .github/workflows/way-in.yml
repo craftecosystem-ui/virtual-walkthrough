@@ -1,4 +1,6 @@
-# What a first visit waits for, on lines held back to a visitor's speed (scripts/look/way-in.mjs). Deploys nothing, needs no secrets.
+# What a first visit waits for, on lines held back to a visitor's speed (scripts/look/way-in.mjs): this branch beside main, on the same
+# machine by turns. The museum's store is played by the door the browser goes through (scripts/look/slow.mjs), and in the second job it
+# lets nobody in, falls silent, lacks every file, or breaks off. Deploys nothing, needs no secrets.
 name: way in
 
 on:
@@ -10,27 +12,82 @@ permissions:
   contents: read
 
 concurrency:
-  group: way-in-${{ github.ref }}
-  cancel-in-progress: true
+  group: way-in-${{ github.sha }}
 
 env:
   NEXT_TELEMETRY_DISABLED: 1
 
 jobs:
-  live:
-    name: live, ${{ matrix.tier }}, ${{ matrix.line }}
-    runs-on: macos-15
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        tier: [medium, high]
-        line: ['16', '50', '70', '70/16', '0']
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: 26, cache: npm }
       - run: npm ci
-      - run: node scripts/look/way-in.mjs https://hand-block-museum.vercel.app ${{ matrix.tier }} ${{ matrix.line }} 3
+      - run: npm run typecheck
+      - if: always()
+        run: npm run lint
+      - if: always()
+        run: npm test
+      - if: always()
+        run: node scripts/deploy/files.mjs dry
+
+  store:
+    name: the store ${{ matrix.how }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [answers, refuse, hang, missing, cut]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: |
+          node -e "import('./scripts/look/slow.mjs').then((m) => fs.writeFileSync('files.json', JSON.stringify({ at: m.STORE })))"
+          npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          (npx next start -p 3202 > start.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3202/ && break; sleep 1; done
+      - run: node scripts/look/store.mjs http://localhost:3202 ${{ matrix.how }}
+        env: { SOFT: '1' }
+
+  way-in:
+    name: ${{ matrix.tier }}, ${{ matrix.line }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [medium, high]
+        line: ['16', '50/16', '70/16']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: after }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: before }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm, cache-dependency-path: after/package-lock.json }
+      - name: build and start both
+        run: |
+          (cd after && node -e "import('./scripts/look/slow.mjs').then((m) => fs.writeFileSync('files.json', JSON.stringify({ at: m.STORE })))")
+          for d in before after; do (cd $d && npm ci --no-audit --no-fund > /dev/null && npx next build > build.log 2>&1) || { tail -40 $d/build.log; exit 1; }; done
+          (cd before && npx next start -p 3201 > start.log 2>&1 &)
+          (cd after && npx next start -p 3202 > start.log 2>&1 &)
+          for p in 3201 3202; do for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
+      - run: |
+          for k in 1 2; do
+            NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER $LINE 2 out/before
+            NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER $LINE 2 out/after
+          done
+        working-directory: after
         env:
-          NAME: live
+          STATIC: '1'
+          TIER: ${{ matrix.tier }}
+          LINE: ${{ matrix.line }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'way-in-${{ matrix.tier }}', path: after/out, overwrite: true, if-no-files-found: ignore, retention-days: 7 }
