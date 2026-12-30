@@ -253,7 +253,7 @@
 .auth-form.is-last { padding: 14px; border: 1px solid var(--purple-300); border-radius: var(--r-lg); }
 .adm-root[data-theme='dark'] .auth-form.is-last { border-color: color-mix(in oklab, var(--purple-400) 50%, transparent); }
 .auth-last { display: flex; justify-content: flex-end; margin-bottom: -6px; }
-.pw-toggle button svg { width: 16px; height: 16px; display: block; }
+.pw-toggle button svg { width: 18px; height: 18px; display: block; }
 @media (max-width: 1023px) {
   .auth-art { padding: 28px 24px; gap: 10px; }
   .auth-art > h2 { font-size: 1.875rem; }

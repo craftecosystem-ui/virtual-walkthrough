@@ -31,6 +31,13 @@ html[dir='rtl'] :is(input[type='email'], input[type='password'], input[type='url
   direction: ltr;
   text-align: right;
 }
+/* the eye stands at the left, whichever way the field runs, and what is shown runs as what is hidden */
+html[dir='rtl'] .ui-auth__password .ui-field {
+  direction: ltr;
+  text-align: right;
+  padding-left: 48px;
+  padding-right: 13px;
+}
 
 /* the joystick lies under the right thumb in every language: where there is one, the plan takes the left corner */
 html[dir='rtl'] body:has(.ui-joy) .ui-map {

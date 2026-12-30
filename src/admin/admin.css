@@ -534,7 +534,7 @@
 .or-divider::before, .or-divider::after { content: ''; flex: 1; height: 1px; background: rgb(var(--line-200)); }
 .pw-toggle { position: relative; }
 .pw-toggle input { padding-right: 68px !important; }
-.pw-toggle button { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 30px; padding: 0 10px; border: 0; background: none; color: rgb(var(--ink-500)); font: 500 0.75rem var(--font-sans); border-radius: var(--r-sm); }
+.pw-toggle button { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: 44px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: rgb(var(--ink-500)); font: 500 0.75rem var(--font-sans); border-radius: var(--r-sm); }
 .pw-toggle button:hover { color: var(--accent-text); background: var(--accent-hover-bg); }
 
 /* ------------------------------------------------------------------ */
