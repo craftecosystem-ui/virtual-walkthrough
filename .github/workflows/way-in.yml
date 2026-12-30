@@ -1,6 +1,6 @@
 # What a first visit waits for, on lines held back to a visitor's speed (scripts/look/way-in.mjs): this branch beside main, on the same
 # machine by turns. The museum's store is played by the door the browser goes through (scripts/look/slow.mjs), and in the second job it
-# lets nobody in, falls silent, lacks every file, or breaks off. Deploys nothing, needs no secrets.
+# lets nobody in, falls silent, lacks every file, or breaks off (that job alone: "only the store" in the commit's message). Deploys nothing, needs no secrets.
 name: way in
 
 on:
@@ -56,6 +56,7 @@ jobs:
         env: { SOFT: '1' }
 
   way-in:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'only the store')
     name: ${{ matrix.tier }}, ${{ matrix.part }}
     runs-on: macos-15
     timeout-minutes: 60

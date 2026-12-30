@@ -168,6 +168,8 @@ public/          artworks, models, videos, textures, audio, deepzoom, brand
 fitting it; `frame` takes a style name or `{ style, matWidth }`; `exhibitId` puts a hand-block table beside it.
 No geometry needs editing, and the info panel shows only the fields you provide.
 
+A picture, model or film that is new or changed in `public/` goes to the museums' store before the release: [BACKEND.md → The large files](BACKEND.md#the-large-files).
+
 ### Replace an artwork
 
 The five hero works are `hero-01` to `hero-05` (the brief asks for exactly five per tradition). Overwrite
@@ -314,6 +316,7 @@ Direct3D 11), before → after.
 | Screen spill | `media/VideoScreen.tsx`, `media/screenColour.worker.ts` | the theatre film tints the room with its picture's colour. Reading a playing video's pixels on the main thread waits for the GPU, 30 to 60 ms a sample, five samples a second; `createImageBitmap` scales the frame to 16 × 9 without waiting and a worker averages it. Main-thread time in the theatre: 37 → 17 ms a frame. |
 | Sky | `lighting/nightSky.ts` `patchSkyAntialias` | the clouds are noise projected onto a plane, so near the horizon one pixel spans several cycles of the finer octaves, and stars were smaller than a pixel: both sparkled as the view turned. Octaves finer than about two pixels fade out by their screen-space derivative, and a star is never drawn smaller than a pixel. Flickering sky pixels in a still view: 1.08 % → 0.09 % at midday, 0.08 % → 0.03 % at night. |
 | Light counts | every light | three builds each lit shader for the scene's light counts, so a light that appears or disappears recompiles every material in view. Lights are dimmed rather than hidden, and time of day changes only intensities and uniforms: a walk through every room builds 5 shaders after the 49 compiled at the start. |
+| Way in | `utils/store.ts`, `utils/again.ts`, `media/VideoScreen.tsx` | the large files come from the museums' CDN, and from the site where that does not answer. The films ask for nothing until the door is open: their beginnings, about 10 MB, took the line from the pictures the opening screen waits for. Before and after: `scripts/look/way-in.mjs`. |
 
 ## Live tours, presence, VR and AR
 
@@ -369,6 +372,8 @@ npm run test:visual -- http://localhost:3000
 | `live-presence-test.mjs` | presence and a live docent tour across two browsers |
 | `optimize:assets` | meshopt and WebP GLBs into `public/models/opt`, WebP artwork variants, then a render check |
 | `scripts/look/still.mjs`, `scripts/look/fit.mjs` | the opening screen rests and opens at the first click; the loading screen fits every window, in every language |
+| `scripts/look/way-in.mjs <address> <quality> <line>` | what a first visit waits for on a line held back to so many Mbit/s (`70/16`: 70, of which the site's host brings 16), by kind of file; the halts, a round through the rooms, bytes a visit |
+| `scripts/look/store.mjs <address> <answers, refuse, hang, missing, cut>` | the museum opens whole whatever becomes of its store: pictures, models, films that play and jump, one copy kept, nothing asked for twice |
 | `gallery-fresh.mjs` | what curators publish shows on the gallery page within five minutes |
 | `test:visual` | screenshots against `tests/visual/baseline` ([tests/visual/README.md](../tests/visual/README.md)) |
 

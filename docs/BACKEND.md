@@ -335,6 +335,7 @@ The S3 CORS rule allows the clay origins for direct uploads (`infra/s3-cors.json
 |---|---|
 | Vercel | set the env vars from `infra/deploy-vercel.md`. Uploads go browser → S3 with presigned URLs. |
 | GitHub Actions | `deploy.yml` on every push to `main`: typecheck, lint and unit tests, a look whether the opening screen rests and opens at the first click, `npm run db:migrate -- --schema-only` with the `DATABASE_URL` secret, a prebuilt production deploy, then a smoke test that `/api/health` reports `"db":"postgres"` and `/` and `/gallery` answer 200. Pull requests get a preview deploy (on the same database). Pushes that change only Markdown or `docs/` do not deploy. Secrets: `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `DATABASE_URL`. |
+| Large files | the pictures of the works, the models and the films lie in the museums' store as well and are asked for there first: [The large files](#the-large-files). Send them before a release that changes one; without them the run stops and the live site stays as it is. |
 | Repository link | deployments come from Actions as prebuilt CLI uploads, so the Vercel project shows no connected repository; to connect one without a second build see [infra/deploy-vercel.md](../infra/deploy-vercel.md) → *The repository link* |
 | One Node process | `npm run build && npm start` with `DATABASE_URL` (or SQLite on a persistent disk) and optionally `S3_BUCKET`, behind HTTPS (the session cookie is `Secure` in production; `COOKIE_SECURE=0` only for plain-HTTP tests). Set `TRUST_PROXY=1` when your own proxy appends the client address to `X-Forwarded-For`; unset, every client shares one rate-limit bucket (ten wrong logins a minute from anyone lock out all sign-ins). |
 
@@ -346,6 +347,30 @@ The S3 CORS rule allows the clay origins for direct uploads (`infra/s3-cors.json
 
 Setup guides (they create cloud resources; read them first): `infra/setup-supabase.md`, `infra/setup-s3.sh` with
 `infra/s3-cors.json`, `infra/deploy-vercel.md`.
+
+### The large files
+
+The site's own host brings a visitor in India 12 to 23 Mbit/s of a line of 70 to 76, the CDN in front of the bucket 66 to 77. So the pictures in
+`public/artworks`, the models in `public/models/opt` and `public/models/team` and the films in `public/videos` are sent to the bucket too, 283 files
+and 187 MB, and the museum asks there first (`src/museum/utils/store.ts`). They stay in the deployment: a visitor whom the store refuses, or to whom it
+sends nothing for 5 seconds, gets the same file from the site, and so does the rest of the visit for 5 minutes. A file the store merely lacks comes from the site alone.
+Code, fonts, icons, sounds and the pictures of the home page always come from the site.
+
+Whenever one of these files has changed, **before** the push to `main`, from a machine with `S3_BUCKET`, `S3_PUBLIC_BASE_URL` and the AWS keys:
+
+```bash
+node scripts/deploy/files.mjs dry
+node scripts/deploy/files.mjs send
+```
+
+`dry` sends nothing and says what would be sent; read it first. `send` copies into `hand-block/assets/<release>/`, a folder named by a hash of all the
+files, fetches every one again as a browser would, compares its fingerprint, and closes the release only if all are the same. If it breaks off, run it again.
+`check` compares once more at any time and needs no key. The folder is this museum's own, whatever `S3_PREFIX` says (that one is shared with the clay
+pavilion); the script can only add, and refuses everything else.
+
+`npm run build` asks the store for every file (there, right length, type, readable from another address). For production it stops if one is wrong. A preview,
+a build without `S3_PUBLIC_BASE_URL` and `FILES=inside` take everything from the site. An older deployment keeps its own folder, so nothing is ever deleted there.
+The service worker keeps one copy of a file, whichever address was asked.
 
 ## Security
 

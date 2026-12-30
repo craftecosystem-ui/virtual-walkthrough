@@ -1,7 +1,7 @@
 /**
  * The museum opens whole, whatever becomes of its store: a first visit on which the store answers, or (refuse|hang|missing|cut, see
  * slow.mjs) does not. Every picture and model is there, the films play, and a second visit asks for nothing large again.
- *   node scripts/look/store.mjs <base> <answers|refuse|hang|missing|cut>          SOFT=1: without a graphics chip
+ *   node scripts/look/store.mjs <base> <answers|refuse|hang|missing|cut>          SOFT=1: without a graphics chip, and nothing is drawn
  */
 import { open, sleep } from './browser.mjs'
 import { slow } from './slow.mjs'
@@ -21,7 +21,9 @@ try {
   const said = []
   page.on('console', (m) => /image failed to load|Could not load/.test(m.text()) && said.push(m.text()))
   page.on('pageerror', (e) => said.push(e.message))
-  await page.evaluateOnNewDocument(() => {
+  await page.evaluateOnNewDocument((blind) => {
+    // what arrives is looked at here, not the picture: drawn without a graphics chip, one frame takes minutes
+    if (blind) for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) WebGL2RenderingContext.prototype[f] = () => {}
     window.__films = []
     const make = document.createElement.bind(document)
     document.createElement = (n, ...o) => {
@@ -29,7 +31,7 @@ try {
       if (n === 'video') window.__films.push(e)
       return e
     }
-  })
+  }, !!process.env.SOFT)
   const visit = async () => {
     const t = Date.now()
     await page.goto(`${base}/gallery?static&noanalytics&noarrival&quality=low&lang=ta`, { waitUntil: 'domcontentloaded', timeout: 240000 })
