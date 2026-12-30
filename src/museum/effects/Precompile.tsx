@@ -75,15 +75,15 @@ function whatIsDrawn(gl: THREE.WebGLRenderer, scene: THREE.Scene) {
 
 /** Draws `some` of the scene and nothing else (null: all of it), whatever the camera sees, with their shadows. */
 function drawOnce(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, some: Set<THREE.Object3D> | null) {
-  const hidden: THREE.Object3D[] = []
+  // by layer, not by `visible`: what hangs on a hidden piece, a light among it, would go too, and other programs would be built
+  const masks: [THREE.Object3D, number][] = []
   const culled: THREE.Object3D[] = []
   withZonesVisible(null, () => {
     scene.traverse((o) => {
       if (!isDrawable(o)) return
       if (some && !some.has(o)) {
-        if (!o.visible) return
-        o.visible = false
-        hidden.push(o)
+        masks.push([o, o.layers.mask])
+        o.layers.mask = 0
       } else if (o.frustumCulled) {
         o.frustumCulled = false
         culled.push(o)
@@ -93,7 +93,7 @@ function drawOnce(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
       gl.shadowMap.needsUpdate = true
       bound(gl, target, () => gl.render(scene, camera))
     } finally {
-      for (const o of hidden) o.visible = true
+      for (const [o, mask] of masks) o.layers.mask = mask
       for (const o of culled) o.frustumCulled = true
     }
   })

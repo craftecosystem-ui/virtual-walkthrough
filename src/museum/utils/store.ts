@@ -66,9 +66,7 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
   const first = from.of(url)
   if (!first) return null
   const stop = new AbortController()
-  const since = performance.now()
-
-  let bell: ReturnType<typeof setInterval> | undefined
+  let still = () => {}
   // a download that does not listen to its signal is left behind all the same
   const over = new Promise<never>((_, no) => {
     still = from.listen(() => {
