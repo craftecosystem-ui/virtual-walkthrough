@@ -1,0 +1,126 @@
+/**
+ * What a first visit waits for: from the address to "Enter", with a browser that has never been here, then a round through the rooms.
+ *   node scripts/look/way-in.mjs <base> <tier> <line, see slow.mjs> [rounds] [outDir: pictures of the rooms]
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { open, sleep } from './browser.mjs'
+import { slow } from './slow.mjs'
+
+const [base, tier = 'medium', line = '0', rounds = '2', out = ''] = process.argv.slice(2)
+const FIXED = process.env.STATIC ? '&static' : ''
+/** x, z, compass heading, pitch: before works that hang on the walls, in the order somebody walks */
+const ROOMS = {
+  atrium: [0, 18.6, 0, 0],
+  reception: [0, 5, 0, 0],
+  'gallery-a': [-6, -8, 270, 0],
+  'gallery-b': [6, -8, 90, 0],
+  'craft-court': [0, -26, 0, 0],
+  'gallery-d': [-20, -14, 270, 0],
+  theatre: [-13, 9, 270, 0],
+  workshop: [15, 10, 90, 0],
+  courtyard: [20.6, -17, 0, 0],
+}
+const kindOf = (u) => {
+  const m = /\/(artworks|videos|models|_next|brand|api)\/[^?]*?(\.1024\.webp|\.2048\.webp|\.\w+)?(\?|$)/.exec(u)
+  if (!m) return 'other'
+  return m[1] === 'artworks' ? (/\.(1024|2048)\./.test(m[2] ?? '') ? 'pictures' : 'full pictures') : m[1] === '_next' ? 'code and fonts' : m[1]
+}
+const mb = (n) => (n / 1e6).toFixed(1)
+
+async function visit(round) {
+  const door = await slow(line, base)
+  const browser = await open([...door.args, '--mute-audio'])
+  try {
+    const page = await browser.newPage()
+    const cdp = await page.createCDPSession()
+    await cdp.send('Network.enable')
+    const files = new Map()
+    let t0 = 0
+    cdp.on('Network.requestWillBeSent', (e) => {
+      t0 ||= e.timestamp
+      if (/^http/.test(e.request.url)) files.set(e.requestId, { url: e.request.url, from: e.timestamp - t0, to: null, size: 0 })
+    })
+    cdp.on('Network.responseReceived', (e) => {
+      const f = files.get(e.requestId)
+      if (f) f.status = e.response.status
+      if (f) f.size = Number(Object.entries(e.response.headers).find(([k]) => k.toLowerCase() === 'content-length')?.[1] ?? 0)
+    })
+    cdp.on('Network.loadingFinished', (e) => {
+      const f = files.get(e.requestId)
+      if (f) f.to = e.timestamp - t0
+      if (f) f.size ||= e.encodedDataLength
+    })
+    page.on('pageerror', (e) => console.log('page error', e.message))
+    await page.evaluateOnNewDocument(() => {
+      window.__long = []
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => window.__long.push([e.startTime, e.duration]))).observe({ type: 'longtask', buffered: true })
+    })
+    await page.goto(`${base}/gallery?noanalytics&noarrival&quality=${tier}${FIXED}`, { waitUntil: 'domcontentloaded', timeout: 240000 })
+    const began = await page.evaluate(() => performance.timeOrigin)
+    const now = () => page.evaluate(() => performance.now() / 1000)
+    await page.waitForFunction(() => (window.__museum?.store.getState().phase ?? 'loading') !== 'loading', { timeout: 240000, polling: 100 })
+    const ready = await now()
+    const own = new URL(base).host
+    const before = [...files.values()].filter((f) => f.from < ready)
+    const kinds = {}
+    for (const f of before) {
+      const k = (kinds[kindOf(f.url)] ??= { n: 0, size: 0, last: 0, open: 0, elsewhere: 0 })
+      k.n++
+      k.size += f.size
+      if (new URL(f.url).host !== own) k.elsewhere++
+      if (f.to === null || f.to > ready) k.open++
+      else k.last = Math.max(k.last, f.to)
+    }
+    const large = ['pictures', 'models'].map((k) => kinds[k]).filter(Boolean)
+    const r = { ready, last: Math.max(...large.map((k) => k.last)), missing: large.reduce((n, k) => n + k.open, 0), tookIn: { ...door.took } }
+    console.log(`round ${round}: "Enter" after ${ready.toFixed(1)} s; the last picture or model of the opening after ${r.last.toFixed(1)} s, ${r.missing} still missing at the door`)
+    for (const [k, v] of Object.entries(kinds)) console.log(`   ${k.padEnd(15)} ${String(v.n).padStart(4)} files ${mb(v.size).padStart(6)} MB, the last after ${v.last.toFixed(1)} s${v.open ? `, ${v.open} not finished` : ''}${v.elsewhere ? `, ${v.elsewhere} from another host` : ''}`)
+    r.haltBefore = await page.evaluate(() => Math.max(0, ...window.__long.map((l) => l[1])))
+    await page.focus('.ui-entry__enter').catch(() => {})
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => window.__museum.store.getState().phase === 'entered', { timeout: 30000, polling: 100 })
+    const inside = await page.evaluate(() => performance.now())
+    await sleep(3000)
+    const waits = []
+    for (const [id, v] of Object.entries(ROOMS)) {
+      const since = files.size
+      const at = await now()
+      await page.evaluate((v) => window.__museum.teleport(...v), v)
+      // until the full pictures of the works close by have come
+      for (let k = 0; k < 60; k++) {
+        await sleep(500)
+        const more = [...files.values()].slice(since)
+        if (k > 5 && more.every((f) => f.to !== null || /\/videos\//.test(f.url))) break
+      }
+      const full = [...files.values()].slice(since).filter((f) => kindOf(f.url) === 'full pictures' && f.to !== null)
+      waits.push(...full.map((f) => f.to - f.from))
+      if (full.length) console.log(`   ${id}: ${full.length} full pictures, ${mb(full.reduce((n, f) => n + f.size, 0))} MB, all there after ${(Math.max(...full.map((f) => f.to)) - at).toFixed(1)} s`)
+      if (out && round === 1) {
+        fs.mkdirSync(out, { recursive: true })
+        await page.screenshot({ path: path.join(out, `${tier}-${id}.png`) })
+      }
+    }
+    r.haltAfter = await page.evaluate((from) => Math.max(0, ...window.__long.filter((l) => l[0] > from).map((l) => l[1])), inside)
+    r.full = waits.sort((a, b) => a - b)[waits.length >> 1] ?? 0
+    r.took = { ...door.took }
+    r.bad = [...files.values()].filter((f) => f.status >= 400 && !/\/api\//.test(f.url)).map((f) => `${f.status} ${f.url}`)
+    r.twice = door.asked
+    const hosts = (t) => Object.entries(t).filter(([, n]) => n > 1e5).map(([h, n]) => `${h} ${mb(n)} MB`).join(', ')
+    console.log(`   longest halt ${Math.round(r.haltBefore)} ms before the door, ${Math.round(r.haltAfter)} ms in the rooms; a full picture takes ${r.full.toFixed(2)} s`)
+    console.log(`   on the line until "Enter": ${hosts(r.tookIn)}; the whole visit: ${hosts(r.took)}`)
+    if (r.bad.length) console.log(`   not there: ${[...new Set(r.bad)].slice(0, 8).join(', ')}`)
+    void began
+    return r
+  } finally {
+    await browser.close()
+    door.close()
+  }
+}
+const all = []
+for (let k = 1; k <= +rounds; k++) all.push(await visit(k))
+const middle = (f) => all.map(f).sort((a, b) => a - b)[all.length >> 1]
+const total = (r) => Object.values(r.took).reduce((a, b) => a + b, 0)
+const row = `| ${process.env.NAME ?? base} | ${tier} | ${line} | ${middle((r) => r.ready).toFixed(1)} s | ${middle((r) => r.last).toFixed(1)} s | ${middle((r) => r.missing)} | ${middle((r) => r.full).toFixed(2)} s | ${Math.round(middle((r) => r.haltBefore))} / ${Math.round(middle((r) => r.haltAfter))} ms | ${mb(middle(total))} MB |`
+console.log(`\n| what | quality | line | "Enter" | last file of the opening | missing then | a full picture | longest halt before / after | whole visit |\n|---|---|---|---|---|---|---|---|---|\n${row}`)
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `| what | quality | line | "Enter" | last file of the opening | missing then | a full picture | longest halt before / after | whole visit |\n|---|---|---|---|---|---|---|---|---|\n${row}\n`)

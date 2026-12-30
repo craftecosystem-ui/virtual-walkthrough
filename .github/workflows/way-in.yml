@@ -1,0 +1,36 @@
+# What a first visit waits for, on lines held back to a visitor's speed (scripts/look/way-in.mjs). Deploys nothing, needs no secrets.
+name: way in
+
+on:
+  push:
+    branches: [fast-files]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: way-in-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  live:
+    name: live, ${{ matrix.tier }}, ${{ matrix.line }}
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [medium, high]
+        line: ['16', '50', '70', '70/16', '0']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: node scripts/look/way-in.mjs https://hand-block-museum.vercel.app ${{ matrix.tier }} ${{ matrix.line }} 3
+        env:
+          NAME: live
