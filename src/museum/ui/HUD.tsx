@@ -91,6 +91,8 @@ function usePopover() {
       if (e.key === 'Escape') {
         e.stopPropagation()
         setOpen(false)
+        // the button that opened it
+        rootRef.current?.querySelector('button')?.focus()
       }
     }
     window.addEventListener('pointerdown', onDown, true)

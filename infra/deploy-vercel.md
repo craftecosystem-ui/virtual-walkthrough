@@ -83,6 +83,7 @@ vercel deploy --prod                          # production
 ```
 
 Build settings come from `vercel.json` (framework **Next.js**, functions in `bom1`) and `npm run build`.
+A production build stops if a large file is missing in the store: [docs/BACKEND.md → The large files](../docs/BACKEND.md#the-large-files).
 Set Project → Settings → Functions → Region to `bom1` (Mumbai) as well, so the project's default
 matches the file and a deployment that ignores it cannot fall back to `iad1`.
 

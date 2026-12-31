@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 import type { NextConfig } from 'next'
 
 /**
@@ -7,10 +8,13 @@ import type { NextConfig } from 'next'
 const office = process.env.SUTRADHAR_URL || null
 if (office && !/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?$/.test(office)) throw new Error('SUTRADHAR_URL must be https://<host>, with nothing behind it.')
 
+/** Where this build's large files lie in the museums' store, if they do (scripts/deploy/files.mjs, src/museum/utils/store.ts). */
+const files = fs.existsSync('files.json') ? (JSON.parse(fs.readFileSync('files.json', 'utf8')) as { at: string }).at : null
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   // What the pages know of it: that it is there, not where (src/museum/office.ts).
-  ...(office ? { env: { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } } : {}),
+  ...(office || files ? { env: { ...(office ? { NEXT_PUBLIC_SUTRADHAR_HERE: '1' } : {}), ...(files ? { NEXT_PUBLIC_FILES: files } : {}) } } : {}),
   // The floating dev badge overlaps the museum minimap.
   devIndicators: false,
   // three's example modules ship untranspiled ESM.

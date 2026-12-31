@@ -118,7 +118,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxW: number): string
   return out
 }
 
-/** Width that holds ~`chars` characters of running text in the current font. */
+/** Width that holds ~`chars` characters of running text in the current font: the same in every language, for the sample is English. */
 function measureWidthForChars(ctx: CanvasRenderingContext2D, chars: number): number {
   const sample = 'the craft of carving a block and pressing colour onto cloth by hand '
   return (ctx.measureText(sample).width / sample.length) * chars
@@ -152,17 +152,21 @@ export async function createTitleWallTexture(widthM: number, heightM: number, la
 
   const kickerSize = Math.max(0.028, titleSize * 0.14)
   const subSize = titleSize * 0.34
-  let introSize = Math.max(0.032, titleSize * 0.16)
+  // the introduction in letters as large as the English ones: a longer title in another language makes only itself smaller
+  const titleEn = Math.min(0.27, (m(blockW) / ctx.measureText(loc(EXHIBITION_TITLE, 'title', 'en') ?? '').width) * 100 / s)
+  let introSize = Math.max(0.032, titleEn * 0.16)
 
   // Vertical rhythm (metres, measured downward from the kicker baseline).
   const gapKT = titleSize * 0.95 * air
   const gapTS = subSize * 1.55 * air
   const gapSR = subSize * 1.0 * air
   let introLines: string[]
-  // a language that needs more room is set smaller, never cut short
+  setFont(ctx, 400, m(introSize), SANS)
+  const introW = Math.min(m(blockW * 0.92), measureWidthForChars(ctx, 62))
+  // a language that needs more room is set smaller in a column as wide, never cut short
   for (;;) {
     setFont(ctx, 400, m(introSize), SANS)
-    introLines = wrap(ctx, T.intro, lang === 'en' ? Math.min(m(blockW * 0.92), measureWidthForChars(ctx, 62)) : m(blockW * 0.92))
+    introLines = wrap(ctx, T.intro, introW)
     if (lang === 'en' || gapKT + gapTS + gapSR + introSize * (2.2 + (introLines.length - 1) * 1.62) + kickerSize <= heightM - 0.2 || introSize < 0.018) break
     introSize *= 0.95
   }
@@ -224,7 +228,7 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   // Paper
   ctx.fillStyle = PAPER
   ctx.fillRect(0, 0, m(widthM), m(heightM))
-  paperGrain(ctx, m(widthM), m(heightM), cfg.id.length * 17 + 3)
+  paperGrain(ctx, m(widthM), m(heightM), cfg.id.length * 17 + 3, PAPER)
   // Subtle inset border
   ctx.strokeStyle = 'rgba(46, 42, 38, 0.13)'
   ctx.lineWidth = Math.max(1, m(0.0014))
@@ -277,12 +281,15 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   const maxY = heightM - pad
   let bodySize = 0.034 * u
   let bodyLines: string[]
-  // a language that needs more room is set smaller, never cut short
+  setFont(ctx, 400, m(bodySize), SANS)
+  let bodyW = Math.min(m(innerW), measureWidthForChars(ctx, 52))
+  // a language that needs more room gets a wider column, and only then smaller letters; never cut short
   for (;;) {
     setFont(ctx, 400, m(bodySize), SANS)
-    bodyLines = wrap(ctx, loc(cfg, 'body', lang) ?? cfg.body, lang === 'en' ? Math.min(m(innerW), measureWidthForChars(ctx, 52)) : m(innerW))
+    bodyLines = wrap(ctx, loc(cfg, 'body', lang) ?? cfg.body, bodyW)
     if (lang === 'en' || y + (bodyLines.length - 1) * bodySize * 1.6 <= maxY || bodySize < 0.016 * u) break
-    bodySize *= 0.95
+    if (bodyW < m(innerW)) bodyW = Math.min(m(innerW), bodyW * 1.08)
+    else bodySize *= 0.95
   }
   const bodyLH = bodySize * 1.6
   for (const l of bodyLines) {
@@ -295,10 +302,13 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   return toTexture(ctx.canvas, `infographic-${cfg.id}`)
 }
 
-function paperGrain(ctx: CanvasRenderingContext2D, W: number, H: number, seed: number) {
+/** On paper that has just been laid in one colour. It is not read back from the graphics card: with a label for every work that took seconds. */
+function paperGrain(ctx: CanvasRenderingContext2D, W: number, H: number, seed: number, paper: string) {
   // Very faint fibre speckle so the print doesn't read as flat CG white.
-  const img = ctx.getImageData(0, 0, W, H)
+  const img = new ImageData(Math.trunc(W), Math.trunc(H))
   const d = img.data
+  const n = parseInt(paper.slice(1), 16)
+  new Uint32Array(d.buffer).fill(((255 << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0)
   const rnd = mulberry32(seed)
   for (let i = 0; i < d.length; i += 4) {
     const n = (rnd() - 0.5) * 5
@@ -755,9 +765,11 @@ export async function createWelcomeTexture(widthM: number, heightM: number, lang
   y += bodySize * 2.3
   ctx.fillStyle = INK
   let lines: string[]
+  setFont(ctx, 400, m(bodySize), SANS)
+  const bodyW = Math.min(m(textW), measureWidthForChars(ctx, 44))
   for (;;) {
     setFont(ctx, 400, m(bodySize), SANS)
-    lines = wrap(ctx, W.body, lang === 'en' ? Math.min(m(textW), measureWidthForChars(ctx, 44)) : m(textW))
+    lines = wrap(ctx, W.body, bodyW)
     if (lang === 'en' || y + lines.length * bodySize * 1.62 <= heightM * (side ? 1 : 0.5) - (side ? pad : 0) || bodySize < 0.016 * k) break
     bodySize *= 0.95
   }
@@ -891,7 +903,7 @@ export async function createLabelTexture(lines: LabelLine[], widthM: number, hei
   const SERIF = cutIn(lang), SANS = readIn(lang)
   ctx.fillStyle = CARD
   ctx.fillRect(0, 0, m(widthM), m(heightM))
-  paperGrain(ctx, m(widthM), m(heightM), 91)
+  paperGrain(ctx, m(widthM), m(heightM), 91, CARD)
 
   const pad = Math.min(widthM, heightM) * 0.13
   const innerW = widthM - pad * 2

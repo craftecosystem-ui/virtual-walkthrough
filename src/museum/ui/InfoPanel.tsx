@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { nothingFocused, opened } from '../a11y/focus'
 import { itemKey, useMuseum, type Selection } from '../state/store'
 import { ARTWORKS } from '../config/artworks'
 import { EXHIBITS } from '../config/exhibits'
@@ -12,6 +13,7 @@ import { inWords, loc, useLang, useT, type Lang, type T, numberIn } from '../i18
 import { recordIn } from '../i18n/record'
 import { openExamine } from './deepzoom/deepZoomStore'
 import { filmFile } from '../media/filmWords'
+import { LargePicture } from './LargePicture'
 import { MakerCard } from './MakerCard'
 import { ItemLinks } from './ItemLinks'
 import { ShareButton } from '../share/ShareButton'
@@ -183,6 +185,8 @@ export function InfoPanel() {
 
   const [imgFailed, setImgFailed] = useState<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
+  /** What had the focus before the panel opened. */
+  const before = useRef<HTMLElement | SVGElement | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLElement>(null)
 
@@ -204,13 +208,23 @@ export function InfoPanel() {
 
   useEffect(() => {
     if (!open) {
+      // closed: the focus goes back to where it was, or to the walk
       const a = document.activeElement
-      if (a instanceof HTMLElement && rootRef.current?.contains(a)) a.blur()
+      const inside = a instanceof HTMLElement && !!rootRef.current?.contains(a)
+      const from = before.current
+      before.current = null
+      if (from?.isConnected && (inside || nothingFocused())) from.focus({ preventScroll: true })
+      else if (inside) a.blur()
       return
     }
     bodyRef.current?.scrollTo({ top: 0 })
     // Focus without stealing keyboard walking: only when opened by keyboard users.
-    if (document.activeElement && document.activeElement !== document.body) closeRef.current?.focus({ preventScroll: true })
+    const byKey = opened.byKey
+    opened.byKey = false
+    const a = document.activeElement
+    if (!byKey && nothingFocused()) return
+    if ((a instanceof HTMLElement || a instanceof SVGElement) && !nothingFocused() && !rootRef.current?.contains(a)) before.current = a
+    closeRef.current?.focus({ preventScroll: true })
   }, [open, shown])
 
   return (
@@ -260,7 +274,7 @@ export function InfoPanel() {
             <StaffEditLink selection={shown} tabIndex={open ? 0 : -1} />
             {vm.image && imgFailed !== vm.image && (
               <figure className="ui-info__thumb">
-                <img src={vm.image} alt={vm.alt ?? vm.title} loading="lazy" decoding="async" onError={() => setImgFailed(vm.image ?? null)} />
+                <LargePicture key={vm.image} src={vm.image} alt={vm.alt ?? vm.title} loading="lazy" decoding="async" onError={() => setImgFailed(vm.image ?? null)} />
               </figure>
             )}
 

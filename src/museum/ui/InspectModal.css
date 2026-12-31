@@ -90,6 +90,11 @@
   outline-offset: 2px;
 }
 
+.inspect-stage:focus-visible {
+  outline: 2px solid var(--inspect-accent);
+  outline-offset: 2px;
+}
+
 .inspect-hint {
   position: absolute;
   left: 0;

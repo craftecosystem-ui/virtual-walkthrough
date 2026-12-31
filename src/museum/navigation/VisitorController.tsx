@@ -16,11 +16,12 @@ import { inSteps } from './pace'
 import { route } from './focus'
 import { legOf } from './way'
 import { setting } from '../sutradhar/settings'
+import { useTour } from '../tour/engine'
 
 const V = MUSEUM.visitor
 const PITCH_LIMIT = (V.pitchLimitDeg * Math.PI) / 180
 const TURN_SPEED = 1.6 // rad/s for arrow-key turning
-const MOVE_KEYS = ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Shift']
+const MOVE_KEYS = ['w', 'a', 's', 'd', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Shift']
 const tmp = { x: 0, z: 0 }
 
 function isTypingTarget(t: EventTarget | null) {
@@ -64,9 +65,11 @@ export function VisitorController() {
     const down = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target)) return
       const k = normKey(e)
+      // on a tour they go from stop to stop (TourOverlay.tsx), in a panel they turn its text
+      if (k.startsWith('Page') && (useTour.getState().active || (e.target as HTMLElement | null)?.closest?.('[role="dialog"]'))) return
       if (MOVE_KEYS.includes(k)) {
         keys.current.add(k)
-        if (k.startsWith('Arrow')) e.preventDefault()
+        if (k.startsWith('Arrow') || k.startsWith('Page')) e.preventDefault()
       }
     }
     const up = (e: KeyboardEvent) => keys.current.delete(normKey(e))
@@ -202,6 +205,7 @@ export function VisitorController() {
     let fwd = 0
     let strafe = 0
     let turn = 0
+    let tilt = 0
     if (!frozen) {
       if (k.has('w') || k.has('ArrowUp')) fwd += 1
       if (k.has('s') || k.has('ArrowDown')) fwd -= 1
@@ -209,12 +213,19 @@ export function VisitorController() {
       if (k.has('a')) strafe -= 1
       if (k.has('ArrowLeft')) turn += 1
       if (k.has('ArrowRight')) turn -= 1
+      if (k.has('PageUp')) tilt += 1
+      if (k.has('PageDown')) tilt -= 1
       fwd += visitor.joystick.y
       strafe += visitor.joystick.x
     }
     const manual = Math.abs(fwd) + Math.abs(strafe) > 0.05
     if (manual || turn !== 0) visitor.walkTarget = null
     L.yaw += turn * TURN_SPEED * setting('walking', 'turnKeys') * setting('walking', 'look') * dt
+
+    if (tilt !== 0) {
+      letLook()
+      L.pitch = THREE.MathUtils.clamp(L.pitch + tilt * TURN_SPEED * 0.5 * setting('walking', 'look') * dt, -PITCH_LIMIT, PITCH_LIMIT)
+    }
 
     // ── Desired velocity ─────────────────────────────────────────────
     const sinY = Math.sin(visitor.yaw)

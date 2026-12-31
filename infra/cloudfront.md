@@ -62,6 +62,11 @@ Results observed on 2026-09-23:
 - text was served with `Content-Encoding: br`;
 - HTTP/2 negotiated, and `Alt-Svc: h3=":443"` was advertised.
 
+## The museum's own large files
+
+`hand-block/assets/<release>/` holds the pictures, models and films of this repository, sent by `scripts/deploy/files.mjs`
+([docs/BACKEND.md](../docs/BACKEND.md#the-large-files)). They are asked for with an `Origin`: without one the answer carries no `Access-Control-Allow-Origin`.
+
 ## Cache invalidation
 
 Uploaded objects have unique names and `Cache-Control: public, max-age=31536000, immutable`, so they never need invalidating. If you

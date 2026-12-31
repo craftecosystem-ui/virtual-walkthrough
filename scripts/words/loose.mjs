@@ -28,12 +28,12 @@ const STAYS = {
   'src/museum/content/artisans.ts': [/^Maker profile/, 'Hand block printing'], // stand-ins, never public
   'src/museum/content/oldTexts.ts': [/./], // only compared with, never shown; tests/unit/old-texts.test.ts holds the list to its thirty sentences
   'src/museum/studio/palette.ts': ['Ruled lozenge border'], // name of a drawing, not shown
-  'src/museum/exhibits/motifs.ts': [/./], // names of the drawings, not shown
+  'src/museum/exhibits/motifPaint.ts': [/./], // names of the drawings, not shown
   'src/museum/models/artisan.tsx': [/./], // the stand-in of a place that is not in the museum yet; a curator's text replaces it
   // what only the docent who leads a tour reads
   'src/museum/live/LivePanel.tsx': [/^(Start|End) live tour$/, 'Live tour ended', 'Podium', 'Raised hands'],
   'src/museum/live/session.ts': ['Visitor {x}', /^Live tours can’t start here/, 'Live connection is not available', /^Could not start the live tour/, 'Live tour resumed'],
-  'src/museum/ui/HelpOverlay.tsx': ['Shift', 'Space', 'Tab', 'Esc'],
+  'src/museum/ui/HelpOverlay.tsx': ['Shift', 'Space', 'Tab', 'Esc', 'Enter', 'PageUp', 'PageDown'],
   'src/museum/ui/HUD.tsx': ['&nbsp;'],
   'src/museum/ui/InfoPanel.tsx': ['CC BY 4.0'],
   'src/museum/ui/PhotoMode.tsx': ['Esc', 'Enter'],

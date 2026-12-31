@@ -27,6 +27,7 @@ import { createTitleWallTexture } from '../materials/wallGraphics'
 import { wallInk } from '../materials/wallInk'
 import { useMuseum } from '../state/store'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
+import { InTurn } from '../effects/InTurn'
 import { StaticMerge } from '../effects/StaticMerge'
 import { ZoneGroup } from '../navigation/zoneCulling'
 import { Landscape } from './Landscape'
@@ -500,44 +501,46 @@ export function Wings() {
   const preset = withDevOverrides(QUALITY_PRESETS[tier])
   return (
     <group>
-      <ZoneGroup zones={['atrium', 'reception', 'theatre', 'workshop']}>
-        <StaticMerge name="atrium">
-          <Atrium />
-          <Forecourt />
+      <InTurn>
+        <ZoneGroup zones={['atrium', 'reception', 'theatre', 'workshop']}>
+          <StaticMerge name="atrium">
+            <Atrium />
+            <Forecourt />
+          </StaticMerge>
+        </ZoneGroup>
+        <ZoneGroup zones={['theatre']}>
+          <StaticMerge name="theatre">
+            <Theatre />
+          </StaticMerge>
+        </ZoneGroup>
+        <ZoneGroup zones={['workshop', 'courtyard']}>
+          <StaticMerge name="workshop">
+            <Workshop />
+          </StaticMerge>
+        </ZoneGroup>
+        <ZoneGroup zones={['courtyard']}>
+          <StaticMerge name="courtyard">
+            <Courtyard />
+          </StaticMerge>
+        </ZoneGroup>
+        <ZoneGroup zones={['gallery-d', 'theatre']}>
+          <StaticMerge name="gallery-d">
+            <GalleryD />
+          </StaticMerge>
+        </ZoneGroup>
+        <ZoneGroup zones={['atrium', 'courtyard']}>
+          <Landscape />
+        </ZoneGroup>
+        <ZoneGroup zones={['shop', 'library', 'reception']}>
+          <StaticMerge name="side-rooms">
+            <SideRooms />
+          </StaticMerge>
+        </ZoneGroup>
+        <StaticMerge name="coping">
+          <ShellCoping />
         </StaticMerge>
-      </ZoneGroup>
-      <ZoneGroup zones={['theatre']}>
-        <StaticMerge name="theatre">
-          <Theatre />
-        </StaticMerge>
-      </ZoneGroup>
-      <ZoneGroup zones={['workshop', 'courtyard']}>
-        <StaticMerge name="workshop">
-          <Workshop />
-        </StaticMerge>
-      </ZoneGroup>
-      <ZoneGroup zones={['courtyard']}>
-        <StaticMerge name="courtyard">
-          <Courtyard />
-        </StaticMerge>
-      </ZoneGroup>
-      <ZoneGroup zones={['gallery-d', 'theatre']}>
-        <StaticMerge name="gallery-d">
-          <GalleryD />
-        </StaticMerge>
-      </ZoneGroup>
-      <ZoneGroup zones={['atrium', 'courtyard']}>
-        <Landscape />
-      </ZoneGroup>
-      <ZoneGroup zones={['shop', 'library', 'reception']}>
-        <StaticMerge name="side-rooms">
-          <SideRooms />
-        </StaticMerge>
-      </ZoneGroup>
-      <StaticMerge name="coping">
-        <ShellCoping />
-      </StaticMerge>
-      {preset.areaLights && <WingAreaLights />}
+        {preset.areaLights && <WingAreaLights />}
+      </InTurn>
     </group>
   )
 }

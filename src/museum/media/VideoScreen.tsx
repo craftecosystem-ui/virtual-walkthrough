@@ -34,6 +34,7 @@ import { VR_MODE } from '../utils/vr'
 import { inverseDistanceGain, isAudioUnsupported, onAudioUnlock, onUserGesture, setVideoAudibility } from './audioEngine'
 import { FilmCards } from './FilmCards'
 import { filmFile } from './filmWords'
+import { filmFrom, store as files } from '../utils/store'
 import { curveRadius, DEFAULT_ASPECT, MASK, screenDepth, screenPlacement } from './screenMath'
 import { routeVideoAudio, type VideoAudioRoute } from './videoAudio'
 import { wasDrag } from '../navigation/tap'
@@ -56,11 +57,27 @@ interface Media {
   /** Visitor started a 'click' film. */
   userPlay: boolean
   route: VideoAudioRoute | null
+  /** Goes over to the site's own copy; false if there is no other one left. */
+  toSite: () => boolean
   listeners: Set<() => void>
   src: string
 }
 
 const media = new Map<string, Media>()
+
+useMuseum.subscribe((s, was) => {
+  if (was.phase === 'loading' && s.phase !== 'loading') for (const m of media.values()) if (m.el) begin(m, m.el)
+})
+/** Fetches a film's beginning, on a slow line behind everything else. One the visitor stands before or starts does not wait: play() fetches at once. */
+function begin(m: Media, el: HTMLVideoElement) {
+  // it got its address before the museum's store was found to be away
+  if (files.away) m.toSite()
+  void files.after().then((giveBack) => {
+    if (el.networkState !== 2 && el.readyState === 0 && !el.error) for (const e of ['suspend', 'loadeddata', 'emptied', 'error', 'playing']) el.addEventListener(e, giveBack, { once: true })
+    else giveBack()
+    el.preload = 'metadata'
+  })
+}
 
 function notify(m: Media) {
   for (const l of m.listeners) l()
@@ -69,7 +86,7 @@ function notify(m: Media) {
 function getMedia(cfg: VideoConfig): Media {
   const existing = media.get(cfg.id)
   if (existing && existing.src === cfg.src) return existing
-  const m: Media = { el: null, texture: null, status: 'idle', aspect: null, hasFrame: false, userPaused: false, userPlay: false, route: null, listeners: existing?.listeners ?? new Set(), src: cfg.src }
+  const m: Media = { el: null, texture: null, status: 'idle', aspect: null, hasFrame: false, userPaused: false, userPlay: false, route: null, toSite: () => false, listeners: existing?.listeners ?? new Set(), src: cfg.src }
   media.set(cfg.id, m)
   if (!cfg.src || typeof document === 'undefined') {
     m.status = 'failed'
@@ -85,7 +102,8 @@ function getMedia(cfg: VideoConfig): Media {
     el.defaultMuted = true
     el.setAttribute('muted', '')
     el.loop = cfg.loop
-    el.preload = 'metadata'
+    // the films' beginnings (10 MB) would take the line from the pictures and models the opening screen waits for
+    el.preload = 'none'
     el.disablePictureInPicture = true
     el.addEventListener('loadedmetadata', () => {
       if (el.videoWidth > 0 && el.videoHeight > 0) m.aspect = el.videoWidth / el.videoHeight
@@ -110,11 +128,14 @@ function getMedia(cfg: VideoConfig): Media {
       emitState(cfg.id, false)
     })
     el.addEventListener('error', () => {
+      if (toSite()) return
       m.status = 'failed'
       m.hasFrame = false
       notify(m)
     })
-    el.src = filmFile(cfg.src)
+    const toSite = filmFrom(el, filmFile(cfg.src))
+    m.toSite = toSite
+    if (useMuseum.getState().phase !== 'loading') begin(m, el)
     m.el = el
     const tex = new THREE.VideoTexture(el)
     tex.colorSpace = THREE.SRGBColorSpace
@@ -448,6 +469,8 @@ function wantsToPlay(cfg: VideoConfig, m: Media, center: Vec3): boolean {
   const inZone = cfg.zone ? zoneAt(visitor.x, visitor.z)?.id === cfg.zone : false
   const near = d <= (cfg.activationDistance ?? (cfg.zone ? 0 : 10))
   const present = inZone || near
+  // who wants less motion starts a film themselves: until then it stands on its first picture with the sign for playing
+  if (st.reducedMotion && cfg.playback !== 'click' && !m.userPlay) return false
   if (cfg.playback === 'always') return !m.userPaused
   if (cfg.playback === 'click') {
     if (!present && d > (cfg.activationDistance ?? 12)) m.userPlay = false
@@ -455,6 +478,7 @@ function wantsToPlay(cfg: VideoConfig, m: Media, center: Vec3): boolean {
   }
   if (!present) {
     m.userPaused = false
+    m.userPlay = false
     return false
   }
   return !m.userPaused
@@ -648,7 +672,8 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
 
   const playingNow = !!m.el && !m.el.paused
   const glyphSize = Math.min(0.3, Math.max(0.12, W * 0.035))
-  const glyph = hovered && m.status !== 'failed' ? (playingNow ? glyphTextures().pause : glyphTextures().play) : null
+  const still = useMuseum((s) => s.reducedMotion) && !playingNow
+  const glyph = (hovered || still) && m.status !== 'failed' ? (playingNow ? glyphTextures().pause : glyphTextures().play) : null
   const spill = (cfg.lightSpill ?? cfg.screen === 'curved') && preset.areaLights
 
   const b = cfg.screen === 'led-wall' ? 0.04 : 0.028

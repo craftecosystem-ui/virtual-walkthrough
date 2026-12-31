@@ -4,9 +4,13 @@
  */
 import * as THREE from 'three'
 import type { MotifId } from '../config/exhibits'
-import { drawMotif, hashString, MOTIF_IDS, mulberry32, paintCottonGround } from '../exhibits/motifs'
+import { hashString, mulberry32 } from '../exhibits/motifs'
+import { copyOnto, painted, paintedOnto } from '../materials/paintings'
 import { cutAt } from '../sutradhar/focus'
 import { pictured } from '../utils/again'
+import { BLOCK_ATLAS, clothSize, paintBlocks, paintCarving, paintSheet, type PrintedClothOpts } from './clothPainting'
+
+export { BLOCK_ATLAS, type PrintedClothOpts }
 
 const cache = new Map<string, THREE.Texture>()
 
@@ -37,19 +41,6 @@ function cached<T extends THREE.Texture>(key: string, make: () => T): T {
 /* Printing table cloth                                                */
 /* ------------------------------------------------------------------ */
 
-export interface PrintedClothOpts {
-  motif: MotifId
-  ink: string
-  /** Cloth length along u (m). */
-  length: number
-  /** Arc-length segments of the sweep profile along v: [hangFront, top, hangBack] (m). */
-  sections: [number, number, number]
-  /** Fraction of the length already printed (0..1). */
-  printed: number
-  /** Repeat cell (m). */
-  cell?: number
-}
-
 /**
  * A length of cotton being printed: a half-drop repeat marching along the cloth,
  * border lines along both selvedges, the working edge left ragged (some cells of the
@@ -58,95 +49,16 @@ export interface PrintedClothOpts {
 export function printedClothTexture(o: PrintedClothOpts): THREE.CanvasTexture {
   const key = `cloth|${o.motif}|${o.ink}|${o.length}|${o.sections.join(',')}|${o.printed}`
   return cached(key, () => {
-    const total = o.sections[0] + o.sections[1] + o.sections[2]
-    const W = 2048
-    const H = Math.max(256, Math.min(640, Math.round((W * total) / o.length / 4) * 4))
-    const pxX = W / o.length
-    const pxY = H / total
-    const { cv, ctx } = canvas(W, H)
-    const r = mulberry32(hashString(key))
-    paintCottonGround(ctx, W, H, '#efe7d6', r, { threadPx: 1.1, unevenness: 0.6, noise: 5 })
-
-    // canvas y=0 is v=1 (flipY) → the back hang is at the top of the canvas
-    const topY0 = o.sections[2] * pxY
-    const topY1 = topY0 + o.sections[1] * pxY
-    const cellM = o.cell ?? 0.115
-    const cx = cellM * pxX
-    const cy = cellM * pxY
-    const x0 = 0.1 * pxX
-    const xEnd = x0 + (W - x0) * o.printed
-    const rows = Math.floor((topY1 - topY0 - cy * 0.8) / cy)
-    const yStart = topY0 + (topY1 - topY0 - rows * cy) / 2 + cy / 2
-    const cols = Math.ceil((xEnd - x0) / cx)
-    const size = Math.min(cx, cy) * 0.9
-    for (let c = 0; c < cols; c++) {
-      const isEdge = c >= cols - 1
-      const drop = c % 2 ? 0.5 : 0
-      for (let rr = 0; rr < rows - (drop ? 1 : 0); rr++) {
-        // the working edge: the printer is part-way down this column
-        if (isEdge && rr > rows * 0.55) continue
-        const x = x0 + c * cx + cx / 2 + (r() - 0.5) * 1.5
-        const y = yStart + (rr + drop) * cy + (r() - 0.5) * 1.5
-        drawMotif(ctx, o.motif, x, y, size, o.ink, {
-          layer: 'all',
-          rotation: (r() - 0.5) * 0.015,
-          alpha: 0.78 + r() * 0.18,
-          composite: 'multiply',
-          rng: r,
-          voids: 0.35,
-          mottle: 0.45,
-          grain: 0.35,
-          bleed: 0.5,
-        })
-      }
-    }
-    // selvedge border lines in the printed zone
-    ctx.save()
-    ctx.globalCompositeOperation = 'multiply'
-    ctx.fillStyle = o.ink
-    for (const yy of [topY0 + cy * 0.18, topY1 - cy * 0.18]) {
-      for (let x = x0; x < xEnd - cx * 0.5; x += 3) {
-        ctx.globalAlpha = 0.65 + r() * 0.3
-        ctx.fillRect(x, yy - 1.6 + (r() - 0.5) * 0.6, 3.2, 3.2)
-      }
-    }
-    ctx.restore()
-    // chalk registration line ahead of the working edge
-    ctx.save()
-    ctx.strokeStyle = 'rgba(120,110,95,0.35)'
-    ctx.setLineDash([6, 5])
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    ctx.moveTo(xEnd + cx * 0.6, topY0 + 6)
-    ctx.lineTo(xEnd + cx * 0.6, topY1 - 6)
-    ctx.stroke()
-    ctx.restore()
-    return finish(cv)
+    const [W, H] = clothSize(o)
+    const t = finish(canvas(W, H).cv)
+    paintedOnto('cloth', [o, key], [t])
+    return t
   })
 }
 
 /* ------------------------------------------------------------------ */
 /* Carved block faces (atlas, for instanced blocks)                    */
 /* ------------------------------------------------------------------ */
-
-export const BLOCK_ATLAS = { cols: 4, rows: 2, plainCell: 7 }
-
-function woodBase(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: () => number, tone: string) {
-  ctx.fillStyle = tone
-  ctx.fillRect(x, y, w, h)
-  for (let i = 0; i < 26; i++) {
-    const x0 = x + r() * w
-    ctx.strokeStyle = r() < 0.6 ? `rgba(45,25,12,${0.1 + r() * 0.2})` : `rgba(200,150,100,${0.06 + r() * 0.1})`
-    ctx.lineWidth = 0.6 + r() * 1.6
-    ctx.beginPath()
-    for (let yy = 0; yy <= h; yy += 6) {
-      const xx = x0 + Math.sin((yy + i * 13) * 0.03) * 3
-      if (yy === 0) ctx.moveTo(xx, y + yy)
-      else ctx.lineTo(xx, y + yy)
-    }
-    ctx.stroke()
-  }
-}
 
 /**
  * 4×2 atlas of carved block faces (256 px cells): colour map shows ink-stained relief on a
@@ -155,46 +67,7 @@ function woodBase(ctx: CanvasRenderingContext2D, x: number, y: number, w: number
  */
 export function blockFaceAtlas(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   const map = cached('blockAtlas', () => {
-    const C = 256
-    const { cols, rows } = BLOCK_ATLAS
-    const { cv, ctx } = canvas(C * cols, C * rows)
-    const { cv: bcv, ctx: bctx } = canvas(C * cols, C * rows)
-    const r = mulberry32(77)
-    const inks = ['#2c3f6b', '#7c2419', '#3a2a22', '#8a5a1c', '#1f2d52', '#6b2a1e', '#2d2a28']
-    bctx.fillStyle = '#000'
-    bctx.fillRect(0, 0, bcv.width, bcv.height)
-    for (let i = 0; i < cols * rows; i++) {
-      const x = (i % cols) * C
-      const y = Math.floor(i / cols) * C
-      woodBase(ctx, x, y, C, C, r, i === BLOCK_ATLAS.plainCell ? '#9a6a42' : '#5e3e26')
-      if (i === BLOCK_ATLAS.plainCell) {
-        bctx.fillStyle = '#fff'
-        bctx.fillRect(x, y, C, C)
-        continue
-      }
-      const motif = MOTIF_IDS[i % MOTIF_IDS.length]
-      // relief tops: lighter wood, then ink stain
-      drawMotif(ctx, motif, x + C / 2, y + C / 2, C * 0.84, '#a77a52', { layer: 'all' })
-      drawMotif(ctx, motif, x + C / 2, y + C / 2, C * 0.84, inks[i % inks.length], {
-        layer: 'all',
-        alpha: 0.78,
-        rng: r,
-        mottle: 0.8,
-        voids: 0.4,
-        composite: 'source-over',
-      })
-      // bump: relief raised (white) on a low floor
-      bctx.fillStyle = '#222'
-      bctx.fillRect(x, y, C, C)
-      drawMotif(bctx, motif, x + C / 2, y + C / 2, C * 0.84, '#ffffff', { layer: 'all' })
-      // uncut rim
-      bctx.strokeStyle = '#fff'
-      bctx.lineWidth = 14
-      bctx.strokeRect(x + 7, y + 7, C - 14, C - 14)
-      ctx.strokeStyle = 'rgba(160,112,70,0.9)'
-      ctx.lineWidth = 12
-      ctx.strokeRect(x + 6, y + 6, C - 12, C - 12)
-    }
+    const [cv, bcv] = paintBlocks()
     const t = finish(cv)
     cache.set('blockAtlasBump', finish(bcv, false))
     return t
@@ -209,35 +82,7 @@ export function blockFaceAtlas(): { map: THREE.CanvasTexture; bump: THREE.Canvas
 export function carvingFaceTexture(motif: MotifId): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   const key = `carve|${motif}`
   const map = cached(key, () => {
-    const S = 512
-    const { cv, ctx } = canvas(S, S)
-    const { cv: bcv, ctx: bctx } = canvas(S, S)
-    const r = mulberry32(hashString(key))
-    woodBase(ctx, 0, 0, S, S, r, '#b88a5c')
-    bctx.fillStyle = '#fff'
-    bctx.fillRect(0, 0, S, S)
-    // right half carved: floor cut away around the relief (darker, rough)
-    ctx.save()
-    ctx.beginPath()
-    ctx.rect(S * 0.52, 0, S * 0.48, S)
-    ctx.clip()
-    ctx.fillStyle = 'rgba(92,60,36,0.85)'
-    ctx.fillRect(0, 0, S, S)
-    drawMotif(ctx, motif, S / 2, S / 2, S * 0.82, '#c09062', { layer: 'all' })
-    ctx.restore()
-    bctx.save()
-    bctx.beginPath()
-    bctx.rect(S * 0.52, 0, S * 0.48, S)
-    bctx.clip()
-    bctx.fillStyle = '#333'
-    bctx.fillRect(0, 0, S, S)
-    drawMotif(bctx, motif, S / 2, S / 2, S * 0.82, '#fff', { layer: 'all' })
-    bctx.restore()
-    // pencil tracing over the whole face
-    drawMotif(ctx, motif, S / 2, S / 2, S * 0.82, 'rgba(40,36,34,0.85)', { layer: 'outline' })
-    ctx.strokeStyle = 'rgba(40,36,34,0.5)'
-    ctx.lineWidth = 1.2
-    ctx.strokeRect(S * 0.06, S * 0.06, S * 0.88, S * 0.88)
+    const [cv, bcv] = paintCarving(motif, key)
     const t = finish(cv)
     cache.set(key + '|bump', finish(bcv, false))
     return t
@@ -248,26 +93,7 @@ export function carvingFaceTexture(motif: MotifId): { map: THREE.CanvasTexture; 
 /** A design sheet (tracing paper) with the motif drawn in pencil. */
 export function designSheetTexture(motif: MotifId): THREE.CanvasTexture {
   return cached(`sheet|${motif}`, () => {
-    const W = 512
-    const H = 384
-    const { cv, ctx } = canvas(W, H)
-    ctx.fillStyle = '#f3ecdc'
-    ctx.fillRect(0, 0, W, H)
-    const r = mulberry32(5)
-    for (let i = 0; i < 400; i++) {
-      ctx.fillStyle = `rgba(120,100,70,${r() * 0.05})`
-      ctx.fillRect(r() * W, r() * H, 2, 2)
-    }
-    drawMotif(ctx, motif, W * 0.3, H / 2, H * 0.7, 'rgba(50,46,44,0.8)', { layer: 'outline' })
-    drawMotif(ctx, motif, W * 0.74, H / 2, H * 0.42, 'rgba(50,46,44,0.55)', { layer: 'all' })
-    ctx.strokeStyle = 'rgba(60,56,52,0.35)'
-    ctx.beginPath()
-    ctx.moveTo(W * 0.3, 12)
-    ctx.lineTo(W * 0.3, H - 12)
-    ctx.moveTo(12, H / 2)
-    ctx.lineTo(W * 0.56, H / 2)
-    ctx.stroke()
-    return finish(cv)
+    return finish(paintSheet(motif)[0])
   })
 }
 
@@ -368,7 +194,7 @@ export function flowerTexture(): THREE.CanvasTexture {
 /* ------------------------------------------------------------------ */
 
 const imgCache = new Map<string, Promise<HTMLImageElement | null>>()
-function loadImage(url: string) {
+export function loadImage(url: string) {
   let p = imgCache.get(url)
   if (!p) {
     p = pictured(url).catch(() => null)
@@ -388,13 +214,13 @@ export function imageAtlas(urls: string[], cellAspect: number, maxH = 1024): Pro
   const key = `${urls.join('|')}|${cellAspect.toFixed(3)}|${maxH}`
   let p = atlasCache.get(key)
   if (!p) {
-    p = Promise.all(urls.map(loadImage)).then((imgs) => {
-      const n = Math.max(1, urls.length)
-      const cellH = Math.min(maxH, Math.round(2048 / n / cellAspect))
-      const cellW = Math.round(cellH * cellAspect)
-      const { cv, ctx } = canvas(cellW * n, cellH)
-      const r = mulberry32(hashString(key))
-      paintCottonGround(ctx, cv.width, cv.height, '#ece3d2', r, { threadPx: 1.4 })
+    const n = Math.max(1, urls.length)
+    const cellH = Math.min(maxH, Math.round(2048 / n / cellAspect))
+    const cellW = Math.round(cellH * cellAspect)
+    const { cv, ctx } = canvas(cellW * n, cellH)
+    const ground = painted('ground', [cv.width, cv.height, key], ({ pictures }) => copyOnto(cv, pictures[0]))
+    p = Promise.all([...urls.map(loadImage), ground]).then((all) => {
+      const imgs = all.slice(0, -1) as (HTMLImageElement | null)[]
       imgs.forEach((img, i) => {
         if (!img) return
         const ia = img.naturalWidth / img.naturalHeight

@@ -18,6 +18,7 @@ import { LIGHTING } from '../config/lighting'
 import { MUSEUM, type Vec3 } from '../config/museum'
 import { QUALITY_PRESETS, withDevOverrides } from '../config/quality'
 import { registerItem } from '../interaction/registry'
+import { FadeIn } from '../effects/FadeIn'
 import { coverAngle, TrackSpot } from '../lighting/TrackLight'
 import { mountFor } from '../lighting/tracks'
 import { createMeterBoxGeometry } from '../materials/geometry'
@@ -256,10 +257,12 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
   return (
     <group>
       <group position={place.position} rotation={[0, place.rotationY, 0]}>
-        <group onClick={onClick} onDoubleClick={onDoubleClick} onPointerOver={onOver} onPointerOut={onOut}>
-          <ArtworkFrame layout={layout} frame={frame} texture={res.texture} full={full} hovered={hovered} />
-        </group>
-        {config.label !== false && side !== 'none' && <WallLabel config={config} position={labelPos} size={labelSize} />}
+        <FadeIn inRoom>
+          <group onClick={onClick} onDoubleClick={onDoubleClick} onPointerOver={onOver} onPointerOut={onOut}>
+            <ArtworkFrame layout={layout} frame={frame} texture={res.texture} full={full} hovered={hovered} />
+          </group>
+          {config.label !== false && side !== 'none' && <WallLabel config={config} position={labelPos} size={labelSize} />}
+        </FadeIn>
       </group>
       {spot && <TrackSpot position={spot.mount} target={spot.target} intensity={spot.intensity} angle={spot.angle} works={[{ type: 'artworks', id: config.id }]} />}
     </group>

@@ -2,8 +2,8 @@
  * <SceneObjects/> — renders every SCENE_OBJECTS entry (craft installations, furniture,
  * CC0 props) at its position / rotation.
  *
- *  - `model` set → GLB via <GLTFModel/> inside ErrorBoundary + Suspense; the procedural
- *    `kind` is shown while it loads and if it is missing / fails.
+ *  - `model` set → GLB via <GLTFModel/> inside ErrorBoundary + Suspense. Until it is here, and if it cannot be had,
+ *    its place stays empty: a visitor takes a stand-in for the work. Without `model` the procedural `kind` is the piece.
  *  - interactive → invisible hit box (cheap raycasts, no per-leaf picking), pointer
  *    cursor + a soft floor halo on hover, click → select + walk-to (focusOn).
  *  - inspectable → the information panel offers the 3D viewer: inspect('object:<id>').
@@ -11,7 +11,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { ZoneGroup } from '../navigation/zoneCulling'
 import { ZONES, type ZoneId } from '../config/layout'
-import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 import { MUSEUM, type Vec3 } from '../config/museum'
@@ -21,7 +21,9 @@ import { focusOn } from '../navigation/focus'
 import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
-import { GLTFModel, preloadModel } from './GLTFModel'
+import { FadeIn } from '../effects/FadeIn'
+import { InTurn } from '../effects/InTurn'
+import { GLTFModel } from './GLTFModel'
 import { PROCEDURAL_MODELS } from './index'
 import { ModelClock } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
@@ -30,9 +32,6 @@ import { wasDrag } from '../navigation/tap'
 
 /** Prefix used with `inspect()` to open a scene object (rather than an exhibit) in the 3D viewer. */
 export const OBJECT_INSPECT_PREFIX = 'object:'
-
-// start fetching GLBs as soon as the scene module loads (browser only — safe under SSR)
-if (typeof window !== 'undefined') for (const url of new Set(SCENE_OBJECTS.map((o) => (o.kind === 'splat' ? undefined : o.model)).filter((u): u is string => !!u))) preloadModel(url)
 
 /** Default heights (m) for kinds whose config usually omits `height`. */
 const DEFAULT_HEIGHT: Partial<Record<SceneObjectConfig['kind'], number>> = {
@@ -52,16 +51,19 @@ export function objectBounds(o: SceneObjectConfig): { center: Vec3; size: Vec3 }
   return { center: [0, h / 2, 0], size: [fx, h, fz] }
 }
 
-/** The object's model (GLB with procedural fallback) in local space — also used by the 3D viewer. */
-export function ObjectModel({ config }: { config: SceneObjectConfig }) {
+/** The object's model in local space — also used by the 3D viewer. `withIt`: what is there only once the piece is. */
+export function ObjectModel({ config, withIt }: { config: SceneObjectConfig; withIt?: ReactNode }) {
   const Procedural = PROCEDURAL_MODELS[config.kind]
-  const fallback = Procedural ? <Procedural config={config} /> : null
   // 'splat' reads its own `model` (a Gaussian splat, not a GLB)
-  if (!config.model || config.kind === 'splat') return fallback
+  if (!config.model || config.kind === 'splat') return <>{Procedural ? <Procedural config={config} /> : null}{withIt}</>
   return (
-    <ErrorBoundary key={config.model} fallback={fallback}>
-      <Suspense fallback={fallback}>
-        <GLTFModel url={config.model} scale={config.modelScale} height={config.height} />
+    // a piece that cannot be had keeps its panel: only the sight of it is lost
+    <ErrorBoundary key={config.model} fallback={<>{withIt}</>}>
+      <Suspense fallback={null}>
+        <FadeIn>
+          <GLTFModel url={config.model} scale={config.modelScale} height={config.height} />
+        </FadeIn>
+        {withIt}
       </Suspense>
     </ErrorBoundary>
   )
@@ -227,9 +229,8 @@ export function SceneObject({ config }: { config: SceneObjectConfig }) {
   return (
     <group position={config.position} rotation={[0, rot, 0]} name={`object-${config.id}`}>
       <ErrorBoundary fallback={null}>
-        <ObjectModel config={config} />
+        <ObjectModel config={config} withIt={hasPanel(config) && <InteractiveShell config={config} />} />
       </ErrorBoundary>
-      {hasPanel(config) && <InteractiveShell config={config} />}
     </group>
   )
 }
@@ -248,11 +249,13 @@ export function SceneObjects() {
     <InMuseumScene.Provider value={true}>
       <group name="scene-objects" ref={root}>
         <ModelClock />
-        {SCENE_OBJECTS.map((o) => (
-          <ZoneGroup key={o.id} zones={[o.zone as ZoneId]}>
-            <SceneObject config={o} />
-          </ZoneGroup>
-        ))}
+        <InTurn>
+          {SCENE_OBJECTS.map((o) => (
+            <ZoneGroup key={o.id} zones={[o.zone as ZoneId]}>
+              <SceneObject config={o} />
+            </ZoneGroup>
+          ))}
+        </InTurn>
       </group>
     </InMuseumScene.Provider>
   )

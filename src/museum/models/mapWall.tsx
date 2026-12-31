@@ -395,7 +395,7 @@ export function MapWall({ config }: ModelProps) {
   )
   useEffect(() => () => faceMat.dispose(), [faceMat])
 
-  // three wash lights from the ceiling, 2.4 m out from the wall (world space)
+  // three wash lights from the ceiling, 2.4 m out from the wall (world space); stronger, they wash out the writing seen from the door
   useEffect(() => {
     const ceiling = Math.min(ZONES.find((z) => z.id === config.zone)?.height ?? 6, 7) - 0.2
     const rot = ((config.rotationDeg ?? 0) * Math.PI) / 180
@@ -406,7 +406,7 @@ export function MapWall({ config }: ModelProps) {
       const pos = w(lx, ceiling, 2.4)
       const target = w(lx, cy, 0)
       const d = Math.hypot(2.4, ceiling - cy)
-      return registerSpot({ position: pos, target, intensity: LIGHTING.track.artworkIntensity * 0.75 * (d / 2.2) ** 2, angle: Math.min(1.0, Math.atan((W * 0.22) / d) * 1.6), penumbra: 0.85, color: TRACK_COLOR, works: [{ type: 'objects', id: config.id }] })
+      return registerSpot({ position: pos, target, intensity: LIGHTING.track.artworkIntensity * 0.3 * (d / 2.2) ** 2, angle: Math.min(1.0, Math.atan((W * 0.22) / d) * 1.6), penumbra: 0.85, color: TRACK_COLOR, works: [{ type: 'objects', id: config.id }] })
     })
     return () => out.forEach((u) => u())
   }, [config.position, config.rotationDeg, config.zone, W, cy, config.id])

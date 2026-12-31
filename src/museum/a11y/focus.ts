@@ -21,6 +21,14 @@ export function focusables(root: HTMLElement): HTMLElement[] {
   })
 }
 
+/** The work was opened with a key: its panel takes the focus, also where nothing had it before (InfoPanel.tsx). */
+export const opened = { byKey: false }
+/** Nothing on the page has the focus: the keys belong to the walk. */
+export const nothingFocused = () => {
+  const a = document.activeElement
+  return !a || a === document.body || a.tagName === 'CANVAS'
+}
+
 interface Options {
   onEscape?: () => void
   /** Focus the first focusable element on open when nothing inside is focused (default true). */
@@ -39,7 +47,8 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, open: boolean, 
     if (!open) return
     const root = ref.current
     if (!root) return
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    // a room on the map is no HTMLElement
+    const previous = document.activeElement instanceof HTMLElement || document.activeElement instanceof SVGElement ? document.activeElement : null
 
     if (optsRef.current.autoFocus !== false && !root.contains(document.activeElement)) {
       const first = focusables(root)[0]

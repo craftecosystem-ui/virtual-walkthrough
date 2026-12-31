@@ -16,11 +16,17 @@ import { TrailEntryLink } from '../trail/TrailUI'
 import { useFit } from './useFit'
 import './entry.css'
 import { setting } from '../sutradhar/settings'
+import { store as files } from '../utils/store'
+import { Patience } from '../utils/patience'
+import { goesIn, preparation } from '../effects/preparation'
+import { nearIsHere, tally } from '../utils/order'
+import { underway } from '../utils/underway'
 
 /** Delay before the tour starts walking, so the entry fade has cleared. */
 const TOUR_DELAY_MS = 1300
 
-const SAFETY_TIMEOUT_MS = 40000
+/** Nothing came and nothing was made ready for so long: the door opens without the rest. */
+const SILENCE_MS = 40000
 /** If no loader ever reports (fully procedural scene), declare ready after this. */
 const IDLE_GRACE_MS = 1600
 const LEAVE_MS = 1150
@@ -76,7 +82,11 @@ export function EntryScreen() {
   const setPhase = useMuseum((s) => s.setPhase)
   const compiled = useMuseum((s) => s.sceneCompiled)
   const still = useMuseum((s) => s.reducedMotion)
-  const { progress, loaded, total } = useProgress()
+  // drawn anew whenever a loader moves; what is counted are the rooms' own files, whose number is known from the start
+  const { total } = useProgress()
+  const [early, setEarly] = useState(false)
+  const { here, of } = tally(early)
+  const progress = of ? (100 * here) / of : 0
   const [gone, setGone] = useState(phase === 'entered')
   const [shown, setShown] = useState(0)
   const [assetsDone, setAssetsDone] = useState(false)
@@ -99,14 +109,19 @@ export function EntryScreen() {
   // Loading → ready.
   useEffect(() => {
     if (phase !== 'loading') return
+    const patience = new Patience(SILENCE_MS)
+    let last = performance.now()
     const check = () => {
+      const now = performance.now()
       const s = useProgress.getState()
       const elapsed = performance.now() - mountedAt.current
       const done = !s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS))
-      setAssetsDone(done)
+      setAssetsDone(done || (preparation.early && nearIsHere()))
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
-      const finished = done && useMuseum.getState().sceneCompiled
-      if (finished || elapsed > SAFETY_TIMEOUT_MS) {
+      const finished = (done || preparation.early) && useMuseum.getState().sceneCompiled
+      const over = patience.over(finished, s.loaded + files.moved + preparation.steps, now - last)
+      last = now
+      if (over) {
         if (useMuseum.getState().phase === 'loading') setPhase('ready')
       }
       setSlow(elapsed > SLOWER_MS ? 2 : elapsed > SLOW_MS ? 1 : 0)
@@ -154,7 +169,8 @@ export function EntryScreen() {
   const enter = (withTour = false, walk?: Walk) => {
     if (useMuseum.getState().phase === 'entered') return
     // the tour takes over the camera: skip the arrival flight rather than cut it after 1.3 s
-    if (withTour) suppressArrival()
+    // nor is the whole house shown from above while rooms are missing in it
+    if (withTour || (preparation.early && underway.now.size)) suppressArrival()
     setPhase('entered')
     if (useMuseum.getState().soundOn) requestAmbientStart()
     chooseWalk(walk)
@@ -164,8 +180,8 @@ export function EntryScreen() {
   // Autostart / focus when ready.
   useEffect(() => {
     if (phase !== 'ready') return
-    if (autostart.current) {
-      enter(new URLSearchParams(window.location.search).has('tour'))
+    if (goesIn(phase, autostart.current)) {
+      enter(autostart.current && new URLSearchParams(window.location.search).has('tour'))
       return
     }
     enterRef.current?.focus({ preventScroll: true })
@@ -261,7 +277,7 @@ export function EntryScreen() {
             {label}
           </p>
           <div className="ui-entry__stage">
-            {!ready ? (
+            {!ready || early ? (
               <div className="ui-entry__loading">
                 <div
                   className="ui-progress"
@@ -274,7 +290,7 @@ export function EntryScreen() {
                 >
                   <div className="ui-progress__meta" aria-hidden="true">
                     <span className="ui-progress__label">{label}</span>
-                    <span className="ui-progress__pct">{total > 0 && !assetsDone ? `${loaded} / ${total}` : `${pct}%`}</span>
+                    <span className="ui-progress__pct">{total > 0 && !assetsDone ? `${here} / ${of}` : `${pct}%`}</span>
                   </div>
                   <div className="ui-progress__track">
                     <div className="ui-progress__bar" style={{ transform: `scaleX(${Math.max(0.02, shown / 100)})` }} />
@@ -293,7 +309,27 @@ export function EntryScreen() {
                     {t(tipKey)}
                   </span>
                 </p>
-                {slow > 0 && <p className="ui-entry__wait">{t(slow > 1 ? 'entry.slower' : 'entry.slow')}</p>}
+                {early && (
+                  <p className="ui-entry__wait" role="status">
+                    {t('entry.soon')}
+                  </p>
+                )}
+                {slow > 0 && !early && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || progress > 80) ? 'entry.slower' : 'entry.slow')}</p>}
+                {slow > 0 && !assetsDone && !early && (
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--ghost ui-entry__skip"
+                    onClick={() => {
+                      preparation.early = true
+                      files.hurry()
+                      // here is the gesture a browser asks for before it lets anything be heard; the sound begins inside
+                      if (useMuseum.getState().soundOn) requestAmbientStart()
+                      setEarly(true)
+                    }}
+                  >
+                    {t('entry.skipDownload')}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="ui-entry__actions">

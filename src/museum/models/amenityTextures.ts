@@ -8,12 +8,15 @@
  *  - resourceBoardTexture(), creditsTexture()  typography (async: waits for the web fonts).
  */
 import * as THREE from 'three'
-import type { MotifId } from '../config/exhibits'
-import { drawMotif, hashString, mulberry32, paintCottonGround } from '../exhibits/motifs'
+import { hashString, mulberry32 } from '../exhibits/motifs'
 import { translate, type Lang } from '../i18n/core'
 import { brush, cutIn, lined, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
+import { paintedOnto } from '../materials/paintings'
 import { pictured } from '../utils/again'
+import { ATLAS_CELL, ATLAS_COLS, ATLAS_ROWS, paintBook, PRINT_CELLS } from './clothPainting'
+
+export { ATLAS_COLS, ATLAS_ROWS, PRINT_CELLS }
 
 const cache = new Map<string, THREE.Texture>()
 
@@ -43,55 +46,11 @@ function cached<T extends THREE.Texture>(key: string, make: () => T): T {
 /* Printed cloth atlas                                                 */
 /* ------------------------------------------------------------------ */
 
-/** [motif, ink, ground] per atlas cell — placeholder colourways only. */
-export const PRINT_CELLS: [MotifId, string, string][] = [
-  ['rosette', '#8a3b2b', '#efe6d3'],
-  ['teardrop', '#2c3f6b', '#ece4d2'],
-  ['star-lattice', '#b7862f', '#f1ead9'],
-  ['leaf-trail', '#3b5a3a', '#eee6d5'],
-  ['diamond', '#2a2522', '#e9dfca'],
-  ['rosette', '#f0e6d2', '#2f3d63'], // discharge-style: pale print on indigo ground
-  ['teardrop', '#7c2419', '#e7c9a0'],
-  ['star-lattice', '#efe4cf', '#8a3b2b'],
-]
-export const ATLAS_COLS = 4
-export const ATLAS_ROWS = 2
-
 export function printAtlas(): THREE.CanvasTexture {
   return cached('amenity-print-atlas', () => {
-    const C = 256
-    const { cv, ctx } = canvas(C * ATLAS_COLS, C * ATLAS_ROWS)
-    PRINT_CELLS.forEach(([motif, ink, ground], i) => {
-      const cx = (i % ATLAS_COLS) * C
-      const cy = Math.floor(i / ATLAS_COLS) * C
-      const r = mulberry32(hashString(`atlas-${i}`))
-      ctx.save()
-      ctx.beginPath()
-      ctx.rect(cx, cy, C, C)
-      ctx.clip()
-      ctx.translate(cx, cy)
-      paintCottonGround(ctx, C, C, ground, r, { threadPx: 1.2, unevenness: 0.5, noise: 4 })
-      const cell = C / 4
-      for (let yy = -1; yy < 4; yy++)
-        for (let xx = 0; xx < 4; xx++) {
-          const drop = xx % 2 ? cell / 2 : 0
-          drawMotif(ctx, motif, xx * cell + cell / 2, yy * cell + cell / 2 + drop, cell * 0.8, ink, {
-            composite: 'source-over',
-            rng: r,
-            alpha: 0.85,
-            voids: 0.25,
-            mottle: 0.3,
-          })
-        }
-      // border stripes along two edges (the selvedge of a folded length)
-      ctx.fillStyle = ink
-      ctx.globalAlpha = 0.85
-      ctx.fillRect(0, C - 14, C, 6)
-      ctx.fillRect(0, C - 5, C, 2)
-      ctx.restore()
-    })
-    const t = finish(cv)
+    const t = finish(canvas(ATLAS_CELL * ATLAS_COLS, ATLAS_CELL * ATLAS_ROWS).cv)
     t.generateMipmaps = true
+    paintedOnto('prints', [], [t])
     return t
   })
 }
@@ -160,58 +119,7 @@ export function spineTexture(): THREE.CanvasTexture {
 
 export function sampleBookSpread(seed = 1): THREE.CanvasTexture {
   return cached(`amenity-spread|${seed}`, () => {
-    const W = 1024
-    const H = 640
-    const { cv, ctx } = canvas(W, H)
-    const r = mulberry32(seed * 7919)
-    ctx.fillStyle = '#efe6d2'
-    ctx.fillRect(0, 0, W, H)
-    // paper tone + gutter shadow
-    for (let i = 0; i < 900; i++) {
-      ctx.fillStyle = `rgba(120,95,60,${r() * 0.04})`
-      ctx.fillRect(r() * W, r() * H, 2, 2)
-    }
-    const gut = ctx.createLinearGradient(W / 2 - 60, 0, W / 2 + 60, 0)
-    gut.addColorStop(0, 'rgba(60,40,20,0)')
-    gut.addColorStop(0.5, 'rgba(60,40,20,0.28)')
-    gut.addColorStop(1, 'rgba(60,40,20,0)')
-    ctx.fillStyle = gut
-    ctx.fillRect(W / 2 - 60, 0, 120, H)
-    // swatches pinned on each page: 2 × 3 per page
-    const sw = 150
-    const sh = 118
-    let n = seed
-    for (const page of [0, 1]) {
-      const px = page * (W / 2) + 58
-      for (let row = 0; row < 3; row++)
-        for (let col = 0; col < 2; col++) {
-          const [motif, ink, ground] = PRINT_CELLS[n++ % PRINT_CELLS.length]
-          const x = px + col * (sw + 48) + (r() - 0.5) * 6
-          const y = 60 + row * (sh + 52) + (r() - 0.5) * 6
-          ctx.save()
-          ctx.translate(x + sw / 2, y + sh / 2)
-          ctx.rotate((r() - 0.5) * 0.04)
-          ctx.shadowColor = 'rgba(40,30,20,0.35)'
-          ctx.shadowBlur = 6
-          ctx.shadowOffsetY = 2
-          ctx.fillStyle = ground
-          ctx.fillRect(-sw / 2, -sh / 2, sw, sh)
-          ctx.shadowColor = 'transparent'
-          ctx.beginPath()
-          ctx.rect(-sw / 2, -sh / 2, sw, sh)
-          ctx.clip()
-          for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) drawMotif(ctx, motif, xx * 56, yy * 56, 48, ink, { rng: r, alpha: 0.85, voids: 0.2, mottle: 0.25 })
-          ctx.restore()
-          // pencil reference line under each swatch (illegible scribble, no text)
-          ctx.strokeStyle = 'rgba(70,60,50,0.4)'
-          ctx.lineWidth = 1.2
-          ctx.beginPath()
-          ctx.moveTo(x + 8, y + sh + 16)
-          for (let k = 0; k < 8; k++) ctx.lineTo(x + 14 + k * 9, y + sh + 16 + (k % 2 ? -2 : 2))
-          ctx.stroke()
-        }
-    }
-    return finish(cv)
+    return finish(paintBook(seed)[0])
   })
 }
 

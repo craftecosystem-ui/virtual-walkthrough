@@ -1,0 +1,265 @@
+# What a first visit waits for, on lines held back to a visitor's speed (scripts/look/way-in.mjs): this branch beside main, on the same
+# machine by turns. The museum's store is played by the door the browser goes through (scripts/look/slow.mjs), and in the second job it
+# lets nobody in, falls silent, lacks every file, or breaks off (that job alone: "only the store" in the commit's message). Everything long is
+# divided among machines, none busy for more than 20 minutes; the job "table" puts the figures together. Deploys nothing, needs no secrets.
+name: way in
+
+on:
+  push:
+    branches: [fast-files]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: way-in-${{ github.sha }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - if: always()
+        run: npm run lint
+      - if: always()
+        run: npm test
+      - if: always()
+        run: node scripts/deploy/files.mjs dry
+
+  store:
+    name: the store ${{ matrix.how }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        how: [answers, refuse, hang, missing, cut]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: |
+          node -e "import('./scripts/look/slow.mjs').then((m) => fs.writeFileSync('files.json', JSON.stringify({ at: m.STORE })))"
+          npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          (npx next start -p 3202 > start.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3202/ && break; sleep 1; done
+      - run: node scripts/look/store.mjs http://localhost:3202 ${{ matrix.how }}
+        env: { SOFT: '1' }
+      - if: matrix.how == 'missing'
+        run: node scripts/look/lost-work.mjs http://localhost:3202
+        env: { SOFT: '1' }
+
+  # with the keyboard alone; the menus on a phone, also from right to left; the texts on the walls in every language
+  page:
+    name: ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [keys, menus, words-on-walls, workers]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: npm ci
+      - run: |
+          npx next build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          (npx next start -p 3202 > start.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3202/ && break; sleep 1; done
+      - run: node scripts/look/${{ matrix.what }}.mjs http://localhost:3202
+        env: { SOFT: '1' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'page-${{ matrix.what }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  # the real store, the museum of today and this one, on a line the kernel holds back
+  line:
+    name: a line of ${{ matrix.rate }} Mbit/s, ${{ matrix.what }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        rate: [3, 16]
+        what: [beside live, without waiting]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: |
+          npm ci --no-audit --no-fund > /dev/null
+          npm run build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          cat files.json
+          (npx next start -H 0.0.0.0 -p 3202 > start.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3202/ && break; sleep 1; done
+          # what release checks look for on the live page
+          curl -s http://localhost:3202/gallery | grep -o 'd3rtt6mxyznwx8.cloudfront.net' | sort | uniq -c
+          wrong=0
+          if [ "$WHAT" = "without waiting" ]; then
+            EARLY=1 NAME="branch, without waiting" bash scripts/look/line.sh $RATE here:3202 medium || wrong=1
+          else
+            for k in 1 2; do
+              NAME=live bash scripts/look/line.sh $RATE https://hand-block-museum.vercel.app medium
+              NAME=branch bash scripts/look/line.sh $RATE here:3202 medium || wrong=1
+            done
+          fi
+          exit $wrong
+        env:
+          S3_PUBLIC_BASE_URL: 'https://d3rtt6mxyznwx8.cloudfront.net'
+          SOFT: '1'
+          RATE: ${{ matrix.rate }}
+          WHAT: ${{ matrix.what }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.what == 'without waiting'
+        with: { name: 'without-waiting-${{ matrix.rate }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+
+  # Direct3D without a graphics chip: its compiler works as on a visitor's Windows, and the picture is kept small
+  halts:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'no halts')
+    name: halts on Windows, ${{ matrix.tier }}, ${{ matrix.what }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [high, medium]
+        what: [beside main, once more, what the time goes on]
+        exclude: [{ tier: high, what: what the time goes on }]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: after }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: before }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm, cache-dependency-path: after/package-lock.json }
+      - run: |
+          for d in $([ "$WHAT" = "beside main" ] && echo before) after; do (cd $d && npm ci --no-audit --no-fund > /dev/null && npx next build > build.log 2>&1) || { tail -40 $d/build.log; exit 1; }; done
+          serve() { (cd $1 && npx next start -p $2 > start.log 2>&1 &); for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:$2/ && break; sleep 1; done; }
+          if [ "$WHAT" = "beside main" ]; then serve before 3201; fi
+          serve after 3202
+          cd after
+          # which function the opening spends its time in; the names are the build's short ones
+          if [ "$WHAT" = "what the time goes on" ]; then FIGURES= FEW= PROFILE=1 NAME=profile node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1; exit; fi
+          # without a graphics chip the first whole picture alone takes 1.1 s: more than that is a standstill of the museum's own making
+          # (31 December, High, this same job: 1.0 and 1.2 s here; the museum of that day stood still for 27.5 s after the door had opened)
+          wrong=0
+          LIMIT=1500 NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1 || wrong=1
+          if [ "$WHAT" = "beside main" ]; then NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER 0 1; fi
+          exit $wrong
+        env:
+          STATIC: '1'
+          WARP: '1'
+          FEW: '1'
+          FLIGHT: '1'
+          TIER: ${{ matrix.tier }}
+          WHAT: ${{ matrix.what }}
+          FIGURES: out/figures.jsonl
+          ROUND: ${{ matrix.what == 'once more' && '2' || '1' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'windows-${{ matrix.tier }}-${{ matrix.what }}', path: after/out, if-no-files-found: ignore, retention-days: 7 }
+
+  way-in:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'only the store')
+    name: ${{ matrix.tier }}, ${{ matrix.part }}, ${{ matrix.what }}
+    runs-on: macos-15
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 2 # the museums share five Macs
+      matrix: # a push asks for High on the quick lines, "Run workflow" for both qualities and the slow lines too
+        tier: ${{ fromJSON(github.event_name == 'push' && '["high"]' || '["high", "medium"]') }}
+        part: ${{ fromJSON(github.event_name == 'push' && '["quick"]' || '["quick", "slow"]') }}
+        what: [round 1, round 2, round 3, pictures of five rooms, pictures of four rooms]
+        # the rooms look the same whatever line their files came over
+        exclude: [{ part: slow, what: pictures of five rooms }, { part: slow, what: pictures of four rooms }]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: after }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { ref: main, path: before }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm, cache-dependency-path: after/package-lock.json }
+      - name: build and start both
+        env: { S3_PUBLIC_BASE_URL: 'https://d3rtt6mxyznwx8.cloudfront.net' }
+        run: |
+          for d in before after; do (cd $d && npm ci --no-audit --no-fund > /dev/null && npm run build > build.log 2>&1) || { tail -40 $d/build.log; exit 1; }; done
+          cat after/files.json
+          (cd before && npx next start -p 3201 > start.log 2>&1 &)
+          (cd after && npx next start -p 3202 > start.log 2>&1 &)
+          for p in 3201 3202; do for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
+      - run: |
+          before() { NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER "$@"; }
+          after() { NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER "$@"; }
+          case $WHAT in
+            round*)
+              # both museums by turns on one machine. The first visit on a fresh machine is far slower than any later one, whichever museum it
+              # is: so one to each that does not count, and in the second round this branch goes first
+              PLACES=atrium before 0 1; PLACES=atrium after 0 1
+              export ROUND=${WHAT#round } FIGURES=out/figures.jsonl
+              for line in $([ $PART = quick ] && echo 0 70/16 || echo 16 50/16); do
+                if [ $ROUND = 2 ]; then after $line 1; before $line 1; else before $line 1; after $line 1; fi
+              done ;;
+            *)
+              # today's museum twice: so much two visits differ anyway
+              case $WHAT in *five*) PLACES=atrium,reception,gallery-a,gallery-b,craft-court ;; *) PLACES=gallery-d,theatre,workshop,courtyard ;; esac
+              export PLACES wrong=0
+              ROUND=1 before 0 1 out/before; ROUND=1 after 0 1 out/after; ROUND=2 before 0 1 out/before
+              node scripts/look/same.mjs out/before out/after || wrong=1
+              case $WHAT in *four*) node scripts/look/fade.mjs http://localhost:3202 $TIER out/fade || wrong=1 ;; esac
+              exit $wrong ;;
+          esac
+        working-directory: after
+        env:
+          STATIC: '1'
+          FLIGHT: '1'
+          TIER: ${{ matrix.tier }}
+          PART: ${{ matrix.part }}
+          WHAT: ${{ matrix.what }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: 'way-in-${{ matrix.tier }}-${{ matrix.part }}-${{ matrix.what }}', path: after/out, if-no-files-found: ignore, retention-days: 7 }
+
+  stay:
+    if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'only the store')
+    name: does the picture last
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: |
+          npm ci --no-audit --no-fund > /dev/null
+          npm run build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          (npx next start -p 3202 > start.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3202/ && break; sleep 1; done
+          node scripts/look/stay.mjs high 90 2 http://localhost:3202 https://hand-block-museum.vercel.app
+        env: { S3_PUBLIC_BASE_URL: 'https://d3rtt6mxyznwx8.cloudfront.net' }
+
+  table:
+    if: always() && (github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'only the store'))
+    needs: [halts, way-in]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { path: all }
+      - run: |
+          mkdir mac windows
+          mv all/way-in-* mac/; mv all/windows-* windows/ || true
+          echo "Macs" | tee -a $GITHUB_STEP_SUMMARY; node scripts/look/table.mjs mac
+          echo "Windows without a graphics chip" | tee -a $GITHUB_STEP_SUMMARY; [ ! "$(ls windows)" ] || node scripts/look/table.mjs windows

@@ -3,6 +3,7 @@
  * garden bench. Plants are generic (no species implied).
  */
 import { useEffect, useMemo, useState } from 'react'
+import { FadeIn } from '../effects/FadeIn'
 import * as THREE from 'three'
 import { box, Builder, cyl, Parts, rbox, rng, useBuilt } from './kit'
 import { liquidMaterial, makeFoliageMaterial, makeSwayMaterial, useModelMaterials } from './modelMaterials'
@@ -170,7 +171,12 @@ export function DryingLine({ config }: ModelProps) {
   return (
     <group>
       <Parts parts={parts} materials={{ post: m.darkTimber, steel: m.blackSteel, rope: m.rope, peg: m.oak }} />
-      <mesh geometry={clothGeo} material={cloth.material} customDepthMaterial={cloth.depth} castShadow receiveShadow />
+      {/* no blank cloth in the place of the printed ones */}
+      {atlas && (
+        <FadeIn>
+          <mesh geometry={clothGeo} material={cloth.material} customDepthMaterial={cloth.depth} castShadow receiveShadow />
+        </FadeIn>
+      )}
     </group>
   )
 }

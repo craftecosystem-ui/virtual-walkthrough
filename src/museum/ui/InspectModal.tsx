@@ -4,7 +4,7 @@
  * Has its own <Canvas> (independent of the museum canvas) with a soft studio setup.
  */
 
-import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { loc, useLang, useT } from '../i18n'
 import { zoneName } from '../i18n/content'
 import { useFocusTrap } from '../a11y/focus'
@@ -24,6 +24,9 @@ import './InspectModal.css'
 type OrbitControlsImpl = ComponentRef<typeof OrbitControls>
 
 const FOV = 32
+/** The arrow keys turn the piece: round it, up. */
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }
+const STEP = Math.PI / 12
 const VIEW_DIR = new THREE.Vector3(0.55, 0.62, 1).normalize()
 
 interface Fit {
@@ -37,11 +40,14 @@ function StudioRig({
   resetToken,
   onInteract,
   autoRotate,
+  turnBy,
 }: {
   children: ReactNode
   resetToken: number
   onInteract: () => void
   autoRotate: boolean
+  /** For the arrow keys: turns the view round the piece, in radians. */
+  turnBy: RefObject<((round: number, up: number) => void) | null>
 }) {
   const camera = useThree((s) => s.camera) as THREE.PerspectiveCamera
   const scene = useThree((s) => s.scene)
@@ -69,6 +75,18 @@ function StudioRig({
     },
     [camera],
   )
+
+  useEffect(() => {
+    turnBy.current = (round, up) => {
+      const c = controls.current
+      if (!c) return
+      if (round) c.setAzimuthalAngle(c.getAzimuthalAngle() + round)
+      if (up) c.setPolarAngle(THREE.MathUtils.clamp(c.getPolarAngle() - up, 0.05, c.maxPolarAngle))
+    }
+    return () => {
+      turnBy.current = null
+    }
+  }, [turnBy])
 
   // measure bounds each frame (cheap: geometry bounding boxes); refit when they change
   useFrame(() => {
@@ -191,7 +209,10 @@ export function InspectModal() {
   const dialogRef = useRef<HTMLDivElement>(null)
   const t = useT()
   const lang = useLang()
-  useFocusTrap(dialogRef, !!inspecting, { autoFocus: false })
+  const turnBy = useRef<((round: number, up: number) => void) | null>(null)
+  // only once it stands: the first time `inspecting` is said there is nothing yet to keep the focus in
+  const stands = !!inspecting && !!shown
+  useFocusTrap(dialogRef, stands, { autoFocus: false })
 
   // open / close with a short fade-out
   useEffect(() => {
@@ -215,18 +236,25 @@ export function InspectModal() {
   const close = useCallback(() => inspect(null), [inspect])
 
   useEffect(() => {
-    if (!inspecting) return
+    if (!stands) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         e.preventDefault()
         e.stopPropagation()
         close()
+        return
       }
+      const way = ARROWS[e.key]
+      if (!way || e.ctrlKey || e.metaKey || e.altKey) return
+      e.preventDefault()
+      e.stopPropagation()
+      setAutoRotate(false)
+      turnBy.current?.(way[0] * STEP, way[1] * STEP)
     }
     window.addEventListener('keydown', onKey, true)
     closeBtn.current?.focus({ preventScroll: true })
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [inspecting, close])
+  }, [stands, close])
 
   if (!shown) return null
   const ex = shown.type === 'exhibit' ? shown.ex : null
@@ -258,7 +286,7 @@ export function InspectModal() {
       onKeyDown={(e) => e.stopPropagation()}
       onWheel={(e) => e.stopPropagation()}
     >
-      <div className="inspect-stage">
+      <div className="inspect-stage" tabIndex={0} role="group" aria-label={`${title}. ${t('inspect.hint')}`}>
         <Canvas
           className="inspect-canvas"
           // PCF ('percentage'): three r186 removed PCFSoftShadowMap, which a bare `shadows` asks for.
@@ -270,7 +298,7 @@ export function InspectModal() {
           camera={{ fov: FOV, near: 0.005, far: 20, position: [0.25, 0.3, 0.45] }}
         >
           <StudioLights />
-          <StudioRig resetToken={resetToken} autoRotate={autoRotate} onInteract={() => setAutoRotate(false)}>
+          <StudioRig resetToken={resetToken} autoRotate={autoRotate} onInteract={() => setAutoRotate(false)} turnBy={turnBy}>
             {ex ? (
               <Artifact3D exhibit={ex} />
             ) : obj ? (
@@ -295,7 +323,9 @@ export function InspectModal() {
           </button>
           <ARButton inspectId={inspecting} title={title} />
         </div>
-        <p className="inspect-hint">{t('inspect.hint')}</p>
+        <p className="inspect-hint">
+          {t('inspect.hint')} <span dir="ltr">· ← → ↑ ↓</span>
+        </p>
       </div>
 
       <aside className="inspect-info">

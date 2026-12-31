@@ -13,7 +13,8 @@
 import { useThree } from '@react-three/fiber'
 import { useContext, useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
-import { drawMotif, hashString, mulberry32, paintCottonGround } from '../exhibits/motifs'
+import { hashString, mulberry32, paintCottonGround } from '../exhibits/motifs'
+import { copyOnto, painted } from '../materials/paintings'
 import { DYES } from '../studio/palette'
 import { DESIGN_H, DESIGN_W } from '../studio/printEngine'
 import { inWords, translate, useLang, type Lang } from '../i18n'
@@ -73,34 +74,25 @@ function addBlock(b: Builder, p: V3, w: number, d: number, rotY: number) {
 /* Demo cloth (before the visitor prints)                              */
 /* ------------------------------------------------------------------ */
 
-const demos = new Map<Lang, HTMLCanvasElement>()
-/** `done` is called when the words are painted again in the letters of the language. */
-function demoCloth(lang: Lang, done?: () => void): HTMLCanvasElement {
+const demos = new Map<Lang, { cv: HTMLCanvasElement; tell: Set<() => void> }>()
+/** `done` is called when the cloth is painted, and when its words are painted again in the letters of the language. */
+function demoCloth(lang: Lang, done: () => void): HTMLCanvasElement {
   const have = demos.get(lang)
-  if (have) return have
+  if (have) {
+    have.tell.add(done)
+    return have.cv
+  }
   const cv = document.createElement('canvas')
   cv.width = DESIGN_W / 2
   cv.height = DESIGN_H / 2
-  const g = cv.getContext('2d')!
-  const r = mulberry32(hashString('studio-demo'))
-  paintCottonGround(g, cv.width, cv.height, '#ece2cc', r, { threadPx: 1, unevenness: 0.6, noise: 4 })
-  // a few trial impressions in one corner, the rest of the cloth left for the visitor
-  const s = 64
-  const pts: [number, number][] = [
-    [70, 70],
-    [138, 70],
-    [206, 70],
-    [104, 138],
-    [172, 138],
-    [70, 206],
-  ]
-  for (const [x, y] of pts)
-    drawMotif(g, 'rosette', x, y, s, '#27406b', { composite: 'multiply', alpha: 0.82 + r() * 0.12, rng: r, voids: 0.4, mottle: 0.45, grain: 0.3, bleed: 0.4, rotation: (r() - 0.5) * 0.02 })
-  const x = cv.width * 0.62
-  const y = cv.height * 0.56
-  const bare = g.getImageData(0, y - 60, cv.width, 120)
-  paint(lang, () => {
-    g.putImageData(bare, 0, y - 60)
+  const tell = new Set([done])
+  let bare: CanvasImageSource | null = null
+  const words = () => {
+    if (!bare) return
+    copyOnto(cv, bare, false)
+    const g = cv.getContext('2d')!
+    const x = cv.width * 0.62
+    const y = cv.height * 0.56
     g.save()
     brush(g, lang)
     g.textAlign = 'center'
@@ -111,9 +103,14 @@ function demoCloth(lang: Lang, done?: () => void): HTMLCanvasElement {
     middled(g, translate(lang, 'print.begin'), x, y + 26, 13, (px) => `500 ${px}px ${readIn(lang)}`, cv.width * 0.72, 24)
     space(g, 0)
     g.restore()
-    done?.()
+    tell.forEach((t) => t())
+  }
+  paint(lang, words)
+  void painted('demo', [cv.width, cv.height], ({ pictures }) => {
+    bare = pictures[0]
+    words()
   })
-  demos.set(lang, cv)
+  demos.set(lang, { cv, tell })
   return cv
 }
 
@@ -152,18 +149,23 @@ export function PrintStudioTable({ config }: ModelProps) {
   const hasDesign = useStudio((s) => s.ops.length > 0)
 
   const tex = useMemo(() => {
-    const t = new THREE.CanvasTexture(designCanvas())
+    // its cloth is laid on below: a design of nothing would be painted for nothing
+    const t = new THREE.CanvasTexture(document.createElement('canvas'))
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
     return t
   }, [])
   useEffect(() => {
-    const src = hasDesign ? designCanvas() : demoCloth(lang, () => void (tex.needsUpdate = true))
+    let here = true
+    const src = hasDesign ? designCanvas() : demoCloth(lang, () => void (here && (tex.needsUpdate = true)))
     if (tex.image !== src) {
       tex.image = src
       tex.dispose() // new size → reallocate
     }
     tex.needsUpdate = true
+    return () => {
+      here = false
+    }
   }, [tex, hasDesign, version, lang])
   useEffect(() => () => tex.dispose(), [tex])
 
