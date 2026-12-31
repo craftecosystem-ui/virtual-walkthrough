@@ -101,6 +101,47 @@ function compileAlone(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE
   }
 }
 
+/**
+ * The programs that draw the shadows. `gl.compile` leaves them out: three.js asks for each with the first shadow it draws, and the page waits
+ * for it at a standstill, up to two seconds. So the same ones are asked for beforehand, with materials as three.js makes them for that
+ * (getDepthMaterial in WebGLShadowMap.js); it then finds them built. They stay until `dispose`.
+ */
+class ShadowPrograms {
+  readonly waiting = new Set<THREE.Material>()
+  private readonly own = new Map<string, THREE.Material>()
+  private readonly target = new THREE.WebGLRenderTarget(16, 16)
+  ask(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, o: Drawable) {
+    if (!o.castShadow) return
+    const { fog } = scene
+    const worn = o.material
+    // a shadow is drawn without the scene's fog, into a buffer of its own
+    scene.fog = null
+    try {
+      for (const m of materialsOf(o) as THREE.MeshStandardMaterial[]) {
+        const i = o as THREE.InstancedMesh
+        const kind = [o.customDepthMaterial?.uuid, i.isInstancedMesh, !!i.instanceColor, (o as THREE.SkinnedMesh).isSkinnedMesh, m.side, m.wireframe, m.alphaTest > 0, !!m.alphaMap, m.map ? m.map.channel : '', !!m.displacementMap, Object.keys(o.geometry.attributes).filter((a) => /normal|uv|color/.test(a))].join()
+        if (this.own.has(kind)) continue
+        const depth = o.customDepthMaterial ?? new THREE.MeshDepthMaterial({ side: m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide), wireframe: m.wireframe, alphaTest: m.alphaTest, alphaMap: m.alphaMap, map: m.map, displacementMap: m.displacementMap })
+        this.own.set(kind, depth)
+        o.material = depth
+        compileAlone(gl, scene, camera, this.target, o).forEach((d) => this.waiting.add(d))
+      }
+    } finally {
+      o.material = worn
+      scene.fog = fog
+    }
+  }
+  /** Are all that were asked for built? */
+  ready(gl: THREE.WebGLRenderer) {
+    for (const m of this.waiting) if (programOf(gl, m)?.isReady() !== false) this.waiting.delete(m)
+    return !this.waiting.size
+  }
+  dispose() {
+    this.target.dispose()
+    for (const [kind, m] of this.own) if (kind.startsWith(',')) m.dispose()
+  }
+}
+
 /** Waits until these have their programs, without holding the page up. False: given up. */
 async function built(gl: THREE.WebGLRenderer, waiting: Set<THREE.Material>, cancelled: () => boolean) {
   while (waiting.size) {
@@ -174,6 +215,7 @@ const isNew = (gl: THREE.WebGLRenderer, p: THREE.Texture) => p.version > 0 && (g
 class Ahead {
   /** What has been drawn once: the last round leaves it out. */
   readonly drawn = new Set<string>()
+  readonly shadows = new ShadowPrograms()
   private readonly asked = new Set<string>()
   private under = ''
   /** One round. False: given up. */
@@ -186,21 +228,20 @@ class Ahead {
     if (under !== this.under) this.asked.clear()
     this.under = under
     const pause = breather()
-    const fresh: Drawable[] = []
+    const fresh = new Map<Drawable, string>()
     scene.traverse((o) => {
       if (!isDrawable(o)) return
       const key = `${o.receiveShadow}${(o as THREE.InstancedMesh).isInstancedMesh}${!!(o as THREE.InstancedMesh).instanceColor}${Object.keys((o.geometry as THREE.BufferGeometry | undefined)?.attributes ?? {})}`
       let first = false
-      for (const m of materialsOf(o)) {
-        const kind = `${m.uuid}|${m.version}|${key}`
-        if (!this.asked.has(kind)) first = true
-        this.asked.add(kind)
-      }
-      if (first) fresh.push(o)
+      for (const m of materialsOf(o)) if (!this.asked.has(`${m.uuid}|${m.version}|${key}`)) first = true
+      if (first) fresh.set(o, key)
     })
-    for (const o of fresh) {
+    for (const [o, key] of fresh) {
       if (cancelled()) return false
       compileAlone(gl, scene, camera, target, o)
+      this.shadows.ask(gl, scene, camera, o)
+      // only now: asking for the program of a glass pane counts its version up
+      for (const m of materialsOf(o)) this.asked.add(`${m.uuid}|${m.version}|${key}`)
       await pause()
     }
     const { draws, pictures } = withZonesVisible(null, () => whatIsDrawn(gl, scene))
@@ -210,8 +251,8 @@ class Ahead {
       gl.initTexture(p)
       await pause()
     }
-    // the programs of the shadows are asked for by the first draw, which waits for them at a standstill: behind all others in the queue that
-    // took nine seconds. So nothing is drawn before the queue is empty
+    // a draw waits at a standstill for a program that is still being built, behind all others in the queue
+    if (!this.shadows.ready(gl)) return true
     for (const o of draws.values()) if (!materialsOf(o).every((m) => programOf(gl, m)?.isReady())) return true
     const own = camera.clone()
     for (const [key, o] of draws) {
@@ -316,7 +357,7 @@ export function Precompile() {
       let seen = -1
       let begun = 0
       for (;;) {
-        if (cancelled) return void target?.dispose()
+        if (cancelled) return void (target?.dispose(), ahead.shadows.dispose())
         const p = useProgress.getState()
         const elapsed = performance.now() - start
         near = preparation.early && nearIsHere() ? near + 1 : 0
@@ -334,12 +375,23 @@ export function Precompile() {
       }
       files.open()
       await sleep(300) // let Suspense commits and canvas typography settle
-      if (cancelled) return void target?.dispose()
+      if (cancelled) return void (target?.dispose(), ahead.shadows.dispose())
       // for scripts/look/way-in.mjs: from here to the door the opening screen has to stay lively
       performance.mark('museum-prepares')
       try {
         if (isWebGPU()) await withZonesVisible(null, () => gl.compileAsync(scene, get().camera))
         else if (!(await buildPrograms(gl, scene, get().camera, target, () => cancelled))) return
+        if (!isWebGPU()) {
+          const ask = breather()
+          const casters: Drawable[] = []
+          scene.traverse((o) => void (isDrawable(o) && o.castShadow && casters.push(o)))
+          for (const o of casters) {
+            if (cancelled) return
+            ahead.shadows.ask(gl, scene, get().camera, o)
+            await ask()
+          }
+          if (!(await built(gl, ahead.shadows.waiting, () => cancelled))) return
+        }
         if (target && !(await buildPasses(gl, target, () => cancelled))) return
         if (!isWebGPU()) {
           performance.mark('museum-programs')
@@ -371,6 +423,7 @@ export function Precompile() {
         console.warn('[museum] async shader compile failed; falling back to on-demand compile', err)
       } finally {
         target?.dispose()
+        ahead.shadows.dispose()
       }
       if (!cancelled) setSceneCompiled(true)
     })()
