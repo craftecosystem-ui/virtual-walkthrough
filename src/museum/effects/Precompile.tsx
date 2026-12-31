@@ -199,6 +199,19 @@ async function buildPasses(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTar
   return built(gl, waiting, cancelled)
 }
 
+/**
+ * A film that begins to run wears another program than its still: three.js reads a moving picture's colours in the shader. Nothing in the scene
+ * has that program before the first film runs, in the middle of the flight, and the page stood still for it for up to two seconds.
+ * The screens (media/VideoScreen.tsx) then find it built; the material stays, or the program would go with it.
+ */
+let film: THREE.Mesh | null = null
+function filmSheet() {
+  if (film) return film
+  const map = new THREE.VideoTexture(document.createElement('video'))
+  map.colorSpace = THREE.SRGBColorSpace
+  return (film = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide, map })))
+}
+
 /** One drawable for each distinct draw, and every picture they wear. */
 function whatIsDrawn(gl: THREE.WebGLRenderer, scene: THREE.Scene) {
   const draws = new Map<string, Drawable>()
@@ -407,6 +420,8 @@ export function Precompile() {
           }
           if (!(await built(gl, ahead.shadows.waiting, () => cancelled))) return
         }
+        const sheet = filmSheet()
+        if (!isWebGPU() && !(await built(gl, compileAlone(gl, scene, get().camera, target, sheet) as Set<THREE.Material>, () => cancelled))) return
         if (target && !(await buildPasses(gl, target, () => cancelled))) return
         if (!isWebGPU()) {
           performance.mark('museum-programs')
@@ -430,6 +445,12 @@ export function Precompile() {
             k += n
             n = performance.now() - t < STRETCH / 4 ? Math.min(8, n * 2) : 1
             await pause()
+          }
+          scene.add(sheet)
+          try {
+            drawOnce(gl, scene, camera, target, new Set([sheet]))
+          } finally {
+            scene.remove(sheet)
           }
           performance.mark('museum-prepared')
           requestShadowRefresh()
