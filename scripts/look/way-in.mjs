@@ -1,6 +1,8 @@
 /**
  * What a first visit waits for: from the address to "Enter", with a browser that has never been here, then a round through the rooms.
  *   node scripts/look/way-in.mjs <base> <tier> <line, see slow.mjs> [rounds] [outDir: pictures of the rooms]
+ * ROUND=2: the number of the first round, where every round is a run of its own. FIGURES=<file>: every round is noted there, and the table of all
+ * rounds so far is printed after each, so that a job that is cut off has said what it knew.
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -169,6 +171,7 @@ async function visit(round) {
     console.log(`   programs: ${prepared.length} prepared, ${built.size} at the door (${[...built.values()].filter((p) => !prepared.includes(p[0])).map((p) => p[1]).join(', ')}), ${late.length} built later${late.length ? `: ${late.map((p) => p[1]).join(', ')}` : ''}`)
     r.haltAfter = await page.evaluate((from) => Math.max(0, ...window.__long.filter((l) => l[0] > from).map((l) => l[1])), inside)
     const early = await page.evaluate((from) => window.__frames.filter((l) => l[0] + l[1] > from && l[0] < from + 30000).reduce((n, l) => n + l[1], 0), inside)
+    r.sum = ready + early / 1000
     const marks = await page.evaluate(() => ['museum-prepares', 'museum-programs', 'museum-pictures', 'museum-prepared'].map((m) => performance.getEntriesByName(m).at(-1)?.startTime).map((m) => (m ? (m / 1000).toFixed(1) : '-')).join(', '))
     console.log(`   made ready: begun, programs built, pictures on the card, all drawn once, after ${marks} s`)
     console.log(`   "Enter" and all halts over 0.3 s in the 30 s after it, together: ${(ready + early / 1000).toFixed(1)} s (${(early / 1000).toFixed(1)} s of halts)`)
@@ -191,7 +194,23 @@ async function visit(round) {
 /** LIMIT=1000: so many milliseconds the opening screen may stand still while the museum is made ready. */
 const LIMIT = Number(process.env.LIMIT) || Infinity
 const all = []
-for (let k = 1; k <= +rounds; k++) all.push(await visit(k))
+/** The middle of all rounds of each kind, from the file they share. */
+function soFar(r) {
+  fs.mkdirSync(path.dirname(process.env.FIGURES), { recursive: true })
+  fs.appendFileSync(process.env.FIGURES, `${JSON.stringify({ what: process.env.NAME, line, ready: r.ready, last: r.last, sum: r.sum, before: r.haltBefore / 1000, after: r.haltAfter / 1000 })}\n`)
+  const kinds = new Map()
+  for (const l of fs.readFileSync(process.env.FIGURES, 'utf8').trim().split('\n').map((l) => JSON.parse(l))) kinds.set(`${l.line} | ${l.what}`, [...(kinds.get(`${l.line} | ${l.what}`) ?? []), l])
+  const mid = (list, of) => list.map((l) => l[of]).sort((a, b) => a - b)[list.length >> 1].toFixed(1)
+  const each = (list, of) => list.map((l) => l[of].toFixed(1)).join(', ')
+  console.log('\nso far (the middle; each round in brackets)\n| line | what | "Enter" | with the halts of the next 30 s | last file | longest halt before | in the rooms |\n|---|---|---|---|---|---|---|')
+  for (const [k, list] of kinds) console.log(`| ${k} | ${mid(list, 'ready')} (${each(list, 'ready')}) | ${mid(list, 'sum')} (${each(list, 'sum')}) | ${mid(list, 'last')} | ${mid(list, 'before')} | ${mid(list, 'after')} |`)
+}
+const FIRST = Number(process.env.ROUND) || 1
+for (let k = FIRST; k < FIRST + +rounds; k++) {
+  const r = await visit(k)
+  all.push(r)
+  if (process.env.FIGURES) soFar(r)
+}
 if (all.some((r) => LIMIT < Infinity && !(r.preparing !== null && r.preparing <= LIMIT))) {
   console.log(`WRONG the opening screen stood still for more than ${LIMIT} ms while the museum was made ready, or the door opened before that was done`)
   process.exitCode = 1

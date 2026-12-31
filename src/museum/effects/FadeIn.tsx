@@ -26,8 +26,7 @@ function arrive(piece: THREE.Object3D, get: () => RootState): () => void {
     }
     if (over) return
     piece.visible = true
-    requestShadowRefresh(2)
-    end = fade(piece)
+    end = fade(piece, undefined, () => requestShadowRefresh(2))
     setTimeout(() => end(), FADE_MS + 100)
   }, 50)
   return () => {

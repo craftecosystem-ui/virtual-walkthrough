@@ -5,7 +5,7 @@ name: way in
 
 on:
   push:
-    branches: [fast-files]
+    branches: [fast-files, try-points]
   workflow_dispatch:
 
 permissions:
@@ -53,6 +53,9 @@ jobs:
           (npx next start -p 3202 > start.log 2>&1 &)
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3202/ && break; sleep 1; done
       - run: node scripts/look/store.mjs http://localhost:3202 ${{ matrix.how }}
+        env: { SOFT: '1' }
+      - if: matrix.how == 'missing'
+        run: node scripts/look/lost-work.mjs http://localhost:3202
         env: { SOFT: '1' }
 
   # the real store, the museum of today and this one, on a line the kernel holds back
@@ -157,9 +160,16 @@ jobs:
           (cd after && npx next start -p 3202 > start.log 2>&1 &)
           for p in 3201 3202; do for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
       - run: |
-          for line in $([ $PART = quick ] && echo 70/16 0 || echo 16 50/16); do
-            NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER $line 3 out/before
-            NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER $line 3 out/after
+          # by turns, and the pictures of the rooms on one line only: a round with them takes six minutes, one without a minute and a half.
+          # It ends by itself before its time is up, with the table of what was measured
+          lines=$([ $PART = quick ] && echo 0 70/16 || echo 16 50/16) first=${lines%% *}
+          export ROUND; for ROUND in 1 2 3; do
+            for line in $lines; do
+              [ $SECONDS -gt 2500 ] && { echo "no time for another pair"; break 2; }
+              shots=; if [ $line = $first ] && [ $ROUND -lt 3 ]; then shots=out; fi
+              NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER $line 1 ${shots:+out/before}
+              NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER $line 1 ${shots:+out/after}
+            done
           done
           node scripts/look/same.mjs out/before out/after
         working-directory: after
@@ -168,6 +178,7 @@ jobs:
           FLIGHT: '1'
           TIER: ${{ matrix.tier }}
           PART: ${{ matrix.part }}
+          FIGURES: out/figures.jsonl
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'way-in-${{ matrix.tier }}-${{ matrix.part }}', path: after/out, if-no-files-found: ignore, retention-days: 7 }

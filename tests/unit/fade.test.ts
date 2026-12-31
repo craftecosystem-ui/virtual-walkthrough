@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import * as THREE from 'three'
-import { fade, FADE_MS } from '../../src/museum/effects/fade'
+import { fade, FADE_MS, SHADOW_MS } from '../../src/museum/effects/fade'
 
 const material = new THREE.MeshStandardMaterial()
 const known = { __version: material.version }
@@ -20,7 +20,9 @@ test('the card mixes it, the material keeps its version and is as before after e
   const other = new THREE.Mesh(new THREE.BoxGeometry(), material)
   const end = fade(piece, () => t)
   t = FADE_MS / 4
-  assert.deepEqual(draw(piece), { blending: THREE.CustomBlending, share: 0.25, transparent: false })
+  const quarter = draw(piece)
+  assert.deepEqual([quarter.blending, quarter.transparent], [THREE.CustomBlending, false])
+  assert.ok(quarter.share > 0.4 && quarter.share < 0.5, 'as the eye sees it, not as light adds up')
   assert.equal(material.version, known.__version)
   assert.deepEqual([material.blending, material.blendSrc, material.blendDst, material.blendAlpha], [THREE.NormalBlending, THREE.SrcAlphaFactor, THREE.OneMinusSrcAlphaFactor, 0])
   assert.equal(draw(other).blending, THREE.NormalBlending)
@@ -36,4 +38,24 @@ test('a material changed meanwhile gets the program of a solid one', () => {
   material.needsUpdate = true
   assert.equal(draw(piece).blending, THREE.NormalBlending)
   end()
+})
+test('its shadow comes with it, once, and is kept when it goes meanwhile', () => {
+  let t = 0
+  let asked = 0
+  const piece = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial())
+  const plain = new THREE.Mesh(new THREE.BoxGeometry(), material)
+  piece.castShadow = true
+  piece.add(plain)
+  const end = fade(piece, () => t, () => asked++)
+  draw(piece)
+  assert.equal(piece.castShadow, false, 'nothing is seen yet')
+  t = SHADOW_MS
+  draw(piece)
+  draw(piece)
+  assert.deepEqual([piece.castShadow, plain.castShadow, asked], [true, false, 1])
+  end()
+  assert.equal(asked, 1)
+  const again = fade(piece, () => t)
+  again()
+  assert.equal(piece.castShadow, true)
 })

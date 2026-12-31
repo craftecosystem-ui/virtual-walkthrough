@@ -257,12 +257,12 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
   return (
     <group>
       <group position={place.position} rotation={[0, place.rotationY, 0]}>
-        <group onClick={onClick} onDoubleClick={onDoubleClick} onPointerOver={onOver} onPointerOut={onOut}>
-          <FadeIn inRoom>
+        <FadeIn inRoom>
+          <group onClick={onClick} onDoubleClick={onDoubleClick} onPointerOver={onOver} onPointerOut={onOut}>
             <ArtworkFrame layout={layout} frame={frame} texture={res.texture} full={full} hovered={hovered} />
-          </FadeIn>
-        </group>
-        {config.label !== false && side !== 'none' && <WallLabel config={config} position={labelPos} size={labelSize} />}
+          </group>
+          {config.label !== false && side !== 'none' && <WallLabel config={config} position={labelPos} size={labelSize} />}
+        </FadeIn>
       </group>
       {spot && <TrackSpot position={spot.mount} target={spot.target} intensity={spot.intensity} angle={spot.angle} works={[{ type: 'artworks', id: config.id }]} />}
     </group>
