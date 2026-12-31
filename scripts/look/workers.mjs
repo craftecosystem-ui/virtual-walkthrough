@@ -11,13 +11,17 @@ let bad = 0
 try {
   const page = await browser.newPage()
   const found = new Set()
-  page.on('workercreated', (w) => found.add(w.url()))
+  await page.exposeFunction('__made', (u) => void found.add(u))
+  await page.evaluateOnNewDocument(() => {
+    const Plain = window.Worker
+    window.Worker = class extends Plain { constructor(u, o) { super(u, o); window.__made(new URL(u, location.href).href) } }
+  })
   await page.goto(`${base}/gallery?static&noanalytics&noarrival&quality=low`, { waitUntil: 'domcontentloaded', timeout: 240000 })
   for (let k = 0; k < 120 && found.size < 2; k++) await sleep(500)
   await sleep(3000)
   await page.close()
   const own = [...found].filter((u) => u.includes('#params='))
-  console.log(`${own.length} kinds of worker`)
+  console.log(`${own.length} kinds of worker:\n${own.map((u) => u.slice(0, 400)).join('\n')}`)
   const plain = own.map((u) => u.replace(/\?w=\w+/, ''))
   const files = own.map((u) => u.split('#')[0])
   const ask = async (addresses) => {
@@ -27,7 +31,7 @@ try {
     const said = await p.evaluate((all) => Promise.all(all.map((u) => new Promise((say) => {
       const w = new Worker(u, { type: 'module' })
       w.onmessage = (e) => (say(String(e.data)), w.terminate())
-      w.onerror = () => say('broke')
+      w.onerror = (e) => say(`broke: ${e.message} ${e.filename}`)
       setTimeout(() => say('nothing'), 15000)
     }))), addresses)
     await context.close()
