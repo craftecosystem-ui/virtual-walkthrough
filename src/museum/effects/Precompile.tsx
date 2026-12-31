@@ -336,19 +336,18 @@ async function cardIsDone(gl: THREE.WebGLRenderer) {
  * in its first picture, which it then drew at full size for the first time, and all stood still. So every piece is drawn into the very buffer of
  * the pictures, some at a time, and then the whole picture once.
  */
-async function rehearse(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, cancelled: () => boolean) {
+async function rehearse(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, composer: NonNullable<typeof after.current>, cancelled: () => boolean) {
   const pieces: Drawable[] = []
   withZonesVisible(null, () => scene.traverseVisible((o) => void (isDrawable(o) && pieces.push(o))))
-  const buffer = after.current?.inputBuffer ?? null
   for (let k = 0; k < pieces.length; k += 100) {
     if (cancelled()) return
-    drawOnce(gl, scene, camera, buffer, new Set(pieces.slice(k, k + 100)))
+    drawOnce(gl, scene, camera, composer.inputBuffer, new Set(pieces.slice(k, k + 100)))
     preparation.steps++
     await cardIsDone(gl)
   }
   if (cancelled()) return
   gl.shadowMap.needsUpdate = true
-  withZonesVisible(null, () => (after.current ? after.current.render(0) : gl.render(scene, camera)))
+  withZonesVisible(null, () => composer.render(0))
   await cardIsDone(gl)
 }
 
@@ -485,7 +484,8 @@ export function Precompile() {
             scene.remove(sheet)
           }
           performance.mark('museum-drawn')
-          await rehearse(gl, scene, camera, () => cancelled)
+          // with post-processing alone (High, Ultra): there it is proven; on Medium it took 6 s without a graphics chip, and nothing was seen to be won
+          if (after.current) await rehearse(gl, scene, camera, after.current, () => cancelled)
           if (cancelled) return
           performance.mark('museum-prepared')
           requestShadowRefresh()
