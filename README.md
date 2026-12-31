@@ -311,7 +311,7 @@ flowchart TB
 | `deploy.yml` | push to `main`, pull requests, dispatch | typecheck, lint and unit tests; on `main` whether [every large file is in the museums' store](docs/BACKEND.md#the-large-files); a look whether the opening screen rests and opens at the first click; production migrations, a prebuilt Vercel deploy and a smoke test on `main`; a preview deploy per pull request. Pushes that change only Markdown or `docs/` skip it. |
 | `ci.yml` | pull requests, dispatch | unit tests again with a Postgres 17 service, so the query-count tests check real SQL; the opening screen in six languages (`entry.yml`); visual regression once baselines are committed in `tests/visual/baseline` |
 | `look.yml` | branches `check/…` | types, lint and tests, and on a Mac with a graphics chip whether the picture holds still, beside `main` |
-| `way-in.yml` | branch `fast-files`, dispatch | what a first visit waits for on slow and quick lines, beside `main`; the museum with its store refusing, silent, lacking files or breaking off; standstills on Windows |
+| `way-in.yml` | branch `fast-files`, dispatch | what a first visit waits for on slow and quick lines, beside `main`; the museum with its store refusing, silent, lacking files or breaking off; standstills on Windows; the keyboard alone, the menus on a phone, the texts on the walls in every language, the workers |
 | `fit.yml` | branches `fit/…` | the loading screen in every window size and language |
 | `readme-check.yml` | README, `docs/` or kit changes | kit assets match `kit.json`, SVG safety rules, xmllint, image budgets, every mermaid block renders, GitHub renders the Markdown, preview PNGs |
 | CodeQL | default setup | code scanning on every push |
