@@ -119,6 +119,25 @@ try {
   await page.keyboard.press('h')
   await sleep(700)
   ok(await page.evaluate(() => /PageUp/.test(document.querySelector('.ui-help')?.textContent ?? document.body.textContent)), 'the help names the keys')
+
+  // less motion: no film starts by itself
+  const calm = await browser.newPage()
+  await calm.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'reduce' }])
+  await calm.evaluateOnNewDocument(blind)
+  await calm.evaluateOnNewDocument(() => {
+    window.__films = []
+    const make = document.createElement.bind(document)
+    document.createElement = (...a) => { const e = make(...a); if (String(a[0]).toLowerCase() === 'video') window.__films.push(e); return e }
+  })
+  await calm.goto(`${base}/gallery?static&noanalytics&noarrival&autostart&quality=low&lang=en`, { waitUntil: 'domcontentloaded', timeout: 240000 })
+  await calm.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.store.getState().sceneCompiled, { timeout: 400000, polling: 250 })
+  await sleep(6000)
+  const films = () => calm.evaluate(() => [window.__films.length, window.__films.filter((f) => !f.paused).length])
+  const [there, going] = await films()
+  ok(there > 0 && going === 0, `with less motion none of ${there} films plays by itself (${going} do)`)
+  await calm.evaluate(() => window.dispatchEvent(new CustomEvent('museum:video_toggle', { detail: { id: 'welcome-film' } })))
+  await sleep(4000)
+  ok((await films())[1] === 1, 'one started by the visitor plays on')
 } finally {
   await browser.close()
 }

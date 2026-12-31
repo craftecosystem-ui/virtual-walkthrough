@@ -469,6 +469,8 @@ function wantsToPlay(cfg: VideoConfig, m: Media, center: Vec3): boolean {
   const inZone = cfg.zone ? zoneAt(visitor.x, visitor.z)?.id === cfg.zone : false
   const near = d <= (cfg.activationDistance ?? (cfg.zone ? 0 : 10))
   const present = inZone || near
+  // who wants less motion starts a film themselves: until then it stands on its first picture with the sign for playing
+  if (st.reducedMotion && cfg.playback !== 'click' && !m.userPlay) return false
   if (cfg.playback === 'always') return !m.userPaused
   if (cfg.playback === 'click') {
     if (!present && d > (cfg.activationDistance ?? 12)) m.userPlay = false
@@ -476,6 +478,7 @@ function wantsToPlay(cfg: VideoConfig, m: Media, center: Vec3): boolean {
   }
   if (!present) {
     m.userPaused = false
+    m.userPlay = false
     return false
   }
   return !m.userPaused
@@ -669,7 +672,8 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
 
   const playingNow = !!m.el && !m.el.paused
   const glyphSize = Math.min(0.3, Math.max(0.12, W * 0.035))
-  const glyph = hovered && m.status !== 'failed' ? (playingNow ? glyphTextures().pause : glyphTextures().play) : null
+  const still = useMuseum((s) => s.reducedMotion) && !playingNow
+  const glyph = (hovered || still) && m.status !== 'failed' ? (playingNow ? glyphTextures().pause : glyphTextures().play) : null
   const spill = (cfg.lightSpill ?? cfg.screen === 'curved') && preset.areaLights
 
   const b = cfg.screen === 'led-wall' ? 0.04 : 0.028

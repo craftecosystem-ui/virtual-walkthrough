@@ -16,7 +16,8 @@ const MOMENTS = [0, 75, 150, 225, 300, 450, 600]
 /** the file, and x, z, compass heading, pitch: straight before the work */
 const WORKS = { 'balotra-madder-medallion': [-26.4, -27.4, 270, 2], 'balotra-indigo-chaupar': [-14.9, -27, 90, 2] }
 /** left, top, width, height in the picture of 1920 x 912: the cloth, the pale board around it, the label, the wall above */
-// the lamp above lights up by itself a little later (lighting/SpotPool.tsx): the last moment is not quite the end
+/** So much of the way a work has come at the last moment: 0.93 was measured, the rest is the lamp above it, which lights up by itself a little later (lighting/SpotPool.tsx) */
+const ENOUGH = 0.85
 const PLACES = { cloth: [810, 280, 300, 300], board: [733, 300, 6, 260], label: [1228, 456, 22, 12], 'wall above': [860, 100, 200, 90] }
 fs.mkdirSync(out, { recursive: true })
 let bad = 0
@@ -116,7 +117,7 @@ async function measure(work, wallFile, files, doneFile) {
   const far = (p) => Math.abs(done[p][1] - wall[p][1])
   check(far('board') > 60 && far('label') > 60, 'work and label are where they are looked for')
   const way = (c, p) => (c[p][1] - wall[p][1]) / (done[p][1] - wall[p][1])
-  for (const p of ['board', 'label']) check(way(all[0], p) < 0.1 && way(all.at(-1), p) > 0.85 && all.every((c, k) => !k || way(c, p) >= way(all[k - 1], p) - 0.01), `the ${p} comes steadily`)
+  for (const p of ['board', 'label']) check(way(all[0], p) < 0.1 && way(all.at(-1), p) > ENOUGH && all.every((c, k) => !k || way(c, p) >= way(all[k - 1], p) - 0.01), `the ${p} comes steadily`)
   check(all.every((c) => Math.abs(way(c, 'board') - way(c, 'label')) < 0.15), 'the label comes with its work')
   check(most < 1.4, `the board does not show through the cloth: the cloth is at most ${most.toFixed(2)} times as bright beside it as at the end`)
 }
