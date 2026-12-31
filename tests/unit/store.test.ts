@@ -99,7 +99,7 @@ test('forty-five files on a slow line: a few at a time, every one asked for once
   assert.ok(files.every(Boolean), 'all came from the store')
   assert.equal(new Set(asked).size, 45)
   assert.equal(asked.length, 45)
-  assert.equal(most, [AT_ONCE, AT_ONCE])
+  assert.equal(most, AT_ONCE)
   assert.ok(probes > 0)
 })
 test('until the museum is there more are under way, enough for a page that stands still; afterwards eight', async () => {
