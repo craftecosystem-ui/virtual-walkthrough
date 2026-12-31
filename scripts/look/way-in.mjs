@@ -36,6 +36,8 @@ async function visit(round) {
   const browser = await open([...door.args, '--mute-audio'])
   try {
     const page = await browser.newPage()
+    // GitHub's Macs ask for less motion: no film would play
+    await page.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: 'no-preference' }])
     const cdp = await page.createCDPSession()
     await cdp.send('Network.enable')
     const files = new Map()
