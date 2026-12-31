@@ -253,15 +253,15 @@ class Ahead {
       await pause()
     }
     const { draws, pictures } = withZonesVisible(null, () => whatIsDrawn(gl, scene))
+    // a draw, and a picture on its way to the card, waits at a standstill for a program that is still being built, behind all others in the queue
+    if (!this.shadows.ready(gl)) return true
+    for (const o of draws.values()) if (!materialsOf(o).every((m) => programOf(gl, m)?.isReady())) return true
     for (const p of pictures) {
       if (cancelled()) return false
       if (!isNew(gl, p)) continue
       gl.initTexture(p)
       await pause()
     }
-    // a draw waits at a standstill for a program that is still being built, behind all others in the queue
-    if (!this.shadows.ready(gl)) return true
-    for (const o of draws.values()) if (!materialsOf(o).every((m) => programOf(gl, m)?.isReady())) return true
     const own = camera.clone()
     for (const [key, o] of draws) {
       if (cancelled()) return false
