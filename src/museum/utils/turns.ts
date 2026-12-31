@@ -9,6 +9,8 @@ export interface List {
   light?: boolean
   /** So many of its pieces may stand now. */
   show(n: number): void
+  /** So many it was told last. It keeps them when it is taken away and joins again, as React does where a piece waits for a file anew. */
+  shown?: number
 }
 
 /** So long the page may be busy with several pieces at once, in milliseconds. */
@@ -16,9 +18,9 @@ const STRETCH = 40
 
 export class Turns {
   /** The lists that are not whole yet, the one whose turn it is first. */
-  private waiting: { list: List; shown: number }[] = []
+  private waiting: { list: List }[] = []
   /** Joined since the last piece was asked for. */
-  private joined: { list: List; shown: number }[] = []
+  private joined: { list: List }[] = []
   private many = 1
   private asked: number | null = null
   private next: ReturnType<typeof setTimeout> | null = null
@@ -35,7 +37,7 @@ export class Turns {
 
   /** The answer takes the list away again. */
   join(list: List): () => void {
-    const entry = { list, shown: 0 }
+    const entry = { list }
     this.begun = true
     this.joined.push(entry)
     // nothing under way that would say when it stands
@@ -58,7 +60,6 @@ export class Turns {
     const took = this.now() - this.asked
     this.asked = null
     this.many = took < STRETCH / 4 ? Math.min(8, this.many * 2) : 1
-    if (this.waiting[0].shown >= list.total) this.waiting.shift()
     this.go()
   }
 
@@ -66,12 +67,12 @@ export class Turns {
     this.next ??= setTimeout(() => {
       this.next = null
       this.waiting.unshift(...this.joined.splice(0))
-      while (this.waiting.length && !this.waiting[0].list.total) this.waiting.shift()
-      const first = this.waiting[0]
+      while (this.waiting.length && (this.waiting[0].list.shown ?? 0) >= this.waiting[0].list.total) this.waiting.shift()
+      const first = this.waiting[0]?.list
       if (!first || this.asked !== null) return
-      first.shown = Math.min(first.list.total, first.shown + (first.list.light ? this.many : 1))
+      first.shown = Math.min(first.total, (first.shown ?? 0) + (first.light ? this.many : 1))
       this.asked = this.now()
-      first.list.show(first.shown)
+      first.show(first.shown)
     })
   }
 }

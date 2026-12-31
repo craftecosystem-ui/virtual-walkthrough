@@ -77,3 +77,30 @@ test('a list that is taken away holds nobody up', async () => {
   await wait()
   assert.equal(turns.done, true)
 })
+
+test('a list that is taken away and joins again goes on where it was', async () => {
+  const turns = new Turns(() => 1)
+  const steps: number[] = []
+  let state = 0
+  // as React does: told the number it has already, it says nothing
+  const list: List = {
+    total: 3,
+    show: (n) => {
+      steps.push(n)
+      if (n !== state) queueMicrotask(() => turns.stands(list))
+      state = n
+    },
+  }
+  let leave = turns.join(list)
+  while (steps.length < 1) await wait()
+  leave()
+  leave = turns.join(list)
+  for (let k = 0; k < 20 && !turns.done; k++) await wait()
+  assert.deepEqual(steps, [1, 2, 3])
+  assert.equal(turns.done, true)
+  leave()
+  turns.join(list)
+  await wait()
+  assert.deepEqual(steps, [1, 2, 3], 'one that was whole stays whole')
+  assert.equal(turns.done, true)
+})

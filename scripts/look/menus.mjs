@@ -11,7 +11,7 @@ fs.mkdirSync('out', { recursive: true })
 const browser = await open(['--mute-audio', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 let bad = 0
 try {
-  for (const [lang, WIDE, HIGH] of [['ur', 390, 844], ['ks', 390, 844], ['hi', 390, 844], ['ur', 360, 640]]) {
+  for (const [lang, WIDE, HIGH] of [['ur', 390, 844], ['ks', 390, 844], ['sd', 390, 844], ['hi', 390, 844], ['ur', 360, 640]]) {
     const page = await browser.newPage()
     await page.setViewport({ width: WIDE, height: HIGH, hasTouch: true, isMobile: true })
     await page.evaluateOnNewDocument(blind)
