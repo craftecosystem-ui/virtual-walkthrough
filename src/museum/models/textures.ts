@@ -8,7 +8,7 @@ import { hashString, mulberry32 } from '../exhibits/motifs'
 import { copyOnto, painted, paintedOnto } from '../materials/paintings'
 import { cutAt } from '../sutradhar/focus'
 import { pictured } from '../utils/again'
-import { BLOCK_ATLAS, BLOCK_CELL, CARVE_PX, clothSize, SHEET_PX, type PrintedClothOpts } from './clothPainting'
+import { BLOCK_ATLAS, clothSize, paintBlocks, paintCarving, paintSheet, type PrintedClothOpts } from './clothPainting'
 
 export { BLOCK_ATLAS, type PrintedClothOpts }
 
@@ -67,11 +67,9 @@ export function printedClothTexture(o: PrintedClothOpts): THREE.CanvasTexture {
  */
 export function blockFaceAtlas(): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   const map = cached('blockAtlas', () => {
-    const [W, H] = [BLOCK_CELL * BLOCK_ATLAS.cols, BLOCK_CELL * BLOCK_ATLAS.rows]
-    const t = finish(canvas(W, H).cv)
-    const bump = finish(canvas(W, H).cv, false)
-    paintedOnto('blocks', [], [t, bump])
-    cache.set('blockAtlasBump', bump)
+    const [cv, bcv] = paintBlocks()
+    const t = finish(cv)
+    cache.set('blockAtlasBump', finish(bcv, false))
     return t
   })
   return { map, bump: cache.get('blockAtlasBump') as THREE.CanvasTexture }
@@ -84,10 +82,9 @@ export function blockFaceAtlas(): { map: THREE.CanvasTexture; bump: THREE.Canvas
 export function carvingFaceTexture(motif: MotifId): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   const key = `carve|${motif}`
   const map = cached(key, () => {
-    const t = finish(canvas(CARVE_PX, CARVE_PX).cv)
-    const bump = finish(canvas(CARVE_PX, CARVE_PX).cv, false)
-    paintedOnto('carving', [motif, key], [t, bump])
-    cache.set(key + '|bump', bump)
+    const [cv, bcv] = paintCarving(motif, key)
+    const t = finish(cv)
+    cache.set(key + '|bump', finish(bcv, false))
     return t
   })
   return { map, bump: cache.get(key + '|bump') as THREE.CanvasTexture }
@@ -96,9 +93,7 @@ export function carvingFaceTexture(motif: MotifId): { map: THREE.CanvasTexture; 
 /** A design sheet (tracing paper) with the motif drawn in pencil. */
 export function designSheetTexture(motif: MotifId): THREE.CanvasTexture {
   return cached(`sheet|${motif}`, () => {
-    const t = finish(canvas(...SHEET_PX).cv)
-    paintedOnto('sheet', [motif], [t])
-    return t
+    return finish(paintSheet(motif)[0])
   })
 }
 

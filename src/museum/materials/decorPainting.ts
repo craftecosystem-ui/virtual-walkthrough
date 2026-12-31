@@ -82,12 +82,8 @@ function press(ctx: Ctx, W: number, H: number, stamps: Stamp[]) {
   const sheet = newCanvas(SHEET, y + row)
   const ink = sheet.getContext('2d')!
   stamps.forEach(({ motif, size, color, opts }, k) => {
-    ink.save()
-    ink.beginPath()
-    ink.rect(...at[k], stampSide(size), stampSide(size))
-    ink.clip()
-    inkMotif(ink, ...at[k], motif, size, color, opts)
-    ink.restore()
+    const S = stampSide(size)
+    ink.drawImage(inkMotif(motif, size, color, opts), 0, 0, S, S, ...at[k], S, S)
   })
   const [inked, copy] = makeCanvas(SHEET, y + row)
   copy.drawImage(sheet, 0, 0)

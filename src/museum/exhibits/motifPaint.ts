@@ -443,20 +443,27 @@ function paintPrims(ctx: Ctx2D, prims: MotifPrimitive[]) {
 /** The side of the square, in px, in which a stamp of this size is inked. */
 export const stampSide = (size: number) => Math.ceil(size * 1.5) + 8
 
-/** Inks a stamp in the clean square of `stampSide(size)` px at (ox, oy). */
-export function inkMotif(s: Ctx2D, ox: number, oy: number, motifOrId: Motif | MotifId, size: number, color: string, opts: DrawMotifOptions = {}) {
+/** Inks a stamp in the upper left `stampSide(size)` px of a canvas that is there until the next one. */
+export function inkMotif(motifOrId: Motif | MotifId, size: number, color: string, opts: DrawMotifOptions = {}): HTMLCanvasElement {
   const motif = getMotif(motifOrId)
   const { layer = 'all', rotation = 0, rng, voids = 0, mottle = 0, grain = 0, mirror = false } = opts
   const S = stampSide(size)
+  const cv = getScratch(S)
+  const s = cv.getContext('2d')!
+  s.setTransform(1, 0, 0, 1, 0, 0)
+  s.globalCompositeOperation = 'source-over'
+  s.globalAlpha = 1
+  s.clearRect(0, 0, cv.width, cv.height)
+
   // motif space: y up, unit square scaled to `size`
-  s.setTransform(size * (mirror ? -1 : 1), 0, 0, -size, ox + S / 2, oy + S / 2)
+  s.setTransform(size * (mirror ? -1 : 1), 0, 0, -size, S / 2, S / 2)
   s.rotate(rotation)
   s.fillStyle = color
   s.strokeStyle = color
   s.lineJoin = 'round'
   s.lineCap = 'round'
   for (const prims of layerPrims(motif, layer)) paintPrims(s, prims)
-  s.setTransform(1, 0, 0, 1, ox, oy)
+  s.setTransform(1, 0, 0, 1, 0, 0)
 
   if (rng && size >= 16) {
     s.globalCompositeOperation = 'destination-out'
@@ -505,7 +512,7 @@ export function inkMotif(s: Ctx2D, ox: number, oy: number, motifOrId: Motif | Mo
     }
     s.globalCompositeOperation = 'source-over'
   }
-  s.setTransform(1, 0, 0, 1, 0, 0)
+  return cv
 }
 
 /** Presses the stamp inked at (ox, oy) of `cv` onto a canvas, centred at (x, y) px. */
@@ -530,14 +537,7 @@ export function pressMotif(ctx: Ctx2D, cv: HTMLCanvasElement, ox: number, oy: nu
  * Stamps a motif onto a 2D canvas, centred at (x, y) px, `size` px across the unit square.
  */
 export function drawMotif(ctx: Ctx2D, motif: Motif | MotifId, x: number, y: number, size: number, color: string, opts: DrawMotifOptions = {}) {
-  const cv = getScratch(stampSide(size))
-  const s = cv.getContext('2d')!
-  s.setTransform(1, 0, 0, 1, 0, 0)
-  s.globalCompositeOperation = 'source-over'
-  s.globalAlpha = 1
-  s.clearRect(0, 0, cv.width, cv.height)
-  inkMotif(s, 0, 0, motif, size, color, opts)
-  pressMotif(ctx, cv, 0, 0, x, y, size, opts)
+  pressMotif(ctx, inkMotif(motif, size, color, opts), 0, 0, x, y, size, opts)
 }
 
 /**

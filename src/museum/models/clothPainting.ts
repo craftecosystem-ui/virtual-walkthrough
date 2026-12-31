@@ -1,6 +1,6 @@
 /**
- * The painting of printed cloth, carved blocks and design sheets on canvases, without three.js and without the page: a worker does it
- * (materials/paintings.worker.ts), and where there is none the page itself. The textures: textures.ts, amenityTextures.ts,
+ * The painting of printed cloth, carved blocks and design sheets on canvases, without three.js and without the page: a worker does what
+ * takes long (materials/painters.ts), and the page the rest, and everything where there is no worker. The textures: textures.ts, amenityTextures.ts,
  * printStudio.tsx, exhibits/ImpressionSwatch.tsx.
  */
 import type { MotifId } from '../config/exhibits'
@@ -97,8 +97,6 @@ export function paintCloth(o: PrintedClothOpts, key: string): HTMLCanvasElement[
 }
 
 export const BLOCK_ATLAS = { cols: 4, rows: 2, plainCell: 7 }
-/** Pixels of a cell. */
-export const BLOCK_CELL = 256
 
 function woodBase(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: () => number, tone: string) {
   ctx.fillStyle = tone
@@ -119,7 +117,7 @@ function woodBase(ctx: CanvasRenderingContext2D, x: number, y: number, w: number
 
 /** Colour, height. */
 export function paintBlocks(): HTMLCanvasElement[] {
-  const C = BLOCK_CELL
+  const C = 256
   const { cols, rows } = BLOCK_ATLAS
   const { cv, ctx } = canvas(C * cols, C * rows)
   const { cv: bcv, ctx: bctx } = canvas(C * cols, C * rows)
@@ -162,10 +160,9 @@ export function paintBlocks(): HTMLCanvasElement[] {
   return [cv, bcv]
 }
 
-export const CARVE_PX = 512
 /** Colour, height. */
 export function paintCarving(motif: MotifId, key: string): HTMLCanvasElement[] {
-  const S = CARVE_PX
+  const S = 512
   const { cv, ctx } = canvas(S, S)
   const { cv: bcv, ctx: bctx } = canvas(S, S)
   const r = mulberry32(hashString(key))
@@ -197,9 +194,8 @@ export function paintCarving(motif: MotifId, key: string): HTMLCanvasElement[] {
   return [cv, bcv]
 }
 
-export const SHEET_PX: [number, number] = [512, 384]
 export function paintSheet(motif: MotifId): HTMLCanvasElement[] {
-  const [W, H] = SHEET_PX
+  const [W, H] = [512, 384]
   const { cv, ctx } = canvas(W, H)
   ctx.fillStyle = '#f3ecdc'
   ctx.fillRect(0, 0, W, H)
@@ -349,9 +345,8 @@ export function paintPrints(): HTMLCanvasElement[] {
   return [cv]
 }
 
-export const BOOK_PX: [number, number] = [1024, 640]
 export function paintBook(seed: number): HTMLCanvasElement[] {
-  const [W, H] = BOOK_PX
+  const [W, H] = [1024, 640]
   const { cv, ctx } = canvas(W, H)
   const r = mulberry32(seed * 7919)
   ctx.fillStyle = '#efe6d2'

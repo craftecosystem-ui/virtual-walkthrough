@@ -14,7 +14,7 @@ import { brush, cutIn, lined, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
 import { paintedOnto } from '../materials/paintings'
 import { pictured } from '../utils/again'
-import { ATLAS_CELL, ATLAS_COLS, ATLAS_ROWS, BOOK_PX, PRINT_CELLS } from './clothPainting'
+import { ATLAS_CELL, ATLAS_COLS, ATLAS_ROWS, paintBook, PRINT_CELLS } from './clothPainting'
 
 export { ATLAS_COLS, ATLAS_ROWS, PRINT_CELLS }
 
@@ -119,9 +119,7 @@ export function spineTexture(): THREE.CanvasTexture {
 
 export function sampleBookSpread(seed = 1): THREE.CanvasTexture {
   return cached(`amenity-spread|${seed}`, () => {
-    const t = finish(canvas(...BOOK_PX).cv)
-    paintedOnto('book', [seed], [t])
-    return t
+    return finish(paintBook(seed)[0])
   })
 }
 

@@ -41,8 +41,8 @@ for (const [name, answer] of [
   test(`${name}: the page paints`, async () => {
     const { paintedOnto, paintingsDone } = await withWorker(answer)
     const [a, b] = [picture(), picture()]
-    paintedOnto('sheet', ['rosette'], [a])
-    paintedOnto('sheet', ['diamond'], [b])
+    paintedOnto('ground', [8, 8, 'a'], [a])
+    paintedOnto('ground', [8, 8, 'b'], [b])
     assert.deepEqual([a.version, b.version], [0, 0], 'three.js asks for nothing of them yet')
     await paintingsDone()
     assert.deepEqual([a.version > 0, b.version > 0], [true, true])
@@ -50,7 +50,7 @@ for (const [name, answer] of [
 test('what the worker painted is taken as it is', async () => {
   const { painted, paintingsDone } = await withWorker((w, { id }) => w.onmessage?.({ data: { id, painted: { pictures: ['its picture'] } } }))
   let got: unknown[] = []
-  painted('sheet', ['rosette'], (p) => (got = p.pictures))
+  painted('ground', [8, 8, 'a'], (p) => (got = p.pictures))
   await paintingsDone()
   assert.deepEqual(got, ['its picture'])
 })
@@ -58,7 +58,7 @@ test('a picture that cannot be painted holds nobody up', async () => {
   const { painted, paintingsDone } = await withWorker(null)
   const say = console.warn
   console.warn = () => {}
-  painted('sheet', ['rosette'], () => {
+  painted('ground', [8, 8, 'a'], () => {
     throw new Error('no')
   })
   await paintingsDone()
