@@ -23,7 +23,8 @@ import { nearIsHere } from '../utils/order'
 import { paintingsDone } from '../materials/paintings'
 import { surfacesPainted } from '../materials/proceduralTextures'
 import { composer as after } from './PostFX'
-import { preparation } from './preparation'
+import { underway } from '../utils/underway'
+import { firstRoomOnly, preparation } from './preparation'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** So long the page may be busy at a stretch, in milliseconds. */
@@ -121,9 +122,11 @@ class ShadowPrograms {
       for (const m of materialsOf(o) as THREE.MeshStandardMaterial[]) {
         const i = o as THREE.InstancedMesh
         const side = m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide)
-        const kind = [o.customDepthMaterial?.uuid, i.isInstancedMesh, !!i.instanceColor, (o as THREE.SkinnedMesh).isSkinnedMesh, side, m.wireframe, m.alphaTest > 0, !!m.alphaMap, m.map ? m.map.channel : '', !!m.displacementMap, Object.keys(o.geometry.attributes).filter((a) => /normal|uv|color/.test(a))].join()
+        const kind = [o.customDepthMaterial?.uuid, i.isInstancedMesh, !!i.instanceColor, (o as THREE.SkinnedMesh).isSkinnedMesh, side, m.wireframe, m.alphaToCoverage || m.alphaTest > 0, !!m.alphaMap, m.map ? m.map.channel : '', !!m.displacementMap, Object.keys(o.geometry.attributes).filter((a) => /normal|uv|color/.test(a))].join()
         if (this.own.has(kind)) continue
-        const depth = o.customDepthMaterial ?? new THREE.MeshDepthMaterial({ side, wireframe: m.wireframe, alphaTest: m.alphaTest, alphaMap: m.alphaMap, map: m.map, displacementMap: m.displacementMap })
+        const depth = (o.customDepthMaterial as THREE.MeshDepthMaterial | undefined) ?? new THREE.MeshDepthMaterial()
+        // three puts all this on a piece's own shadow material too, just before it draws with it
+        Object.assign(depth, { side, wireframe: m.wireframe, alphaTest: m.alphaToCoverage ? 0.5 : m.alphaTest, alphaMap: m.alphaMap ?? null, map: m.map ?? null, displacementMap: m.displacementMap ?? null })
         this.own.set(kind, depth)
         o.material = depth
         compileAlone(gl, scene, camera, this.target, o).forEach((d) => this.waiting.add(d))
@@ -349,6 +352,7 @@ export function Precompile() {
   useEffect(() => {
     const { setSceneCompiled, tier } = useMuseum.getState()
     setSceneCompiled(false)
+    preparation.standing = false
     let cancelled = false
     const start = performance.now()
     const composer = withDevOverrides(QUALITY_PRESETS[tier]).postprocessing && !isWebGPU()
@@ -356,7 +360,7 @@ export function Precompile() {
       // Wait for loaders (artwork images, models) to go idle, or until nothing has come for 20 s: what is made ready before a work's
       // picture is there has to be made again with it.
       const patience = new Patience(20000)
-      // the visitor goes in without waiting: what is seen from the first place has been here for so many beats
+      // where the first room is enough: what is seen from the first place has been here for so many beats
       let near = 0
       let painted = false
       void Promise.all([surfacesPainted(), paintingsDone()]).then(() => (painted = true))
@@ -368,7 +372,7 @@ export function Precompile() {
         if (cancelled) return void (target?.dispose(), ahead.shadows.dispose())
         const p = useProgress.getState()
         const elapsed = performance.now() - start
-        near = preparation.early && nearIsHere() ? near + 1 : 0
+        near = firstRoomOnly() && nearIsHere() ? near + 1 : 0
         if (patience.over(painted && ((!p.active && elapsed > 900) || near > 6), p.loaded + files.moved + preparation.steps, 150)) break
         await sleep(150)
         // what has come since the last look; and now and then what the card has finished meanwhile
@@ -386,6 +390,7 @@ export function Precompile() {
       files.open()
       await sleep(300) // let Suspense commits and canvas typography settle
       if (cancelled) return void (target?.dispose(), ahead.shadows.dispose())
+      preparation.standing = underway.now.size > 0
       // for scripts/look/way-in.mjs: from here to the door the opening screen has to stay lively
       performance.mark('museum-prepares')
       try {

@@ -67,6 +67,8 @@ export class Store {
   private broken = 0
   private asking: Promise<boolean> | null = null
   private running = 0
+  /** What has a place just now, by address. */
+  private busy = new Set<{ url: string }>()
   /** How many at a time: until the museum is there, and afterwards. */
   private places: [number, number] | null
   private opened = false
@@ -91,23 +93,40 @@ export class Store {
   /** Waits for a place, of which there are few on a slow line; the answer gives it back. */
   async place(url = ''): Promise<() => void> {
     this.places ??= atOnce()
-    if (this.running >= this.places[+this.opened]) await new Promise<void>((go) => this.queue.push({ url, go }))
-    else this.running++
+    const mine = { url }
+    const begin = () => {
+      this.running++
+      this.busy.add(mine)
+    }
+    if (this.running >= this.places[+this.opened] || this.waits(this.rank(url))) await new Promise<void>((go) => this.queue.push({ url, go: () => (begin(), go()) }))
+    else begin()
     return () => {
-      const next = this.running <= this.places![+this.opened] ? this.next() : undefined
-      if (next) next()
-      else this.free()
+      this.busy.delete(mine)
+      this.free()
     }
   }
-  /** Who has the place next: asked anew each time, for the visitor walks. */
-  private next(): (() => void) | undefined {
-    let best = 0
-    const ranks = this.queue.map((q) => this.rank(q.url))
-    ranks.forEach((r, k) => r < ranks[best] && (best = k))
-    return this.queue.splice(best, 1)[0]?.go
+  /** Is this a slow line? Then the door opens once the first room is whole, and the others follow. */
+  get slow() {
+    return !!this.places && this.places[0] !== Infinity
+  }
+  /** On a slow line a farther room's file waits until nothing of the first room is on its way: it would only take the line from it. */
+  private waits(rank: number) {
+    return rank > 0 && this.slow && !this.opened && [...this.busy].some((b) => this.rank(b.url) === 0)
+  }
+  /** Gives away the places that are free. Who is next is asked anew each time, for the visitor walks. */
+  private fill() {
+    while (this.queue.length && this.running < this.places![+this.opened]) {
+      let best = 0
+      const ranks = this.queue.map((q) => this.rank(q.url))
+      ranks.forEach((r, k) => r < ranks[best] && (best = k))
+      if (this.waits(ranks[best])) return
+      this.queue.splice(best, 1)[0].go()
+    }
   }
   private free() {
-    if (--this.running || !this.behind.length) return
+    this.running--
+    this.fill()
+    if (this.running || !this.behind.length) return
     this.running++
     this.behind.shift()!()
   }
@@ -121,9 +140,7 @@ export class Store {
       if (!mine) return
       mine = false
       // a file that came meanwhile may wait for this place
-      const next = this.running <= this.places![+this.opened] ? this.next() : undefined
-      if (next) next()
-      else this.free()
+      this.free()
     }
   }
   /** Notes a download that has begun. */
@@ -146,9 +163,10 @@ export class Store {
     const far = [...this.flights].filter((f) => !f.begun && this.rank(f.url) > 0).sort((a, b) => this.rank(b.url) - this.rank(a.url))
     for (const f of far.slice(0, many)) f.leave()
   }
-  /** The files of the opening are there. */
+  /** What the opening waits for is there. */
   open() {
     this.opened = true
+    if (this.places) this.fill()
   }
   /** The file could not be had there: `status` is what was answered, 0 for a download that failed. The next are still asked for there, unless the store is away. */
   lost(status: number, at: string) {

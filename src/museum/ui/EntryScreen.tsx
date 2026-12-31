@@ -18,7 +18,7 @@ import './entry.css'
 import { setting } from '../sutradhar/settings'
 import { store as files } from '../utils/store'
 import { Patience } from '../utils/patience'
-import { goesIn, preparation } from '../effects/preparation'
+import { firstRoomOnly, goesIn, preparation } from '../effects/preparation'
 import { nearIsHere, tally } from '../utils/order'
 import { underway } from '../utils/underway'
 
@@ -85,7 +85,7 @@ export function EntryScreen() {
   // drawn anew whenever a loader moves; what is counted are the rooms' own files, whose number is known from the start
   const { total } = useProgress()
   const [early, setEarly] = useState(false)
-  const { here, of } = tally(early)
+  const { here, of } = tally(early || files.slow)
   const progress = of ? (100 * here) / of : 0
   const [gone, setGone] = useState(phase === 'entered')
   const [shown, setShown] = useState(0)
@@ -116,9 +116,9 @@ export function EntryScreen() {
       const s = useProgress.getState()
       const elapsed = performance.now() - mountedAt.current
       const done = !s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS))
-      setAssetsDone(done || (preparation.early && nearIsHere()))
+      setAssetsDone(done || (firstRoomOnly() && nearIsHere()))
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
-      const finished = (done || preparation.early) && useMuseum.getState().sceneCompiled
+      const finished = (done || firstRoomOnly()) && useMuseum.getState().sceneCompiled
       const over = patience.over(finished, s.loaded + files.moved + preparation.steps, now - last)
       last = now
       if (over) {
@@ -170,7 +170,7 @@ export function EntryScreen() {
     if (useMuseum.getState().phase === 'entered') return
     // the tour takes over the camera: skip the arrival flight rather than cut it after 1.3 s
     // nor is the whole house shown from above while rooms are missing in it
-    if (withTour || (preparation.early && underway.now.size)) suppressArrival()
+    if (withTour || underway.now.size) suppressArrival()
     setPhase('entered')
     if (useMuseum.getState().soundOn) requestAmbientStart()
     chooseWalk(walk)

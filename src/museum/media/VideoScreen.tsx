@@ -350,9 +350,10 @@ function glyphTextures() {
   if (glyphs) return glyphs
   const make = (kind: 'play' | 'pause') => {
     const c = document.createElement('canvas')
-    c.width = c.height = 128
+    c.width = c.height = 256
     const g = c.getContext('2d')
     if (g) {
+      g.scale(2, 2)
       g.fillStyle = 'rgba(12, 11, 10, 0.55)'
       g.beginPath()
       g.arc(64, 64, 60, 0, Math.PI * 2)
@@ -671,9 +672,10 @@ function VideoScreenBody({ config: cfg }: { config: VideoConfig }) {
   }
 
   const playingNow = !!m.el && !m.el.paused
-  const glyphSize = Math.min(0.3, Math.max(0.12, W * 0.035))
   const still = useMuseum((s) => s.reducedMotion) && !playingNow
   const glyph = (hovered || still) && m.status !== 'failed' ? (playingNow ? glyphTextures().pause : glyphTextures().play) : null
+  // where the film waits for the visitor, the sign has to be seen from across the room
+  const glyphSize = still ? Math.min(0.9, Math.max(0.2, W * 0.11)) : Math.min(0.3, Math.max(0.12, W * 0.035))
   const spill = (cfg.lightSpill ?? cfg.screen === 'curved') && preset.areaLights
 
   const b = cfg.screen === 'led-wall' ? 0.04 : 0.028

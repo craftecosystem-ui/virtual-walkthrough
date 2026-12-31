@@ -3,6 +3,7 @@ import { useMuseum } from '../state/store'
 import { resetVisitor, visitor } from '../state/visitor'
 import { zoneAt } from '../config/layout'
 import { EXHIBITION_TITLE } from '../config/infographics'
+import { MUSEUM } from '../config/museum'
 import { QUALITY_PRESETS, withDevOverrides, type QualitySetting } from '../config/quality'
 import { travel } from './Minimap'
 import { requestAmbientStart } from './audio'
@@ -323,7 +324,7 @@ export function HUD() {
           className="ui-icon-btn"
           aria-label={t('hud.reset')}
           data-tip={t('hud.reset')}
-          onClick={() => travel(resetVisitor)}
+          onClick={() => travel(resetVisitor, MUSEUM.visitor.start)}
         >
           <IconReset />
         </button>

@@ -48,6 +48,10 @@ export function rank(url: string, x = visitor.x, z = visitor.z): number {
   return least
 }
 
+/** Where the visitor waits to go (navigation/whole.ts): what is seen from there comes next too. */
+export const wanted: { at: { x: number; z: number } | null } = { at: null }
+export const nextRank = (url: string) => Math.min(rank(url), wanted.at ? rank(url, wanted.at.x, wanted.at.z) : Infinity)
+
 /** Nothing that is seen from where the visitor stands is still on its way. */
 export const nearIsHere = () => ![...underway.now.keys()].some((u) => rank(u) === 0)
 

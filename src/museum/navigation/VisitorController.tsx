@@ -15,6 +15,7 @@ import { resolveCircle, segmentBlocked } from './collision'
 import { inSteps } from './pace'
 import { route } from './focus'
 import { legOf } from './way'
+import { held, hold, holds, letGo } from './whole'
 import { setting } from '../sutradhar/settings'
 import { useTour } from '../tour/engine'
 
@@ -220,6 +221,8 @@ export function VisitorController() {
     }
     const manual = Math.abs(fwd) + Math.abs(strafe) > 0.05
     if (manual || turn !== 0) visitor.walkTarget = null
+    // who walks on does not want to be taken elsewhere any more
+    if (held.go && (manual || (visitor.walkTarget && !frozen))) letGo()
     L.yaw += turn * TURN_SPEED * setting('walking', 'turnKeys') * setting('walking', 'look') * dt
 
     if (tilt !== 0) {
@@ -285,6 +288,17 @@ export function VisitorController() {
 
     // ── Integrate + collide (slide along walls) ──────────────────────
     resolveCircle(visitor.x + visitor.vx * dt, visitor.z + visitor.vz * dt, V.collisionRadius, tmp)
+    // up to the edge from which a room is seen that is not whole yet, and along it; a walk to a place goes on from there by itself
+    const room = tmp.x !== visitor.x || tmp.z !== visitor.z ? holds(tmp) : null
+    if (room) {
+      const to = { x: tmp.x, z: tmp.z }
+      hold(room, to)
+      if (visitor.walkTarget) Object.assign(tmp, { x: visitor.x, z: visitor.z })
+      else if (!holds({ x: to.x, z: visitor.z })) tmp.z = visitor.z
+      else if (!holds({ x: visitor.x, z: to.z })) tmp.x = visitor.x
+      else Object.assign(tmp, { x: visitor.x, z: visitor.z })
+      Object.assign(stuck.current, { t: 0, d: Infinity })
+    }
     if (dt > 0) {
       visitor.vx = (tmp.x - visitor.x) / dt
       visitor.vz = (tmp.z - visitor.z) / dt

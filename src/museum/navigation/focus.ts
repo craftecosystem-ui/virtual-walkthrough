@@ -5,6 +5,7 @@ import { useMuseum, type SelectionKind } from '../state/store'
 import { buzz } from '../utils/buzz'
 import { resolveCircle } from './collision'
 import { standingPlace, wayTo } from './way'
+import { whenWhole } from './whole'
 import { setting } from '../sutradhar/settings'
 
 /** Walk the visitor to a comfortable viewing position in front of an item and turn to face it. */
@@ -28,8 +29,10 @@ export function focusOn(kind: SelectionKind, id: string, onArrive?: () => void) 
   buzz('work')
   if (useMuseum.getState().reducedMotion) {
     // Reduced motion: no camera glide — cut straight to the viewing position.
-    Object.assign(visitor, { x: p.x, z: p.z, yaw, pitch, vx: 0, vz: 0, walkTarget: null })
-    if (onArrive) window.setTimeout(onArrive, 0)
+    whenWhole(p, () => {
+      Object.assign(visitor, { x: p.x, z: p.z, yaw, pitch, vx: 0, vz: 0, walkTarget: null })
+      if (onArrive) window.setTimeout(onArrive, 0)
+    })
     return true
   }
   visitor.walkTarget = { x: p.x, z: p.z, yaw, pitch, onArrive, ...route(p) }

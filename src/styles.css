@@ -1412,6 +1412,19 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
   pointer-events: none;
   animation: ui-fade-in 0.4s var(--ease) both;
 }
+.ui-coming.is-held {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 8px 10px 8px 18px;
+  border-radius: 26px;
+}
+.ui-coming__go {
+  min-height: 36px;
+  padding-block: 6px;
+}
 
 .ui-prompt:hover {
   border-color: var(--hairline-strong);
