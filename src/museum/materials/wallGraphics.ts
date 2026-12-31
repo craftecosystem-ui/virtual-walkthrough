@@ -915,11 +915,11 @@ export async function createLabelTexture(lines: LabelLine[], widthM: number, hei
         ? { weight: 500, size: 0.0085 * k, family: SANS, color: '#dfd3bd', lh: 1.55, spacing: 0.12, before: 0.35, upper: true }
         : { weight: 400, size: 0.0098 * k, family: SANS, color: CARD, lh: 1.55, spacing: 0, before: 0.9, upper: false }
 
-  // Fit: shrink until it fits the card height.
-  let k = Math.min(1.8, Math.max(1.05, widthM / 0.3))
+  // As large as the card holds: a label is read from two or three metres.
+  let k = 1.6
   type Laid = { text: string; x: number; y: number; st: ReturnType<typeof styleOf> }
   let laid: Laid[] = []
-  for (let iter = 0; iter < 12; iter++) {
+  for (let iter = 0; iter < 22; iter++) {
     laid = []
     let y = pad
     let prev: LabelLine['style'] | null = null
