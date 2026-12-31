@@ -59,3 +59,23 @@ test('its shadow comes with it, once, and is kept when it goes meanwhile', () =>
   again()
   assert.equal(piece.castShadow, true)
 })
+test('what stands in front is mixed in first, from whichever side one looks', () => {
+  const at = (z: number, size: number) => {
+    const o = new THREE.Mesh(new THREE.BoxGeometry(size, size, 0.02), material)
+    o.position.z = z
+    return o
+  }
+  for (const side of [1, -1]) {
+    const piece = new THREE.Group()
+    const [board, cloth] = [at(0, 2), at(0.02 * side, 1.8)]
+    piece.add(board, cloth)
+    const camera = new THREE.PerspectiveCamera()
+    camera.position.z = 5 * side
+    camera.updateMatrixWorld()
+    const end = fade(piece, () => 0)
+    board.onBeforeRender(gl, new THREE.Scene(), camera, board.geometry, material, null as unknown as THREE.Group)
+    assert.ok(cloth.renderOrder < board.renderOrder && cloth.renderOrder > 1)
+    end()
+    assert.deepEqual([board.renderOrder, cloth.renderOrder], [0, 0])
+  }
+})

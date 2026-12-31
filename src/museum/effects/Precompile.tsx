@@ -372,7 +372,7 @@ export function Precompile() {
         if (patience.over(painted && ((!p.active && elapsed > 900) || near > 6), p.loaded + files.moved + preparation.steps, 150)) break
         await sleep(150)
         // what has come since the last look; and now and then what the card has finished meanwhile
-        if (isWebGPU() || !painted || (p.loaded === seen && ++begun % 5)) continue
+        if (isWebGPU() || (p.loaded === seen && ++begun % 5)) continue
         seen = p.loaded
         performance.mark('museum-ahead')
         try {
