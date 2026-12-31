@@ -375,6 +375,7 @@ npm run test:visual -- http://localhost:3000
 | `scripts/look/still.mjs`, `scripts/look/fit.mjs` | the opening screen rests and opens at the first click; the loading screen fits every window, in every language |
 | `scripts/look/way-in.mjs <address> <quality> <line>` | what a first visit waits for on a line held back to so many Mbit/s (`70/16`: 70, of which the site's host brings 16), by kind of file; the halts, a round through the rooms, bytes a visit |
 | `scripts/look/store.mjs <address> <answers, refuse, hang, missing, cut>` | the museum opens whole whatever becomes of its store: pictures, models, films that play and jump, one copy kept, nothing asked for twice |
+| `scripts/look/line.sh <Mbit/s> <address> <quality>` | Linux: a browser in a network of its own whose line the kernel holds back: seconds to "Enter" and to the last file, bytes over the line, files asked for twice |
 | `scripts/look/same.mjs <before> <after>` | the rooms' pictures of `way-in.mjs`, before against after, and before against itself for what two visits differ anyway |
 | `gallery-fresh.mjs` | what curators publish shows on the gallery page within five minutes |
 | `test:visual` | screenshots against `tests/visual/baseline` ([tests/visual/README.md](../tests/visual/README.md)) |

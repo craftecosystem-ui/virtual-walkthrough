@@ -55,6 +55,32 @@ jobs:
       - run: node scripts/look/store.mjs http://localhost:3202 ${{ matrix.how }}
         env: { SOFT: '1' }
 
+  # the real store, the museum of today and this one, on a line the kernel holds back
+  line:
+    name: a line of ${{ matrix.rate }} Mbit/s
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        rate: [3, 16]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 26, cache: npm }
+      - run: |
+          npm ci --no-audit --no-fund > /dev/null
+          npm run build > build.log 2>&1 || { tail -40 build.log; exit 1; }
+          cat files.json
+          (npx next start -H 0.0.0.0 -p 3202 > start.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3202/ && break; sleep 1; done
+          NAME=live bash scripts/look/line.sh $RATE https://hand-block-museum.vercel.app medium
+          for k in 1 2; do NAME=branch bash scripts/look/line.sh $RATE here:3202 medium; done
+        env:
+          S3_PUBLIC_BASE_URL: 'https://d3rtt6mxyznwx8.cloudfront.net'
+          SOFT: '1'
+          RATE: ${{ matrix.rate }}
+
   # Direct3D without a graphics chip: its compiler works as on a visitor's Windows, and the picture is kept small
   halts:
     if: github.event_name == 'workflow_dispatch' || !contains(github.event.head_commit.message, 'no halts')

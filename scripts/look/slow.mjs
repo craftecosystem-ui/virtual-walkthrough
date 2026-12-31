@@ -52,7 +52,8 @@ export async function slow(line, base, how = process.env.CDN ?? '', port = 3998)
   const store = async (q, r, url) => {
     const at = new URL(STORE).pathname
     const file = url.pathname.startsWith(`${at}/`) ? path.join('public', decodeURIComponent(url.pathname.slice(at.length))) : ''
-    asked.store.push(url.pathname.slice(at.length))
+    // one byte: only a question whether the store is there
+    if (q.headers.range !== 'bytes=0-0') asked.store.push(url.pathname.slice(at.length))
     if (how === 'refuse') return q.socket.destroy()
     if (how === 'hang') return
     const open = { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'Content-Length, Content-Range, Accept-Ranges, ETag' }

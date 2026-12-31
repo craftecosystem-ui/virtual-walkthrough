@@ -8,24 +8,35 @@
 /** What lies in the store, by its address on the site. Small things, and what the pages show without the museum, stay with the site. */
 export const LARGE = /^\/(?:artworks\/[\w.-]+\.(?:webp|jpg)|models\/(?:opt\/cc0|team)\/[\w-]+\.glb|videos\/[\w-]+\.(?:webm|jpg))$/
 
-/** So long nothing more is asked of a store that did not answer, in milliseconds. */
+/** So long nothing more is asked of a store that is away, in milliseconds. */
 const REST = 300_000
-/** Without a byte from the store for so many milliseconds, of all that was asked for there, it counts as not answering. */
+/** Without a byte from the store for so many milliseconds, of all that was asked for there, it is asked whether it is still there. */
 export const PATIENCE = 5000
+/** So long it may take to say so. On a slow line the answer waits behind what is on its way. */
+const PROBE = 8000
+/** A download that brought nothing for so long, while others did or the store said it is there, is stuck, and is fetched from the site. */
+export const STUCK = 60_000
 /** So many downloads that broke off, one after another and none whole in between, and the store counts as away. */
 const BROKEN = 3
+/** So many files at a time: on a slow line each of forty would wait half a minute for its first byte. Five leave one of a browser's six old-style connections for the question whether the store is there. */
+export const AT_ONCE = 5
+const BEAT = 250
 
 export class Store {
   private at: string
   private now: () => number
+  private get: typeof fetch
   private until = -Infinity
   /** How often something came from there. */
   private heard = 0
-  private heardAtLoss = 0
   private broken = 0
-  constructor(at: string, now: () => number = () => performance.now()) {
+  private asking: Promise<boolean> | null = null
+  private running = 0
+  private queue: (() => void)[] = []
+  constructor(at: string, now: () => number = () => performance.now(), get: typeof fetch = (...a) => fetch(...a)) {
     this.at = at
     this.now = now
+    this.get = get
   }
   /** The address to try first, or null if that is the site's own. */
   of(url: string): string | null {
@@ -33,15 +44,21 @@ export class Store {
     const path = url.split('?')[0]
     return LARGE.test(path) ? this.at + path : null
   }
-  /**
-   * It could not be had there. `status`: what was answered, 0 for a download that failed. The store itself is away, and nobody else waits
-   * for it, if it says so, or nothing came from there since the last failure. One that broke off while others arrive is only that one.
-   */
-  lost(status: number) {
+  /** Waits for one of the few places; the answer gives it back. */
+  async place(): Promise<() => void> {
+    if (this.running >= AT_ONCE) await new Promise<void>((go) => this.queue.push(go))
+    else this.running++
+    return () => {
+      const next = this.queue.shift()
+      if (next) next()
+      else this.running--
+    }
+  }
+  /** The file could not be had there: `status` is what was answered, 0 for a download that failed. The next are still asked for there, unless the store is away. */
+  lost(status: number, at: string) {
     if (status && status < 500) return
-    const alive = this.heard !== this.heardAtLoss
-    this.heardAtLoss = this.heard
-    if (status || !alive || ++this.broken >= BROKEN) this.rest()
+    if (++this.broken >= BROKEN) this.rest()
+    else if (!status) void this.alive(at).then((is) => is || this.rest())
   }
   /** Nothing is asked there for a while. */
   rest() {
@@ -56,23 +73,69 @@ export class Store {
   came() {
     this.heard++
   }
-  /**
-   * Calls `mute` once nothing at all has come from there for as long as one has patience. Counted in the page's own beats: while the page
-   * stood still nothing could be heard, and that is not the store's fault. `waits`: whether there is anything to wait for just now.
-   */
-  listen(mute: () => void, waits: () => boolean = () => true, beat = 250) {
-    let quiet = 0
-    let heard = this.heard
-    const bell = setInterval(() => {
-      if (this.heard !== heard || !waits()) quiet = 0
-      else quiet += beat
-      heard = this.heard
-      if (quiet > PATIENCE) {
+  /** Is it there? One byte of a file is asked for, past every cache and the service worker; whatever else comes meanwhile says so too. One question at a time. */
+  alive(at: string): Promise<boolean> {
+    return (this.asking ??= new Promise<boolean>((say) => {
+      const heard = this.heard
+      const stop = new AbortController()
+      let waited = 0
+      let said = false
+      const end = (is: boolean) => {
+        if (said) return
+        said = true
         clearInterval(bell)
-        mute()
+        this.asking = null
+        stop.abort()
+        say(is)
       }
-    }, beat)
-    return () => clearInterval(bell)
+      const bell = setInterval(() => {
+        waited += BEAT
+        if (this.heard !== heard) end(true)
+        else if (waited > PROBE) end(false)
+      }, BEAT)
+      this.get(at, { headers: { range: 'bytes=0-0' }, cache: 'no-store', credentials: 'omit', signal: stop.signal }).then((r) => end(r.status < 500), () => end(this.heard !== heard))
+    }))
+  }
+  /**
+   * Listens for one download. `mute` is called when the store is away: nothing at all came from there for as long as one has patience, and it
+   * does not say that it is there either; or when this download alone is stuck. Counted in the page's own beats: while the page stood still
+   * nothing could be heard, and that is not the store's fault. `waits`: whether there is anything to wait for just now.
+   */
+  listen(at: string, mute: () => void, waits: () => boolean = () => true) {
+    let quiet = 0
+    let stuck = 0
+    let heard = this.heard
+    let over = false
+    const stop = () => {
+      over = true
+      clearInterval(bell)
+    }
+    const bell = setInterval(() => {
+      const w = waits()
+      stuck = w ? stuck + BEAT : 0
+      quiet = w && this.heard === heard ? quiet + BEAT : 0
+      heard = this.heard
+      if (stuck > STUCK) {
+        stop()
+        mute()
+      } else if (quiet > PATIENCE) {
+        quiet = 0
+        void this.alive(at).then((is) => {
+          if (!is) this.rest()
+          if (is || over) return
+          stop()
+          mute()
+        })
+      }
+    }, BEAT)
+    return {
+      stop,
+      /** Something came of this download. */
+      came: () => {
+        stuck = 0
+        this.came()
+      },
+    }
   }
 }
 
@@ -82,14 +145,19 @@ export const storeHost = /^https?:\/\/[^/]+/.exec(process.env.NEXT_PUBLIC_FILES 
 
 /** The whole file from the store, or null: then the site is asked. */
 export async function fromStore(url: string, from: Store = store, get: typeof fetch = fetch): Promise<Blob | null> {
+  if (!from.of(url)) return null
+  const giveBack = await from.place()
+  // it may have gone away while one waited
   const first = from.of(url)
-  if (!first) return null
+  if (!first) {
+    giveBack()
+    return null
+  }
   const stop = new AbortController()
-  let still = () => {}
+  let ear: ReturnType<Store['listen']> | undefined
   // a download that does not listen to its signal is left behind all the same
   const over = new Promise<never>((_, no) => {
-    still = from.listen(() => {
-      from.rest()
+    ear = from.listen(first, () => {
       no(new Error('silent'))
       stop.abort()
     })
@@ -97,10 +165,10 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
   over.catch(() => {})
   try {
     const r = await Promise.race([get(first, { signal: stop.signal, credentials: 'omit' }), over])
-    from.came()
+    ear?.came()
     if (!r.ok || !r.body) {
       void r.body?.cancel().catch(() => {})
-      from.lost(r.status)
+      from.lost(r.status, first)
       return null
     }
     const parts: BlobPart[] = []
@@ -109,7 +177,7 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
     for (;;) {
       const { done, value } = await Promise.race([reader.read(), over])
       if (done) break
-      from.came()
+      ear?.came()
       parts.push(value as Uint8Array<ArrayBuffer>)
       size += value.length
     }
@@ -117,11 +185,11 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
     from.whole()
     return new Blob(parts, { type: r.headers.get('content-type') ?? '' })
   } catch {
-    // silent: it rests already
-    if (!stop.signal.aborted) from.lost(0)
+    if (!stop.signal.aborted) from.lost(0, first)
     return null
   } finally {
-    still()
+    ear?.stop()
+    giveBack()
   }
 }
 
@@ -131,15 +199,10 @@ export function filmFrom(film: HTMLVideoElement, url: string, from: Store = stor
   film.src = first ?? url
   if (!first) return () => false
   let onStore = true
-  let came = false
-  film.addEventListener('progress', () => {
-    came = true
-    if (onStore) from.came() // a film that fills the line is a sign of life for the pictures that wait behind it
-  })
   const toSite = () => {
     if (!onStore) return false
     onStore = false
-    still()
+    ear.stop()
     const at = film.currentTime
     const played = !film.paused
     film.src = url
@@ -147,10 +210,11 @@ export function filmFrom(film: HTMLVideoElement, url: string, from: Store = stor
     if (played) film.play().catch(() => {})
     return true
   }
-  const still = from.listen(toSite, () => {
-    if (came) return (came = false)
-    // for its first picture, or for the next while it plays
-    return film.readyState === 0 ? film.networkState === 2 : !film.paused && film.readyState < 3
+  // for its first picture, or for the next while it plays
+  const ear = from.listen(first, toSite, () => (film.readyState === 0 ? film.networkState === 2 : !film.paused && film.readyState < 3))
+  // a film that fills the line is a sign of life for the pictures that wait behind it
+  film.addEventListener('progress', () => {
+    if (onStore) ear.came()
   })
   return toSite
 }

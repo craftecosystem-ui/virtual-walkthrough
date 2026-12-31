@@ -13,7 +13,7 @@ import { ARTWORKS } from '../../src/museum/config/artworks'
 import { VIDEOS } from '../../src/museum/config/videos'
 import { filmFile } from '../../src/museum/media/filmWords'
 import { askAgain } from '../../src/museum/utils/again'
-import { filmFrom, fromStore, LARGE, PATIENCE, Store } from '../../src/museum/utils/store'
+import { AT_ONCE, filmFrom, fromStore, LARGE, Store, STUCK } from '../../src/museum/utils/store'
 
 const AT = 'https://store.example.org/hand-block/assets/0123456789ab'
 const HERE = 'https://museum.example.org'
@@ -35,32 +35,33 @@ test('what the museum hangs by itself is there under these names', () => {
     assert.ok(fs.existsSync(`public${u}`), u)
   }
 })
-test('a store that is away is left alone for five minutes, one that lacks a file is not', async () => {
+const settle = () => new Promise((ok) => setImmediate(ok))
+const there = async () => new Response('p', { status: 206 })
+test('a store that is away is left alone for five minutes, one that lacks a file or lost one is not', async () => {
   let now = 0
-  const s = new Store(AT, () => now)
+  const s = new Store(AT, () => now, refuses)
   assert.equal(await fromStore(PICTURE, s, status(403)), null)
+  await settle()
   assert.ok(s.of(PICTURE))
-  await fromStore(PICTURE, s, refuses)
-  assert.ok(s.of(PICTURE), 'it had just answered')
-  await fromStore(PICTURE, s, refuses)
+  assert.equal(await fromStore(PICTURE, s, refuses), null)
+  await settle()
   assert.equal(s.of(PICTURE), null)
-  const never = new Store(AT)
-  await fromStore(PICTURE, never, refuses)
-  assert.equal(never.of(PICTURE), null, 'one that never answered is left at once')
   now = 300_000
   assert.ok(s.of(PICTURE))
-  assert.equal(await fromStore(PICTURE, s, status(503)), null)
-  assert.equal(s.of(PICTURE), null)
+  const well = new Store(AT, () => 0, there)
+  for (const get of [refuses, status(503)]) await fromStore(PICTURE, well, get)
+  await settle()
+  assert.ok(well.of(PICTURE), 'it says that it is there')
 })
 test('a file comes whole and with its kind; one that breaks off does not count', async () => {
-  const s = new Store(AT)
+  const s = new Store(AT, undefined, there)
   const file = await fromStore(PICTURE, s, async () => new Response('picture', { headers: { 'content-type': 'image/webp', 'content-length': '7' } }))
   assert.equal(await file!.text(), 'picture')
   assert.equal(file!.type, 'image/webp')
   assert.equal(await fromStore(PICTURE, s, async () => new Response('pict', { headers: { 'content-length': '7' } })), null)
 })
 test('one download that breaks off while others arrive does not send the visit to the site; three in a row do', async () => {
-  const s = new Store(AT)
+  const s = new Store(AT, undefined, there)
   const cut = async () => new Response('pict', { headers: { 'content-length': '7' } })
   const fine = async () => new Response('picture', { headers: { 'content-length': '7' } })
   for (const get of [cut, cut, fine, cut, cut]) await fromStore(PICTURE, s, get)
@@ -68,63 +69,60 @@ test('one download that breaks off while others arrive does not send the visit t
   await fromStore(PICTURE, s, cut)
   assert.equal(s.of(PICTURE), null)
 })
-test('a file that waits behind others on a slow line is not given up: a byte of any of them, or of a film, is a sign of life', async (t) => {
-  t.mock.timers.enable({ apis: ['setInterval'] })
-  const s = new Store(AT)
-  const settle = () => new Promise((ok) => setImmediate(ok))
-  let write!: ReadableStreamDefaultController<Uint8Array>
-  const busy = fromStore(PICTURE, s, async () => new Response(new ReadableStream({ start: (c) => { write = c } })))
-  let given = false
-  const waiting = fromStore('/artworks/hero-02.2048.webp', s, () => new Promise(() => {})).then((f) => { given = true; return f })
-  for (let k = 0; k < 10; k++) {
-    await settle()
-    write.enqueue(new Uint8Array(1))
-    await settle()
-    t.mock.timers.tick(4000)
+/** Time passes in steps, and what is promised is kept in between. */
+async function pass(t: { mock: { timers: { tick(ms: number): void } } }, ms: number) {
+  for (let k = 0; k < ms; k += 250) {
+    t.mock.timers.tick(250)
+    if (k % 1000 === 0) await settle()
   }
   await settle()
-  assert.equal(given, false, '40 seconds behind another file')
-  write.close()
-  assert.equal((await busy)!.size, 10)
+}
+test('forty-five files on a slow line: a few at a time, every one asked for once, none given up while the store says it is there', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  let probes = 0
+  const s = new Store(AT, undefined, () => (probes++, there()))
+  let open = 0
+  let most = 0
+  const asked: string[] = []
+  const slow = (async (u: string) => {
+    asked.push(u)
+    most = Math.max(most, ++open)
+    // no byte for 20 seconds, although the store is well
+    await new Promise<void>((ok) => { const i = setInterval(() => { clearInterval(i); ok() }, 20_000) })
+    open--
+    return new Response('picture')
+  }) as unknown as typeof fetch
+  const names = Array.from({ length: 45 }, (_, k) => `/artworks/work-${k}.2048.webp`)
+  const all = Promise.all(names.map((n) => fromStore(n, s, slow)))
+  await pass(t, 9 * 25_000)
+  const files = await all
+  assert.ok(files.every(Boolean), 'all came from the store')
+  assert.equal(new Set(asked).size, 45)
+  assert.equal(asked.length, 45)
+  assert.equal(most, AT_ONCE)
+  assert.ok(probes > 0)
+})
+test('a store that says nothing at all is given up, and so is one download that is stuck; a film’s bytes are a sign of life', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const never = () => new Promise<never>(() => {})
+  const s = new Store(AT, undefined, never)
+  const files = Promise.all(Array.from({ length: 12 }, () => fromStore(PICTURE, s, never)))
   const film = Object.assign(new EventTarget(), { src: '', readyState: 0, networkState: 2, paused: true, currentTime: 0 }) as unknown as HTMLVideoElement
   filmFrom(film, '/videos/welcome-film.webm', s)
   for (let k = 0; k < 10; k++) {
     film.dispatchEvent(new Event('progress'))
-    t.mock.timers.tick(4000)
+    await pass(t, 4000)
   }
-  await settle()
-  assert.equal(given, false, '40 seconds behind a film')
-  assert.ok(s.of(PICTURE))
-  t.mock.timers.tick(6000)
-  assert.equal(await waiting, null, 'silence altogether is given up')
+  assert.ok(s.of(PICTURE), '40 seconds behind a film')
+  await pass(t, 14_000)
+  assert.ok((await files).every((f) => f === null), 'those that waited for a place too')
   assert.equal(s.of(PICTURE), null)
   assert.equal(film.src, '/videos/welcome-film.webm')
-})
-test('silence counts over all that was asked for, in the page’s own beats: neither a slow line nor a page that stood still is a store that is away', async () => {
-  const s = new Store(AT)
-  let mute = 0
-  let still = s.listen(() => mute++, undefined, 5)
-  await new Promise((ok) => setTimeout(ok, 40))
-  const until = Date.now() + PATIENCE / 10
-  while (Date.now() < until) { /* the page stands still */ }
-  await new Promise((ok) => setTimeout(ok, 40))
-  assert.equal(mute, 0)
-  still()
-  const quick = { of: s.of.bind(s), lost: s.lost.bind(s), came: s.came.bind(s), rest: s.rest.bind(s), listen: (f: () => void) => { const t = setTimeout(f, 20); return () => clearTimeout(t) } } as unknown as Store
-  assert.equal(await fromStore(PICTURE, quick, () => new Promise(() => {})), null)
-  assert.equal(s.of(PICTURE), null, 'a store that says nothing is left alone')
-  const t = new Store(AT)
-  const real = globalThis.setInterval
-  const bells: (() => void)[] = []
-  globalThis.setInterval = ((f: () => void) => (bells.push(f), 0)) as unknown as typeof setInterval
-  try { still = t.listen(() => mute++, undefined, 1000) } finally { globalThis.setInterval = real }
-  for (let k = 0; k < 5; k++) bells[0]()
-  t.came()
-  for (let k = 0; k < 6; k++) bells[0]()
-  assert.equal(mute, 0)
-  bells[0]()
-  assert.equal(mute, 1)
-  still()
+  const well = new Store(AT, undefined, there)
+  const stuck = fromStore(PICTURE, well, never)
+  await pass(t, STUCK + 1000)
+  assert.equal(await stuck, null)
+  assert.ok(well.of(PICTURE), 'the next is asked for there all the same')
 })
 test('a loader takes the file from the store, else from the site, and the opening screen counts it until it is there', async () => {
   const was = globalThis.fetch
@@ -139,7 +137,7 @@ test('a loader takes the file from the store, else from the site, and the openin
       setTimeout(() => { ok('file'); manager.itemEnd('inner') }, 5)
     }
   }
-  askAgain(Kind, [1], new Store(AT))
+  askAgain(Kind, [1], new Store(AT, undefined, there))
   try {
     for (const [answer, from] of [[async () => new Response('x'), 'blob'], [refuses, PICTURE]] as const) {
       asked.length = list.length = 0
