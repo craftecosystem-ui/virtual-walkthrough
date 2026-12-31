@@ -25,6 +25,7 @@ import { initSocial } from '../api/social'
 import { startAnalytics } from '../analytics/tracker'
 import { isCoarsePointer } from './HelpOverlay'
 import { A11yLayer } from '../a11y/A11yLayer'
+import { nothingFocused, opened } from '../a11y/focus'
 import { PrintStudio } from '../studio/PrintStudio'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { StaffLayer } from '../staff/StaffGate'
@@ -88,8 +89,12 @@ function useShortcuts() {
           break
         case 'e':
         case 'E':
-          if (s.nearby && !s.helpOpen) s.select({ kind: s.nearby.kind, id: s.nearby.id })
-          else return
+        case 'Enter':
+          // Enter presses what has the focus; only when nothing has it does it open the work close by
+          if (e.key === 'Enter' && (s.selection || !nothingFocused())) return
+          if (!s.nearby || s.helpOpen) return
+          opened.byKey = true
+          s.select({ kind: s.nearby.kind, id: s.nearby.id })
           break
         default:
           return

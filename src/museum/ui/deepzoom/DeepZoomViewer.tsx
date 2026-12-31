@@ -12,6 +12,7 @@
  * Scale bar: exact when the artwork has `physicalWidth`; for stand-in works without one it
  * shows the size AS HUNG in the virtual gallery (and says so); otherwise hidden.
  */
+import { useFocusTrap } from '../../a11y/focus'
 import { _roots } from '@react-three/fiber'
 import type OpenSeadragon from 'openseadragon'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -83,6 +84,9 @@ function ExamineView({ art }: { art: ArtworkConfig }) {
     setClosing(true)
     window.setTimeout(closeExamine, 200)
   }, [])
+
+  // Tab stays within the picture's buttons: what lies behind is hidden
+  useFocusTrap(rootRef, true, { autoFocus: false, restore: false })
 
   // museum pause / focus restore / analytics
   useEffect(() => {

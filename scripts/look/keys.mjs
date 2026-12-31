@@ -1,0 +1,83 @@
+/**
+ * The museum with the keyboard alone: a work opened with a key takes the focus and gives it back, Tab stays within "Examine closely",
+ * and one can look up and down.   node scripts/look/keys.mjs <base>
+ */
+import { open, sleep } from './browser.mjs'
+import { blind } from './store-blind.mjs'
+
+const base = process.argv[2]
+const browser = await open(['--mute-audio', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+let bad = 0
+const ok = (is, what) => { if (!is) bad++; console.log(`${is ? 'ok   ' : 'WRONG'} ${what}`) }
+try {
+  const page = await browser.newPage()
+  await page.setViewport({ width: 1280, height: 720 })
+  await page.evaluateOnNewDocument(blind)
+  await page.goto(`${base}/gallery?static&noanalytics&noarrival&autostart&quality=low&lang=en`, { waitUntil: 'domcontentloaded', timeout: 240000 })
+  await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 400000, polling: 250 })
+  const has = () => page.evaluate(() => {
+    const a = document.activeElement
+    return { panel: !!document.querySelector('.ui-info.is-open'), inside: !!a?.closest('.ui-info'), body: !a || a === document.body, on: a?.getAttribute('aria-label') ?? a?.tagName, dz: !!a?.closest('.dz-root'), dzOpen: !!document.querySelector('.dz-root') }
+  })
+  // before works in Gallery A, B and the atrium, until a work is close by
+  let near = null
+  for (const [x, z, yaw] of [[-8.6, -8, 270], [-8.6, -12, 270], [8.6, -8, 90], [-8.6, -5, 270]]) {
+    await page.evaluate((v) => { document.activeElement?.blur(); window.__museum.teleport(...v) }, [x, z, yaw])
+    await sleep(1500)
+    near = await page.evaluate(() => window.__museum.store.getState().nearby)
+    if (near?.kind === 'artwork') break
+  }
+  ok(near, `a work is close by: ${near?.title}`)
+  for (const key of ['e', 'Enter']) {
+    await page.keyboard.press(key)
+    await sleep(700)
+    let a = await has()
+    ok(a.panel && a.inside, `${key} with the focus nowhere: the panel is open and has the focus (on "${a.on}")`)
+    await page.keyboard.press('Escape')
+    await sleep(700)
+    a = await has()
+    ok(!a.panel && a.body, `closed: the keys belong to the walk again (focus on ${a.on})`)
+  }
+  await page.focus('.ui-map__zone')
+  const room = (await has()).on
+  await page.keyboard.press('e')
+  await sleep(700)
+  ok((await has()).inside, 'E with the focus on the map: the panel has it')
+  await page.keyboard.press('Escape')
+  await sleep(700)
+  const back = await has()
+  ok(back.on === room, `closed: it is back on "${room}" (${back.on})`)
+
+  await page.evaluate(() => document.activeElement?.blur())
+  await page.keyboard.press('e')
+  await sleep(700)
+  const examine = await page.evaluate(() => { const b = [...document.querySelectorAll('.ui-info button')].find((b) => /examine/i.test(b.textContent)); b?.focus(); b?.click(); return !!b })
+  ok(examine, 'the panel offers "Examine closely"')
+  await page.waitForFunction(() => document.querySelector('.dz-root'), { timeout: 30000 }).catch(() => {})
+  await sleep(3000)
+  const stops = []
+  for (let k = 0; k < 24; k++) {
+    if (k < 12) await page.keyboard.press('Tab')
+    else { await page.keyboard.down('Shift'); await page.keyboard.press('Tab'); await page.keyboard.up('Shift') }
+    stops.push(await has())
+  }
+  ok(stops.every((s) => s.dz), `24 times Tab, forward and back, all within the picture${stops.every((s) => s.dz) ? '' : `; outside: ${stops.filter((s) => !s.dz).map((s) => s.on).join(', ')}`}`)
+  await page.keyboard.press('Escape')
+  await sleep(1000)
+  const after = await has()
+  ok(!after.dzOpen && after.inside, `Escape closes it and the focus is back in the panel (on "${after.on}")`)
+  await page.keyboard.press('Escape')
+  await sleep(700)
+
+  await page.evaluate(() => document.activeElement?.blur())
+  const pitch = () => page.evaluate(() => (window.__museum.visitor.pitch * 180) / Math.PI)
+  const hold = async (key) => { await page.keyboard.down(key); await sleep(1200); await page.keyboard.up(key); await sleep(1200); return pitch() }
+  const p0 = await pitch(), up = await hold('PageUp'), down = await hold('PageDown')
+  ok(up > p0 + 3 && down < up - 3, `PageUp looks up, PageDown down: ${[p0, up, down].map((p) => p.toFixed(0)).join(', ')} degrees`)
+  await page.keyboard.press('h')
+  await sleep(700)
+  ok(await page.evaluate(() => /PageUp/.test(document.querySelector('.ui-help')?.textContent ?? document.body.textContent)), 'the help names the keys')
+} finally {
+  await browser.close()
+}
+process.exit(bad ? 1 : 0)

@@ -21,6 +21,14 @@ export function focusables(root: HTMLElement): HTMLElement[] {
   })
 }
 
+/** The work was opened with a key: its panel takes the focus, also where nothing had it before (InfoPanel.tsx). */
+export const opened = { byKey: false }
+/** Nothing on the page has the focus: the keys belong to the walk. */
+export const nothingFocused = () => {
+  const a = document.activeElement
+  return !a || a === document.body || a.tagName === 'CANVAS'
+}
+
 interface Options {
   onEscape?: () => void
   /** Focus the first focusable element on open when nothing inside is focused (default true). */
