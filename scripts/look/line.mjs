@@ -191,7 +191,7 @@ try {
       if (k === stood.length - 1) await shot('all-here')
       const then = new Set(d.what)
       // a film's own words come and go with the film
-        const missed = what.filter((o) => !then.has(o) && !o.startsWith('video-screens/'))
+      const missed = what.filter((o) => !then.has(o) && !o.startsWith('video-screens/'))
       if (missed.length || n !== d.n) console.log(`   at ${d.x.toFixed(1)}, ${d.z.toFixed(1)} ${d.n} things were drawn, ${n} when all is here; new: ${missed.slice(0, 6).join(', ')}`)
       if (missed.length) wrong.push(`something was missing at ${d.x.toFixed(1)}, ${d.z.toFixed(1)}`)
     }
