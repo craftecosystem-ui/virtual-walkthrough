@@ -119,9 +119,10 @@ class ShadowPrograms {
     try {
       for (const m of materialsOf(o) as THREE.MeshStandardMaterial[]) {
         const i = o as THREE.InstancedMesh
-        const kind = [o.customDepthMaterial?.uuid, i.isInstancedMesh, !!i.instanceColor, (o as THREE.SkinnedMesh).isSkinnedMesh, m.side, m.wireframe, m.alphaTest > 0, !!m.alphaMap, m.map ? m.map.channel : '', !!m.displacementMap, Object.keys(o.geometry.attributes).filter((a) => /normal|uv|color/.test(a))].join()
+        const side = m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide)
+        const kind = [o.customDepthMaterial?.uuid, i.isInstancedMesh, !!i.instanceColor, (o as THREE.SkinnedMesh).isSkinnedMesh, side, m.wireframe, m.alphaTest > 0, !!m.alphaMap, m.map ? m.map.channel : '', !!m.displacementMap, Object.keys(o.geometry.attributes).filter((a) => /normal|uv|color/.test(a))].join()
         if (this.own.has(kind)) continue
-        const depth = o.customDepthMaterial ?? new THREE.MeshDepthMaterial({ side: m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide), wireframe: m.wireframe, alphaTest: m.alphaTest, alphaMap: m.alphaMap, map: m.map, displacementMap: m.displacementMap })
+        const depth = o.customDepthMaterial ?? new THREE.MeshDepthMaterial({ side, wireframe: m.wireframe, alphaTest: m.alphaTest, alphaMap: m.alphaMap, map: m.map, displacementMap: m.displacementMap })
         this.own.set(kind, depth)
         o.material = depth
         compileAlone(gl, scene, camera, this.target, o).forEach((d) => this.waiting.add(d))
