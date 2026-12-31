@@ -20,14 +20,16 @@ export async function slow(line, base, how = process.env.CDN ?? '', port = 3998)
   const took = {}
   const asked = { store: [], site: [] }
   const pipe = (megabits) => {
-    const rate = (megabits * 1e6) / 8
+    let rate = (megabits * 1e6) / 8
     let due = 0
-    return async (n) => {
+    const pass = async (n) => {
       if (!rate) return
       const now = performance.now()
       due = Math.max(due, now - 60 /* a clock that rings late does not make the line slower */) + (n / rate) * 1000
       if (due > now + 2) await wait(due - now)
     }
+    pass.change = (m) => { rate = (m * 1e6) / 8 }
+    return pass
   }
   const whole = pipe(all)
   const siteOnly = pipe(own || 0)
@@ -125,6 +127,8 @@ export async function slow(line, base, how = process.env.CDN ?? '', port = 3998)
     args: [`--proxy-server=http://127.0.0.1:${port}`, '--proxy-bypass-list=<-loopback>', '--disable-quic'],
     took,
     asked,
+    /** From now on so many megabits a second. */
+    change: whole.change,
     close: () => {
       door.close()
       for (const c of sockets) c.destroy()

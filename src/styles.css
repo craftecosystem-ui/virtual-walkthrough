@@ -1401,7 +1401,7 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
 .ui-coming {
   position: fixed;
   left: 50%;
-  top: calc(var(--edge) + var(--safe-t) + 60px);
+  top: calc(var(--edge) + var(--safe-t) + 78px);
   transform: translateX(-50%);
   width: max-content;
   max-width: calc(100vw - 2 * var(--edge));
@@ -1425,6 +1425,36 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
 .ui-coming__go {
   min-height: 36px;
   padding-block: 6px;
+}
+/* while works still come, that line has the place: the hint and the invitation wait until it goes, a message stands under it */
+body:has(.ui-coming) :is(.live-invite, .ui-hint) {
+  visibility: hidden;
+}
+/* under the two rows of tools */
+@media (max-width: 960px) {
+  .ui-coming {
+    top: calc(var(--edge) + var(--safe-t) + 104px);
+  }
+  body:has(.ui-coming) .live-toasts {
+    top: calc(var(--edge) + var(--safe-t) + 216px);
+  }
+}
+/* beside the columns of tools */
+@media (max-width: 720px) {
+  .ui-coming {
+    top: calc(var(--edge) + var(--safe-t) + 60px);
+    left: auto;
+    inset-inline: calc(var(--edge) + var(--safe-l)) calc(var(--edge) + var(--safe-r) + 96px);
+    transform: none;
+    width: fit-content;
+    max-width: none;
+    margin-inline: auto;
+  }
+}
+@media (max-width: 520px) {
+  .ui-coming {
+    inset-inline-end: calc(var(--edge) + var(--safe-r) + 58px);
+  }
 }
 
 .ui-prompt:hover {
