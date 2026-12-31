@@ -20,6 +20,7 @@ import { isWebGPU } from '../utils/renderer'
 import { store as files } from '../utils/store'
 import { Patience } from '../utils/patience'
 import { nearIsHere } from '../utils/order'
+import { paintingsDone } from '../materials/paintings'
 import { surfacesPainted } from '../materials/proceduralTextures'
 import { composer as after } from './PostFX'
 import { preparation } from './preparation'
@@ -358,7 +359,7 @@ export function Precompile() {
       // the visitor goes in without waiting: what is seen from the first place has been here for so many beats
       let near = 0
       let painted = false
-      void surfacesPainted().then(() => (painted = true))
+      void Promise.all([surfacesPainted(), paintingsDone()]).then(() => (painted = true))
       const target = standIn(composer)
       const ahead = new Ahead()
       let seen = -1
@@ -380,6 +381,8 @@ export function Precompile() {
           console.warn('[museum] could not be made ready ahead', err)
         }
       }
+      // what came with the last files is painted too
+      await paintingsDone()
       files.open()
       await sleep(300) // let Suspense commits and canvas typography settle
       if (cancelled) return void (target?.dispose(), ahead.shadows.dispose())
