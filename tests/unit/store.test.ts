@@ -166,6 +166,17 @@ test('a film behind busy room files stays with the store; when the store falls s
   await pass(t, 5000)
   assert.equal(other.src, '/videos/welcome-film.webm')
 })
+test('a film not yet begun goes to the site when the store went away meanwhile', () => {
+  const s = new Store(AT, () => 0, there)
+  const film = Object.assign(new EventTarget(), { src: '', readyState: 0, networkState: 1, paused: true, currentTime: 0 }) as unknown as HTMLVideoElement
+  const toSite = filmFrom(film, '/videos/welcome-film.webm', s)
+  assert.equal(s.away, false)
+  s.rest()
+  assert.equal(s.away, true)
+  assert.equal(toSite(), true)
+  assert.equal(film.src, '/videos/welcome-film.webm')
+  assert.equal(toSite(), false)
+})
 test('one download nothing comes of, while others arrive, is not waited for without end', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const s = new Store(AT, undefined, there)

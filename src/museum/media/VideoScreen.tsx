@@ -57,6 +57,8 @@ interface Media {
   /** Visitor started a 'click' film. */
   userPlay: boolean
   route: VideoAudioRoute | null
+  /** Goes over to the site's own copy; false if there is no other one left. */
+  toSite: () => boolean
   listeners: Set<() => void>
   src: string
 }
@@ -64,10 +66,12 @@ interface Media {
 const media = new Map<string, Media>()
 
 useMuseum.subscribe((s, was) => {
-  if (was.phase === 'loading' && s.phase !== 'loading') for (const m of media.values()) if (m.el) begin(m.el)
+  if (was.phase === 'loading' && s.phase !== 'loading') for (const m of media.values()) if (m.el) begin(m, m.el)
 })
 /** Fetches a film's beginning, on a slow line behind everything else. One the visitor stands before or starts does not wait: play() fetches at once. */
-function begin(el: HTMLVideoElement) {
+function begin(m: Media, el: HTMLVideoElement) {
+  // it got its address before the museum's store was found to be away
+  if (files.away) m.toSite()
   void files.after().then((giveBack) => {
     if (el.networkState !== 2 && el.readyState === 0 && !el.error) for (const e of ['suspend', 'loadeddata', 'emptied', 'error', 'playing']) el.addEventListener(e, giveBack, { once: true })
     else giveBack()
@@ -82,7 +86,7 @@ function notify(m: Media) {
 function getMedia(cfg: VideoConfig): Media {
   const existing = media.get(cfg.id)
   if (existing && existing.src === cfg.src) return existing
-  const m: Media = { el: null, texture: null, status: 'idle', aspect: null, hasFrame: false, userPaused: false, userPlay: false, route: null, listeners: existing?.listeners ?? new Set(), src: cfg.src }
+  const m: Media = { el: null, texture: null, status: 'idle', aspect: null, hasFrame: false, userPaused: false, userPlay: false, route: null, toSite: () => false, listeners: existing?.listeners ?? new Set(), src: cfg.src }
   media.set(cfg.id, m)
   if (!cfg.src || typeof document === 'undefined') {
     m.status = 'failed'
@@ -130,7 +134,8 @@ function getMedia(cfg: VideoConfig): Media {
       notify(m)
     })
     const toSite = filmFrom(el, filmFile(cfg.src))
-    if (useMuseum.getState().phase !== 'loading') begin(el)
+    m.toSite = toSite
+    if (useMuseum.getState().phase !== 'loading') begin(m, el)
     m.el = el
     const tex = new THREE.VideoTexture(el)
     tex.colorSpace = THREE.SRGBColorSpace

@@ -75,7 +75,9 @@ try {
   check(films.length >= 4, `${films.length} films`)
   await sleep(2000)
   console.log('the worker:', JSON.stringify(await page.evaluate(async () => ({ at: navigator.serviceWorker.controller?.scriptURL ?? null, all: (await navigator.serviceWorker.getRegistrations()).map((r) => [r.active?.state, r.waiting?.state, r.installing?.state]), stores: await caches.keys(), ready: document.readyState }))))
-  // the worker is there from the second visit on; what it did not see the first time comes from the browser's own store or once more
+  // Counted after the second visit, not the first. On a first visit the worker is registered when the page has loaded, and by then the
+  // files may have been asked for: whether it sees them is a matter of moments. The browser's own store keeps them all the same, for a
+  // year, and on the second visit they pass the worker, which is there from the start. The third visit then asks for nothing.
   await visit()
   await sleep(1000)
   const copies = await page.evaluate(async () => {

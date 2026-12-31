@@ -76,7 +76,7 @@ export class Store {
   }
   /** The address to try first, or null if that is the site's own. */
   of(url: string): string | null {
-    if (!this.at || this.now() < this.until) return null
+    if (!this.at || this.away) return null
     const path = url.split('?')[0]
     return LARGE.test(path) ? this.at + path : null
   }
@@ -127,6 +127,10 @@ export class Store {
     if (status && status < 500) return
     if (++this.broken >= BROKEN) this.rest()
     else if (!status) void this.alive(at).then((is) => is || this.rest())
+  }
+  /** Nothing is asked there just now. */
+  get away() {
+    return this.now() < this.until
   }
   /** Nothing is asked there for a while. */
   rest() {
