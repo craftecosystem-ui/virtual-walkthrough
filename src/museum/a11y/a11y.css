@@ -218,7 +218,8 @@ html.a11y-reduce-motion *::before,
 html.a11y-reduce-motion *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  /* none at all: in the first instant of even the shortest one a panel that opens is still hidden, and cannot take the focus */
+  transition-duration: 0s !important;
   scroll-behavior: auto !important;
 }
 
