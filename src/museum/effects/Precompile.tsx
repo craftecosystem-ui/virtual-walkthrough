@@ -16,6 +16,7 @@ import { requestShadowRefresh } from '../lighting/SkyAndSun'
 import { withZonesVisible } from '../navigation/zoneCulling'
 import { useMuseum } from '../state/store'
 import { isWebGPU } from '../utils/renderer'
+import { composer as after } from './PostFX'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** So long the page may be busy at a stretch, in milliseconds. */
@@ -87,6 +88,11 @@ async function buildPrograms(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera
     }
     await pause()
   }
+  return built(gl, waiting, cancelled)
+}
+
+/** Waits until these have their programs, without holding the page up. False: given up. */
+async function built(gl: THREE.WebGLRenderer, waiting: Set<THREE.Material>, cancelled: () => boolean) {
   while (waiting.size) {
     if (cancelled()) return false
     for (const m of waiting) {
@@ -96,6 +102,36 @@ async function buildPrograms(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera
     if (waiting.size) await sleep(20)
   }
   return true
+}
+
+/** The programs of what is done to the finished picture (PostFX.tsx): they hang on no piece of the scene. The last pass draws onto the canvas. */
+async function buildPasses(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, cancelled: () => boolean) {
+  const passes = after.current?.passes ?? []
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const waiting = new Set<THREE.Material>()
+  const pause = breather()
+  for (const pass of passes) {
+    const found = new Set<THREE.Material>()
+    const seen = new Set<unknown>()
+    const look = (v: unknown, deep: number) => {
+      if (!v || typeof v !== 'object' || seen.has(v)) return
+      seen.add(v)
+      if ((v as THREE.Material).isMaterial) found.add(v as THREE.Material)
+      // the museum's own scene and renderer hang on some passes too
+      else if (deep && !(v as THREE.Scene).isScene && !(v as THREE.Texture).isTexture && v !== gl) for (const w of v instanceof Set || v instanceof Map ? v.values() : Object.values(v)) look(w, deep - 1)
+    }
+    look(pass, 4)
+    for (const m of found) {
+      if (cancelled()) return false
+      sheet.material = m
+      bound(gl, pass.renderToScreen ? null : target, () => gl.compile(sheet, camera))
+      waiting.add(m)
+      await pause()
+    }
+  }
+  sheet.geometry.dispose()
+  return built(gl, waiting, cancelled)
 }
 
 /** One drawable for each distinct draw, and every picture they wear. */
@@ -165,6 +201,7 @@ export function Precompile() {
       try {
         if (isWebGPU()) await withZonesVisible(null, () => gl.compileAsync(scene, get().camera))
         else if (!(await buildPrograms(gl, scene, get().camera, target, () => cancelled))) return
+        if (target && !(await buildPasses(gl, target, () => cancelled))) return
         if (!isWebGPU()) {
           const { draws, pictures } = withZonesVisible(null, () => whatIsDrawn(gl, scene))
           // a camera of its own: the visitor's sees only what the walls leave in sight (navigation/zoneCulling.tsx)
