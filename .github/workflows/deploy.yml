@@ -98,9 +98,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx --yes $VERCEL_CLI pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+      # `vercel pull` writes [SENSITIVE] for this one, and the build asks the museums' store whether it has the large files. The address is public.
+      - run: |
+          sed -i '/^S3_PUBLIC_BASE_URL=/d' .vercel/.env.production.local
+          printf '\nS3_PUBLIC_BASE_URL="%s"\n' "$S3_PUBLIC_BASE_URL" >> .vercel/.env.production.local
+        env:
+          S3_PUBLIC_BASE_URL: ${{ vars.S3_PUBLIC_BASE_URL || 'https://d3rtt6mxyznwx8.cloudfront.net' }}
       - run: npx --yes $VERCEL_CLI build --prod --token=${{ secrets.VERCEL_TOKEN }}
         env:
           NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
+          S3_PUBLIC_BASE_URL: ${{ vars.S3_PUBLIC_BASE_URL || 'https://d3rtt6mxyznwx8.cloudfront.net' }}
       - id: deploy
         run: |
           url="$(npx --yes $VERCEL_CLI deploy --prebuilt --prod --archive=tgz --token=${{ secrets.VERCEL_TOKEN }})"

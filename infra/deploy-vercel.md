@@ -45,7 +45,7 @@ contrast, are set per route with `export const maxDuration`.
 stored as Sensitive. Only the plain ones are real during the build — which is why every `NEXT_PUBLIC_*`
 variable must stay plain (it is inlined into the bundle, and is public anyway), and why nothing may
 read a secret (`DATABASE_URL`, `ADMIN_PASSWORD`, AWS keys…) while building. Functions read the real
-values at runtime.
+values at runtime. The build does need `S3_PUBLIC_BASE_URL`, which is public but stored as Sensitive: `deploy.yml` writes it in.
 
 ## Database connections under Fluid compute
 
