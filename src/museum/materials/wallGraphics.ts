@@ -224,7 +224,7 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   // Paper
   ctx.fillStyle = PAPER
   ctx.fillRect(0, 0, m(widthM), m(heightM))
-  paperGrain(ctx, m(widthM), m(heightM), cfg.id.length * 17 + 3)
+  paperGrain(ctx, m(widthM), m(heightM), cfg.id.length * 17 + 3, PAPER)
   // Subtle inset border
   ctx.strokeStyle = 'rgba(46, 42, 38, 0.13)'
   ctx.lineWidth = Math.max(1, m(0.0014))
@@ -295,10 +295,13 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   return toTexture(ctx.canvas, `infographic-${cfg.id}`)
 }
 
-function paperGrain(ctx: CanvasRenderingContext2D, W: number, H: number, seed: number) {
+/** On paper that has just been laid in one colour. It is not read back from the graphics card: with a label for every work that took seconds. */
+function paperGrain(ctx: CanvasRenderingContext2D, W: number, H: number, seed: number, paper: string) {
   // Very faint fibre speckle so the print doesn't read as flat CG white.
-  const img = ctx.getImageData(0, 0, W, H)
+  const img = new ImageData(Math.trunc(W), Math.trunc(H))
   const d = img.data
+  const n = parseInt(paper.slice(1), 16)
+  new Uint32Array(d.buffer).fill(((255 << 24) | ((n & 255) << 16) | (n & 0xff00) | (n >> 16)) >>> 0)
   const rnd = mulberry32(seed)
   for (let i = 0; i < d.length; i += 4) {
     const n = (rnd() - 0.5) * 5
@@ -891,7 +894,7 @@ export async function createLabelTexture(lines: LabelLine[], widthM: number, hei
   const SERIF = cutIn(lang), SANS = readIn(lang)
   ctx.fillStyle = CARD
   ctx.fillRect(0, 0, m(widthM), m(heightM))
-  paperGrain(ctx, m(widthM), m(heightM), 91)
+  paperGrain(ctx, m(widthM), m(heightM), 91, CARD)
 
   const pad = Math.min(widthM, heightM) * 0.13
   const innerW = widthM - pad * 2
