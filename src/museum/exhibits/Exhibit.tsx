@@ -30,6 +30,7 @@ import { softShadowGeometry, softShadowMaterial } from './softShadow'
 import { wasDrag } from '../navigation/tap'
 
 const T = DISPLAY_TABLE
+const LEAN = 0.35
 
 function DisplayTable() {
   const m = useMaterials()
@@ -50,7 +51,8 @@ function DisplayTable() {
   )
 }
 
-function TableLabel({ exhibit }: { exhibit: ExhibitConfig }) {
+/** `lit`: a lamp of its own shines on the table (Medium and up); the card then takes less of it, or its letters glow. */
+function TableLabel({ exhibit, lit }: { exhibit: ExhibitConfig; lit: boolean }) {
   const lang = useLang()
   const size = setting('works', 'labelSize', workOf('exhibit', exhibit.id))
   const tex = useAsyncTexture(
@@ -68,9 +70,10 @@ function TableLabel({ exhibit }: { exhibit: ExhibitConfig }) {
   )
   if (!tex) return null
   return (
-    <mesh scale={[size, size, 1]} position={[0.28, T.height + 0.003, T.depth / 2 - 0.07]} rotation={[-Math.PI / 2 + 0.35, 0, 0]}>
+    // it leans: its lower edge lies on the table, or the last line would sink into the wood
+    <mesh scale={[size, size, 1]} position={[0.28, T.height + 0.002 + 0.035 * size * Math.sin(LEAN), T.depth / 2 - 0.07]} rotation={[-Math.PI / 2 + LEAN, 0, 0]}>
       <boxGeometry args={[0.16, 0.07, 0.003]} />
-      <meshStandardMaterial map={tex} roughness={0.85} />
+      <meshStandardMaterial map={tex} color={lit ? '#b4b4b4' : '#ffffff'} roughness={0.85} />
     </mesh>
   )
 }
@@ -127,7 +130,7 @@ export function Exhibit({ exhibit }: { exhibit: ExhibitConfig }) {
       <group position={place.position} rotation={[0, place.rotationY, 0]}>
         <group onClick={onTableClick} onPointerOver={pointer(true)} onPointerOut={pointer(false)}>
           <DisplayTable />
-          <TableLabel exhibit={exhibit} />
+          <TableLabel exhibit={exhibit} lit={preset.tableSpots} />
           <group position={[0.14, T.height, -0.02]}>
             <ImpressionSwatch motif={exhibit.placeholderMotif} inkColor={exhibit.inkColor} size={[0.3, 0.24]} />
           </group>
