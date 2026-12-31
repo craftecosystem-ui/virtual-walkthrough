@@ -23,7 +23,7 @@ import { webgpuGL, webgpuRequested } from './museum/utils/renderer'
 // Small automation/debug handle (used by scripts/screenshots.mjs and handy in the console).
 declare global {
   interface Window {
-    __museum?: { teleport: typeof teleport; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer }
+    __museum?: { teleport: typeof teleport; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer; scene?: THREE.Scene }
   }
 }
 window.__museum = { teleport, visitor, store: useMuseum, culling }
@@ -147,8 +147,8 @@ export default function App() {
               toneMappingExposure: LIGHTING.exposure,
             }}
             camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [s.x, MUSEUM.visitor.eyeHeight, s.z] }}
-            onCreated={({ gl }) => {
-              if (window.__museum) window.__museum.gl = gl
+            onCreated={({ gl, scene }) => {
+              if (window.__museum) Object.assign(window.__museum, { gl, scene })
               // asking each program for its log makes the page wait for the compiler
               if (process.env.NODE_ENV === 'production' && gl.debug) gl.debug.checkShaderErrors = false
               const canvas = gl.domElement

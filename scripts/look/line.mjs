@@ -1,4 +1,7 @@
-/** One first visit on the line of line.sh: "Enter", the last file, the bytes, and what was asked for twice. */
+/**
+ * One first visit on the line of line.sh: "Enter", the last file, the bytes, and what was asked for twice. EARLY=1 presses "Enter without
+ * waiting", goes to Gallery D at once and looks at its cases while its works still come: empty, and never something else in a work's place.
+ */
 import fs from 'node:fs'
 import { open, sleep } from './browser.mjs'
 import { blind } from './store-blind.mjs'
@@ -28,6 +31,7 @@ try {
     const f = files.get(e.requestId)
     if (!f) return
     f.open = false
+    f.whole = !e.errorText
     if (!f.film) last = Date.now()
     if (e.errorText) off.push(`${f.host} ${f.name} ${e.errorText}`)
   }
@@ -58,6 +62,45 @@ try {
   }
   await page.waitForFunction(() => (window.__museum?.store.getState().phase ?? 'loading') !== 'loading', { timeout: 900000, polling: 250 })
   const enter = (Date.now() - t) / 1000
+  const wrong = []
+  if (pressed) {
+    const underWay = () => [...files.values()].filter((f) => f.open && !f.film).length
+    // one press is enough
+    await page.waitForFunction(() => window.__museum.store.getState().phase === 'entered', { timeout: 5000, polling: 100 }).catch(() => wrong.push('a second press was asked for'))
+    const cases = () => page.evaluate(() => {
+      const pieces = {}
+      window.__museum.scene.traverse((o) => {
+        const slug = /^object-gd-team-(.*)-object$/.exec(o.name)?.[1]
+        if (!slug) return
+        pieces[slug] = 0
+        o.traverseVisible((m) => { if (m.isMesh && m.material.visible !== false) pieces[slug]++ })
+      })
+      return { pieces, line: document.querySelector('.ui-coming')?.firstChild?.textContent ?? '' }
+    })
+    const here = (slug) => [...files.values()].some((f) => f.name === `models/team/${slug}.glb` && f.whole)
+    const picture = async (n) => { fs.mkdirSync('out', { recursive: true }); await page.screenshot({ path: `out/without-waiting-${process.env.RATE}-${n}.png` }) }
+    await page.evaluate(() => window.__museum.teleport(-20, -14, 270, 0))
+    const there = Date.now()
+    let empty = 0, said = '', pictured = false
+    for (;;) {
+      const { pieces, line } = await cases()
+      const all = Object.entries(pieces)
+      const missing = all.filter(([, n]) => !n).length
+      for (const [slug, n] of all) if (n && !here(slug)) wrong.push(`something else stands in the place of ${slug}`)
+      empty = Math.max(empty, missing)
+      said ||= line
+      if (!all.length) wrong.push('the pieces of Gallery D were not found')
+      if (missing && line && !pictured) { pictured = true; console.log(`   Gallery D ${((Date.now() - there) / 1000).toFixed(1)} s after going there: ${missing} of ${all.length} cases empty, "${line}", ${underWay()} files under way`); await picture('coming') }
+      if ((!missing && !line) || !all.length || Date.now() - there > 300000) break
+      await sleep(1000)
+    }
+    console.log(`   Gallery D is whole ${((Date.now() - there) / 1000).toFixed(1)} s after going there; at first ${empty} cases empty; said: "${said}"`)
+    await sleep(2000)
+    await picture('whole')
+    if (Date.now() - there > 300000) wrong.push('Gallery D did not become whole')
+    if (process.env.RATE === '3' && !pictured) wrong.push('nothing was missing in Gallery D: this run says nothing about empty cases')
+    if (pictured && !said) wrong.push('no line says that works still come')
+  }
   const mb = () => ((bytes() - at) / 1e6).toFixed(1)
   const atDoor = mb()
   const openAtDoor = [...files.values()].filter((f) => f.open && !f.film).length
@@ -101,6 +144,8 @@ try {
   if (pressed) console.log(`   "Enter without waiting" pressed after ${pressed.toFixed(1)} s`)
   console.log(head + row)
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${head}${row}\n`)
+  if (wrong.length) console.log(`WRONG ${[...new Set(wrong)].join('; ')}`)
+  if (wrong.length || (pressed && (twice.length || left))) process.exitCode = 1
   if (process.env.NAME === 'branch' && (twice.length || left || (openAtDoor && !pressed))) process.exitCode = 1
 } finally {
   await browser.close()

@@ -1397,6 +1397,22 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
   pointer-events: auto;
 }
 
+.ui-coming {
+  position: fixed;
+  left: 50%;
+  top: calc(var(--edge) + var(--safe-t) + 60px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - 2 * var(--edge));
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  color: var(--ink);
+  text-align: center;
+  pointer-events: none;
+  animation: ui-fade-in 0.4s var(--ease) both;
+}
+
 .ui-prompt:hover {
   border-color: var(--hairline-strong);
 }

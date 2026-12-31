@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { test } from 'node:test'
 import { MUSEUM } from '../../src/museum/config/museum'
-import { filesOfRooms, nearIsHere, rank, tally } from '../../src/museum/utils/order'
+import { goesIn, preparation } from '../../src/museum/effects/preparation'
+import { filesOfRooms, missingIn, nearIsHere, rank, tally } from '../../src/museum/utils/order'
 import { Store } from '../../src/museum/utils/store'
 import { underway } from '../../src/museum/utils/underway'
 
@@ -53,4 +54,26 @@ test('the room the visitor walks to comes next', async () => {
   const ranks = got.map((u) => rank(u, at.x, at.z))
   assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b))
   assert.equal(ranks[0], 0)
+})
+test('one press of "Enter without waiting" is enough; who did not press is asked', () => {
+  assert.equal(goesIn('ready'), false)
+  preparation.early = true
+  assert.equal(goesIn('loading'), false, 'the first place does not stand yet')
+  assert.equal(goesIn('ready'), true)
+  assert.equal(goesIn('entered'), false)
+  preparation.early = false
+})
+test('what is still missing in the room one stands in is counted, and in no other', () => {
+  const piece = files.map(address).find((u) => u.startsWith('/models/team/'))!
+  // tests above fetched them all once; here nothing is fetched yet
+  underway.done.clear()
+  assert.equal(missingIn('gallery-d'), 0)
+  const over = underway.begin(piece)
+  assert.equal(missingIn('gallery-d'), 1)
+  assert.equal(missingIn('theatre'), 0)
+  assert.equal(missingIn(''), 0)
+  over()
+  const again = underway.begin(piece)
+  assert.equal(missingIn('gallery-d'), 0, 'fetched a second time, it is here already')
+  again()
 })

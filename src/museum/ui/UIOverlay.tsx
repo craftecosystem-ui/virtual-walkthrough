@@ -10,6 +10,7 @@ import { DeepLinkHandler } from '../share/DeepLinkHandler'
 import { TrailLayer } from '../trail/TrailUI'
 import { ClosedNotice } from '../exhibits/ClosedRooms'
 import { ProximityPrompt } from './ProximityPrompt'
+import { StillComing } from './StillComing'
 import { TouchJoystick } from './TouchJoystick'
 import { useAmbientAudio } from './audio'
 import { AuthModal } from './AuthModal'
@@ -138,6 +139,7 @@ export function UIOverlay() {
       <ErrorBoundary fallback={null}>
         <ProximityPrompt />
         <ClosedNotice />
+        <StillComing />
       </ErrorBoundary>
       <ErrorBoundary fallback={null}>
         <TouchJoystick />

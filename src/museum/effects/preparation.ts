@@ -5,3 +5,5 @@ export const preparation = {
   /** The visitor goes in without waiting for the farther rooms: only what is seen from the first place is waited for. */
   early: false,
 }
+/** Who pressed "Enter without waiting" has said so already: once the first place stands they go in without a second press. */
+export const goesIn = (phase: string, autostart = false) => phase === 'ready' && (preparation.early || autostart)

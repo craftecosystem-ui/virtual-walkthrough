@@ -51,6 +51,13 @@ export function rank(url: string, x = visitor.x, z = visitor.z): number {
 /** Nothing that is seen from where the visitor stands is still on its way. */
 export const nearIsHere = () => ![...underway.now.keys()].some((u) => rank(u) === 0)
 
+/** How many files of this room are still on their way. One that is fetched a second time, as a work's full picture, is here already. */
+export function missingIn(room: string): number {
+  let n = 0
+  for (const u of underway.now.keys()) if (!underway.done.has(u) && rooms.get(u)?.has(room as ZoneId)) n++
+  return n
+}
+
 /** How many of the rooms' files are here, of how many: all, or only those seen from the first place. */
 export function tally(near: boolean): { here: number; of: number } {
   let here = 0, of = 0

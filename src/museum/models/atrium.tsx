@@ -4,6 +4,7 @@
  * (see courtyard.tsx) and a trivial speaker placeholder.
  */
 import { useEffect, useMemo, useState } from 'react'
+import { FadeIn } from '../effects/FadeIn'
 import * as THREE from 'three'
 import { box, Builder, cyl, cylX, lathe, Parts, rbox, rng, useBuilt } from './kit'
 import { makeSwayMaterial, useModelMaterials } from './modelMaterials'
@@ -66,7 +67,12 @@ export function TextileBanner({ config }: ModelProps) {
   return (
     <group>
       <Parts parts={parts} materials={{ steel: m.steel }} />
-      <mesh geometry={geo} material={cloth.material} customDepthMaterial={cloth.depth} castShadow receiveShadow />
+      {/* no blank cloth in the place of the printed one */}
+      {(tex || !image) && (
+        <FadeIn>
+          <mesh geometry={geo} material={cloth.material} customDepthMaterial={cloth.depth} castShadow receiveShadow />
+        </FadeIn>
+      )}
     </group>
   )
 }

@@ -177,6 +177,63 @@ test('a film not yet begun goes to the site when the store went away meanwhile',
   assert.equal(film.src, '/videos/welcome-film.webm')
   assert.equal(toSite(), false)
 })
+test('after "Enter without waiting" eight at a time; what has not begun in farther rooms is let go for what is needed now, and comes later, once', async () => {
+  const asked: string[] = []
+  const flying = new Map<string, { chunk: () => void; end: () => void }>()
+  const get = ((at: string, how: RequestInit) => {
+    const name = at.split('/').at(-1)!
+    asked.push(name)
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        flying.set(name, { chunk: () => c.enqueue(new Uint8Array(3)), end: () => c.close() })
+        how.signal!.addEventListener('abort', () => {
+          flying.delete(name)
+          c.error(new Error('aborted'))
+        })
+      },
+    })
+    return Promise.resolve(new Response(body))
+  }) as typeof fetch
+  const s = new Store(AT, () => 0, there, [24, 8])
+  const near = new Set<string>()
+  s.rank = (u) => (near.has(u) ? 0 : 1 + Number(/\d+/.exec(u)![0]))
+  const url = (k: number) => `/artworks/w${k}.1024.webp`
+  const got = Array.from({ length: 40 }, (_, k) => fromStore(url(k), s, get))
+  await settle()
+  assert.equal(flying.size, 24)
+  for (const k of [22, 23]) flying.get(`w${k}.1024.webp`)!.chunk()
+  await settle()
+  s.hurry()
+  for (let k = 0; k < 5; k++) await settle()
+  assert.equal(flying.size, 8)
+  assert.ok(flying.has('w22.1024.webp') && flying.has('w23.1024.webp'), 'what has begun is brought to its end')
+  // the visitor walks into the room of 38 and 39, which nobody has asked for yet
+  for (const k of [38, 39]) near.add(url(k))
+  s.makeRoom()
+  for (let k = 0; k < 5; k++) await settle()
+  assert.equal(flying.size, 8)
+  assert.ok(flying.has('w38.1024.webp') && flying.has('w39.1024.webp'))
+  while (flying.size) {
+    for (const [name, f] of [...flying]) {
+      flying.delete(name)
+      f.chunk()
+      f.end()
+    }
+    for (let k = 0; k < 5; k++) await settle()
+    assert.ok(flying.size <= 8, String(flying.size))
+  }
+  assert.equal((await Promise.all(got)).filter((b) => b?.size).length, 40, 'every one came, from the store')
+  assert.equal(new Set(asked).size, 40)
+  assert.equal(s.away, false, 'what is let go says nothing about the store')
+})
+test('on a quick line nothing is let go', async () => {
+  const s = new Store(AT, () => 0, there, [Infinity, Infinity])
+  s.rank = () => 5
+  let left = 0
+  for (let k = 0; k < 40; k++) s.fly(`/artworks/w${k}.jpg`, () => left++)
+  s.makeRoom()
+  assert.equal(left, 0)
+})
 test('one download nothing comes of, while others arrive, is not waited for without end', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const s = new Store(AT, undefined, there)

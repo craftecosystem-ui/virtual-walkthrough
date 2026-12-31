@@ -191,6 +191,41 @@ function drawOnce(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
   })
 }
 
+/** The same for a piece that comes in after the door was opened: its pictures, its programs, and drawn once. */
+export async function makeReady(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, piece: THREE.Object3D, cancelled: () => boolean) {
+  const target = standIn(!!after.current)
+  try {
+    const parts = new Set<THREE.Object3D>()
+    const pictures = new Set<THREE.Texture>()
+    piece.traverse((o) => {
+      if (!isDrawable(o)) return
+      parts.add(o)
+      for (const m of materialsOf(o)) for (const v of Object.values(m)) if ((v as THREE.Texture | null)?.isTexture && !(v as THREE.Texture).isRenderTargetTexture && (v as THREE.Texture).image) pictures.add(v as THREE.Texture)
+    })
+    const pause = breather()
+    for (const p of pictures) {
+      if (cancelled()) return
+      gl.initTexture(p)
+      await pause()
+    }
+    const waiting = withZonesVisible(null, () => bound(gl, target, () => gl.compile(piece, camera, scene)))
+    const until = performance.now() + 4000
+    await built(gl, waiting, () => cancelled() || performance.now() > until)
+    if (cancelled()) return
+    const { visible } = piece
+    piece.visible = true
+    try {
+      drawOnce(gl, scene, camera.clone(), target, parts)
+    } finally {
+      piece.visible = visible
+      // only this piece's shadows were drawn
+      requestShadowRefresh(2)
+    }
+  } finally {
+    target?.dispose()
+  }
+}
+
 export function Precompile() {
   const gl = useThree((s) => s.gl)
   const scene = useThree((s) => s.scene)

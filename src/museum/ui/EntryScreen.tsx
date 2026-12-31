@@ -18,7 +18,7 @@ import './entry.css'
 import { setting } from '../sutradhar/settings'
 import { store as files } from '../utils/store'
 import { Patience } from '../utils/patience'
-import { preparation } from '../effects/preparation'
+import { goesIn, preparation } from '../effects/preparation'
 import { nearIsHere, tally } from '../utils/order'
 import { underway } from '../utils/underway'
 
@@ -180,8 +180,8 @@ export function EntryScreen() {
   // Autostart / focus when ready.
   useEffect(() => {
     if (phase !== 'ready') return
-    if (autostart.current) {
-      enter(new URLSearchParams(window.location.search).has('tour'))
+    if (goesIn(phase, autostart.current)) {
+      enter(autostart.current && new URLSearchParams(window.location.search).has('tour'))
       return
     }
     enterRef.current?.focus({ preventScroll: true })
@@ -277,7 +277,7 @@ export function EntryScreen() {
             {label}
           </p>
           <div className="ui-entry__stage">
-            {!ready ? (
+            {!ready || early ? (
               <div className="ui-entry__loading">
                 <div
                   className="ui-progress"
@@ -309,13 +309,21 @@ export function EntryScreen() {
                     {t(tipKey)}
                   </span>
                 </p>
-                {slow > 0 && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || progress > 80) ? 'entry.slower' : 'entry.slow')}</p>}
+                {early && (
+                  <p className="ui-entry__wait" role="status">
+                    {t('entry.soon')}
+                  </p>
+                )}
+                {slow > 0 && !early && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || progress > 80) ? 'entry.slower' : 'entry.slow')}</p>}
                 {slow > 0 && !assetsDone && !early && (
                   <button
                     type="button"
                     className="ui-btn ui-btn--ghost ui-entry__skip"
                     onClick={() => {
                       preparation.early = true
+                      files.hurry()
+                      // here is the gesture a browser asks for before it lets anything be heard; the sound begins inside
+                      if (useMuseum.getState().soundOn) requestAmbientStart()
                       setEarly(true)
                     }}
                   >

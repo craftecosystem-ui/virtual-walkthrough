@@ -26,4 +26,4 @@ if ! sudo ip netns list | grep -q visitor; then
 fi
 sudo tc qdisc replace dev line0 root netem rate "${rate}mbit" delay 40ms limit 400
 sudo tc qdisc show dev line0
-sudo ip netns exec visitor sudo -u "$USER" env "PATH=$PATH" "SOFT=${SOFT:-}" "NAME=${NAME:-}" "EARLY=${EARLY:-}" node "$(dirname "$0")/line.mjs" "$address" "$tier"
+sudo ip netns exec visitor sudo -u "$USER" env "PATH=$PATH" "SOFT=${SOFT:-}" "NAME=${NAME:-}" "EARLY=${EARLY:-}" "RATE=$rate" node "$(dirname "$0")/line.mjs" "$address" "$tier"

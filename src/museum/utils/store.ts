@@ -50,6 +50,13 @@ function atOnce(): [number, number] {
 }
 const BEAT = 250
 
+/** A download from the store: whether anything of it is here, and how it is let go, to be asked for again later. */
+interface Flight {
+  url: string
+  begun: boolean
+  leave: () => void
+}
+
 export class Store {
   private at: string
   private now: () => number
@@ -66,6 +73,7 @@ export class Store {
   private queue: { url: string; go: () => void }[] = []
   /** The lower, the sooner (order.ts); 0 is needed now. */
   rank: (url: string) => number = () => 0
+  private flights = new Set<Flight>()
   /** Films: they wait until nothing else is on its way. */
   private behind: (() => void)[] = []
   constructor(at: string, now: () => number = () => performance.now(), get: typeof fetch = (...a) => fetch(...a), places: [number, number] | null = null) {
@@ -117,6 +125,26 @@ export class Store {
       if (next) next()
       else this.free()
     }
+  }
+  /** Notes a download that has begun. */
+  fly(url: string, leave: () => void): Flight & { land: () => void } {
+    const flight: Flight & { land: () => void } = { url, begun: false, leave, land: () => void this.flights.delete(flight) }
+    this.flights.add(flight)
+    return flight
+  }
+  /** The visitor goes in without waiting: few at a time from now on, so that the room they walk to really comes next. */
+  hurry() {
+    this.places = [AT_ONCE, AT_ONCE]
+    this.makeRoom()
+  }
+  /** Lets go what was asked for in farther rooms and of which nothing is here yet, as much as there are too many under way or as others are needed now. They queue again. */
+  makeRoom() {
+    const limit = this.places?.[+this.opened] ?? Infinity
+    if (limit === Infinity) return
+    const needed = this.queue.filter((q) => this.rank(q.url) === 0).length
+    const many = Math.max(0, this.running - limit) + Math.min(needed, limit)
+    const far = [...this.flights].filter((f) => !f.begun && this.rank(f.url) > 0).sort((a, b) => this.rank(b.url) - this.rank(a.url))
+    for (const f of far.slice(0, many)) f.leave()
   }
   /** The files of the opening are there. */
   open() {
@@ -224,6 +252,12 @@ export const storeHost = /^https?:\/\/[^/]+/.exec(process.env.NEXT_PUBLIC_FILES 
 /** The whole file from the store, or null: then the site is asked. */
 export async function fromStore(url: string, from: Store = store, get: typeof fetch = fetch): Promise<Blob | null> {
   if (!from.of(url)) return null
+  for (;;) {
+    const file = await oneFlight(url, from, get)
+    if (file !== 'let go') return file
+  }
+}
+async function oneFlight(url: string, from: Store, get: typeof fetch): Promise<Blob | null | 'let go'> {
   const giveBack = await from.place(url)
   // it may have gone away while one waited
   const first = from.of(url)
@@ -233,10 +267,17 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
   }
   const stop = new AbortController()
   let ear: ReturnType<Store['listen']> | undefined
+  let left = false
+  let flight: ReturnType<Store['fly']> | undefined
   // a download that does not listen to its signal is left behind all the same
   const over = new Promise<never>((_, no) => {
     ear = from.listen(first, () => {
       no(new Error('silent'))
+      stop.abort()
+    })
+    flight = from.fly(url, () => {
+      left = true
+      no(new Error('let go'))
       stop.abort()
     })
   })
@@ -256,6 +297,7 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
       const { done, value } = await Promise.race([reader.read(), over])
       if (done) break
       ear?.came()
+      if (flight) flight.begun = true
       parts.push(value as Uint8Array<ArrayBuffer>)
       size += value.length
     }
@@ -263,10 +305,12 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
     from.whole()
     return new Blob(parts, { type: r.headers.get('content-type') ?? '' })
   } catch {
+    if (left) return 'let go'
     if (!stop.signal.aborted) from.lost(0, first)
     return null
   } finally {
     ear?.stop()
+    flight?.land()
     giveBack()
   }
 }

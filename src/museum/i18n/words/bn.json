@@ -290,6 +290,7 @@
   "walk.short": "ছোট ভ্রমণ",
   "walk.scholars": "গবেষকদের জন্য ভ্রমণ",
   "rooms.closed": "{room}: এখন বন্ধ আছে",
+  "rooms.coming": "এই কক্ষের শিল্পকর্ম এখনও আসছে: {n}",
   "info.seeAlso": "আরও দেখুন",
   "info.buy": "কিনুন",
   "said.commentsClosed": "এখন মন্তব্য করা বন্ধ আছে",

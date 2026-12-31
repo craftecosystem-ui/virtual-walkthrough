@@ -290,6 +290,7 @@
   "walk.short": "छोटी सैर",
   "walk.scholars": "शोधार्थियों के लिए सैर",
   "rooms.closed": "{room}: अभी बंद है",
+  "rooms.coming": "इस कक्ष की कृतियाँ अभी आ रही हैं: {n}",
   "info.seeAlso": "इन्हें भी देखें",
   "info.buy": "खरीदें",
   "said.commentsClosed": "अभी टिप्पणियाँ बंद हैं",

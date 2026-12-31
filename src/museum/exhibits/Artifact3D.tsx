@@ -3,7 +3,7 @@
  *
  * - `exhibit.model` set  → GLB/GLTF loaded with useGLTF, cloned, scaled by `modelScale`,
  *   shadows enabled, centred on the origin with its bottom at y = 0.
- * - missing / failed / loading → the procedural PLACEHOLDER block.
+ * - missing / failed → the procedural PLACEHOLDER block. While it loads its place is empty.
  */
 
 import { Suspense, useMemo } from 'react'
@@ -43,7 +43,7 @@ export function Artifact3D({ exhibit }: { exhibit: ExhibitConfig }) {
   if (!exhibit.model) return placeholder
   return (
     <ErrorBoundary key={exhibit.model} fallback={placeholder}>
-      <Suspense fallback={placeholder}>
+      <Suspense fallback={null}>
         <GLTFArtifact url={exhibit.model} scale={exhibit.modelScale ?? 1} />
       </Suspense>
     </ErrorBoundary>
