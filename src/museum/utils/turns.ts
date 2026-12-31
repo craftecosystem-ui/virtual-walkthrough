@@ -5,6 +5,8 @@
  */
 export interface List {
   total: number
+  /** Its pieces are alike and light: after a quick one several may come at once. Else one at a time, for nobody knows what the next one takes. */
+  light?: boolean
   /** So many of its pieces may stand now. */
   show(n: number): void
 }
@@ -67,7 +69,7 @@ export class Turns {
       while (this.waiting.length && !this.waiting[0].list.total) this.waiting.shift()
       const first = this.waiting[0]
       if (!first || this.asked !== null) return
-      first.shown = Math.min(first.list.total, first.shown + this.many)
+      first.shown = Math.min(first.list.total, first.shown + (first.list.light ? this.many : 1))
       this.asked = this.now()
       first.list.show(first.shown)
     })

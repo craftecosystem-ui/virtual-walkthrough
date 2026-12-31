@@ -45,7 +45,7 @@ test('a costly piece comes alone, quick ones several at a time', async () => {
   const turns = new Turns(() => t)
   const steps: number[] = []
   const names = Array.from({ length: 40 }, (_, k) => `${k}`)
-  const list = make(turns, [], names, () => (t += cost))
+  const list = Object.assign(make(turns, [], names, () => (t += cost)), { light: true })
   const show = list.show
   list.show = (n) => (steps.push(n), show(n))
   turns.join(list)
@@ -55,6 +55,17 @@ test('a costly piece comes alone, quick ones several at a time', async () => {
   assert.deepEqual(steps.slice(0, 3), [1, 3, 7])
   const last = steps.slice(-5)
   assert.ok(last.every((n, k) => !k || n - last[k - 1] === 1), String(steps))
+})
+
+test('pieces that are not said to be light come one at a time, however quick', async () => {
+  const turns = new Turns(() => 1)
+  const steps: number[] = []
+  const list = make(turns, [], ['a', 'b', 'c', 'd'])
+  const show = list.show
+  list.show = (n) => (steps.push(n), show(n))
+  turns.join(list)
+  while (!turns.done) await wait()
+  assert.deepEqual(steps, [1, 2, 3, 4])
 })
 
 test('a list that is taken away holds nobody up', async () => {

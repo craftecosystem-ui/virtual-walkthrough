@@ -28,12 +28,12 @@ export function RoomsInTurn({ children }: { children: ReactNode }) {
   )
 }
 
-export function InTurn({ children }: { children: ReactNode }) {
+export function InTurn({ children, light }: { children: ReactNode; light?: boolean }) {
   const turns = use(Order)
   const pieces = Children.toArray(children)
   const [shown, setShown] = useState(0)
   // as many as there are at first: what comes later (after a visit in VR, say) comes at once
-  const [list] = useState<List>(() => ({ total: pieces.length, show: setShown }))
+  const [list] = useState<List>(() => ({ total: pieces.length, light, show: setShown }))
   // after those of the lists within a piece, which have joined by then
   useLayoutEffect(() => {
     if (shown) turns?.stands(list)

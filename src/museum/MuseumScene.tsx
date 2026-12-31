@@ -77,7 +77,7 @@ function Architecture() {
 function Content() {
   return (
     <group>
-      <InTurn>
+      <InTurn light>
         <FullArtworks />
         {ARTWORKS.map((a) => (
           <ZoneGroup key={a.id} zones={[SURFACES[a.placement.surface]?.zone ?? 'reveal']}>

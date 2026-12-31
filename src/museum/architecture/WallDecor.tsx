@@ -61,7 +61,7 @@ export function WallDecor() {
   if (disabled) return null
   return (
     <group name="wall-decor">
-      <InTurn>
+      <InTurn light>
         {DECOR.map((g) => (
           <DecorGroup key={g.id} g={g} />
         ))}
