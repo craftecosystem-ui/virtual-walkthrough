@@ -56,7 +56,8 @@ export function ObjectModel({ config, withIt }: { config: SceneObjectConfig; wit
   // 'splat' reads its own `model` (a Gaussian splat, not a GLB)
   if (!config.model || config.kind === 'splat') return <>{Procedural ? <Procedural config={config} /> : null}{withIt}</>
   return (
-    <ErrorBoundary key={config.model} fallback={null}>
+    // a piece that cannot be had keeps its panel: only the sight of it is lost
+    <ErrorBoundary key={config.model} fallback={<>{withIt}</>}>
       <Suspense fallback={null}>
         <FadeIn>
           <GLTFModel url={config.model} scale={config.modelScale} height={config.height} />

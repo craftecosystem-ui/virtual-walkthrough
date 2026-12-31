@@ -117,6 +117,7 @@ jobs:
           cd after
           [ $TIER = medium ] && FEW= PROFILE=1 NAME=profile node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1
           # without a graphics chip the first whole picture alone takes 1.1 s: more than that is a standstill of the museum's own making
+          # (31 December, High, this same job: 1.0 and 1.2 s here; the museum of that day stood still for 27.5 s after the door had opened)
           wrong=0
           LIMIT=1500 NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1 || wrong=1
           NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER 0 1
