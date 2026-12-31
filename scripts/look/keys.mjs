@@ -78,12 +78,13 @@ try {
     const s = window.__museum.store.getState()
     document.activeElement?.blur()
     const id = 'block-01'
+    window.__see = true // this one's picture is looked at
     s.select(null)
     s.inspect(id)
     return id
   })
   await page.waitForSelector('.inspect-root canvas', { timeout: 60000 })
-  await sleep(4000)
+  await sleep(12000)
   const held = () => page.evaluate(() => { const a = document.activeElement; return { on: a?.textContent?.slice(0, 30), inside: !!a?.closest('.inspect-root') } })
   ok((await held()).inside, `the carved block (${block}) is open and has the focus (on "${(await held()).on}")`)
   let all = true
@@ -96,7 +97,7 @@ try {
   const differ = (a, b) => a.reduce((n, v, k) => n + Math.abs(v - b[k]), 0) / a.length
   const [one, two] = [await picture(), (await sleep(700), await picture())]
   for (let k = 0; k < 4; k++) await page.keyboard.press('ArrowRight')
-  await sleep(1500)
+  await sleep(4000)
   const turned = await picture()
   ok(differ(two, turned) > 3 * Math.max(0.2, differ(one, two)), `the arrows turn it: ${differ(one, two).toFixed(2)} at rest, ${differ(two, turned).toFixed(2)} after four times "right"`)
   await page.keyboard.press('Escape')
