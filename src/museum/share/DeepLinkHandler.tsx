@@ -24,7 +24,7 @@ function follow(link: DeepLink) {
     if (!z || isClosed(z.id)) return
     const a = arrival(z)
     s.select(null)
-    travel(() => teleport(a.x, a.z, a.yawDeg, 0))
+    travel(() => teleport(a.x, a.z, a.yawDeg, 0), a)
     return
   }
   const kind = link.kind

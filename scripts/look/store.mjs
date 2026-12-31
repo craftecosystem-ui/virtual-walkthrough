@@ -54,7 +54,8 @@ try {
     if (how === 'missing') check(count(door.asked.store, works) > 40, 'a file that is not there keeps nobody from asking for the next')
   }
   const films = await page.evaluate(async () => {
-    const l = [...new Map(window.__films.map((f) => [f.src, f])).values()]
+    // an element without a film only has its program made ready (effects/Precompile.tsx, filmSheet)
+    const l = [...new Map(window.__films.filter((f) => f.src).map((f) => [f.src, f])).values()]
     return Promise.all(l.map(async (f) => {
       f.muted = true
       f.play().catch(() => {})

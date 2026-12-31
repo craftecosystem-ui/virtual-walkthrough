@@ -4,6 +4,12 @@
  */
 import { create } from 'zustand'
 
+/**
+ * Not offered on any quality for now, neither by its button nor by what a browser remembers: drawn in large pieces it made the graphics driver of
+ * a strong card start anew in a sister museum that uses the same view. True again once it draws in small pieces, measured on such cards.
+ */
+export const RAY_TRACE_OFFERED: boolean = false
+
 export type RayTraceStatus =
   /** not in photo mode / switched off */
   | 'off'
@@ -41,7 +47,7 @@ function stored(): boolean | null {
 
 export const useRayTrace = create<RayTraceState>((set) => ({
   enabled: typeof window !== 'undefined' ? stored() : null,
-  status: 'off',
+  status: RAY_TRACE_OFFERED ? 'off' : 'unsupported',
   samples: 0,
   target: 256,
   setEnabled: (enabled) => {

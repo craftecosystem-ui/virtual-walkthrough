@@ -80,6 +80,12 @@ html:not(:lang(en)) .ui-entry__title {
   outline-offset: 2px;
   box-shadow: 0 0 0 4px rgba(251, 247, 240, 0.85);
 }
+/* the opening screen gives "Enter" the focus by itself: shown from the start, that the Enter key opens the door */
+.ui-root .ui-entry__enter:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px rgba(251, 247, 240, 0.85);
+}
 .ui-root .ui-icon-btn:focus-visible {
   outline-offset: -2px;
 }
@@ -212,7 +218,8 @@ html.a11y-reduce-motion *::before,
 html.a11y-reduce-motion *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 0.01ms !important;
+  /* none at all: in the first instant of even the shortest one a panel that opens is still hidden, and cannot take the focus */
+  transition-duration: 0s !important;
   scroll-behavior: auto !important;
 }
 
@@ -244,6 +251,7 @@ html.a11y-contrast .ui-root .ui-kicker {
   color: #2b2621;
   opacity: 1;
 }
+html.a11y-contrast .ui-root .ui-entry__enter:focus,
 html.a11y-contrast .ui-root :focus-visible,
 html.a11y-contrast .inspect-root :focus-visible {
   outline: 3px solid #000;

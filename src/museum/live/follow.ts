@@ -82,7 +82,7 @@ export function followDocent(dx: number, dz: number, dyaw: number) {
     last.teleportT = now
     const s = spotNear(dx, dz, dyaw)
     const yaw = facingYaw(s.x, s.z, dx, dz)
-    travel(() => teleport(s.x, s.z, (-yaw * 180) / Math.PI, 0))
+    travel(() => teleport(s.x, s.z, (-yaw * 180) / Math.PI, 0), s)
     last.x = s.x
     last.z = s.z
     return

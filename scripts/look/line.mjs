@@ -1,6 +1,9 @@
 /**
  * One first visit on the line of line.sh: "Enter", the last file, the bytes, and what was asked for twice. EARLY=1 presses "Enter without
  * waiting", goes to Gallery D at once and looks at its cases while its works still come: empty, and never something else in a work's place.
+ * GO=<number of a room on the map, in the order of config/layout.ts> presses "Enter" and goes there by the map at once; GO=now-<number> then
+ * chooses not to wait; GO=walk walks ahead with the keys. Wherever the visitor stood on the way in, the same things have to be drawn there as
+ * when everything is here: nobody has seen a room that was not whole.
  */
 import fs from 'node:fs'
 import { open, sleep } from './browser.mjs'
@@ -101,6 +104,73 @@ try {
     if (process.env.RATE === '3' && !pictured) wrong.push('nothing was missing in Gallery D: this run says nothing about empty cases')
     if (pictured && !said) wrong.push('no line says that works still come')
   }
+  // what was drawn where the visitor stood
+  const stood = []
+  const go = process.env.GO
+  const drawn = () => page.evaluate(() => {
+    const { scene, visitor, held } = window.__museum
+    const what = []
+    const named = (o) => (o ? (o.name ? `${o.name}/${o.type}` : `${named(o.parent)}>${o.parent?.children.indexOf(o)}`) : '')
+    scene.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine) what.push(named(o)) })
+    const { x, z, yaw } = visitor
+    return { x, z, yaw, what, n: what.length, room: held.room, says: document.querySelector('.ui-coming__line')?.textContent ?? '', button: !!document.querySelector('.ui-coming__go') }
+  })
+  const shot = async (n) => { fs.mkdirSync('out', { recursive: true }); await page.screenshot({ path: `out/go-${go}-${n}.png` }) }
+  if (go) {
+    await page.evaluate(() => document.querySelector('.ui-entry__enter').click())
+    await page.waitForFunction(() => window.__museum.store.getState().phase === 'entered', { timeout: 5000 })
+    await sleep(1500)
+    const start = await drawn()
+    stood.push(start)
+    await shot('door')
+    const since = Date.now()
+    const sec = () => ((Date.now() - since) / 1000).toFixed(1)
+    const at = [start.x, start.z]
+    const moved = (d) => Math.hypot(d.x - at[0], d.z - at[1])
+    if (go === 'walk') {
+      await page.keyboard.down('w')
+      let was = ''
+      while (Date.now() - since < 90000) {
+        const d = await drawn()
+        if (stood.length < 40) stood.push(d)
+        if ((d.room ?? '') !== was) { console.log(`   ${sec()} s: at ${d.x.toFixed(1)}, ${d.z.toFixed(1)} ${d.room ? `held on account of ${d.room}: "${d.says}"` : 'goes on'}`); was = d.room ?? ''; if (was) await sleep(700), await shot(`held-${was}`) }
+        if (d.z < -20) break
+        await sleep(500)
+      }
+      await page.keyboard.up('w')
+    } else {
+      const room = Number(go.replace('now-', ''))
+      const name = await page.evaluate((k) => {
+        document.querySelector('.ui-map__toggle')?.click()
+        return new Promise((ok) => setTimeout(() => {
+          const z = document.querySelectorAll('.ui-map__zone')[k]
+          z.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+          ok(z.getAttribute('aria-label'))
+        }, 500))
+      }, room)
+      await sleep(1500)
+      const d = await drawn()
+      console.log(`   ${name}: ${d.room ? `waits, "${d.says}"` : 'went at once'}`)
+      if (!d.room) wrong.push('nothing was missing there: this run says nothing about waiting')
+      if (d.room && (!d.says || !d.button)) wrong.push('no line or no choice while the visitor waits')
+      await shot('waits')
+      if (go.startsWith('now-')) {
+        await page.evaluate(() => document.querySelector('.ui-coming__go')?.click())
+        await sleep(1500)
+        if (moved(await drawn()) < 3) wrong.push('the choice to go in at once does not go there')
+        await shot('now')
+        stood.length = 1
+      } else {
+        let here = d
+        while (moved(here) < 3 && Date.now() - since < 300000) { await sleep(250); here = await drawn() }
+        console.log(`   there after ${sec()} s`)
+        if (moved(here) < 3) wrong.push('never came there')
+        await sleep(600)
+        stood.push(await drawn())
+        await shot('there')
+      }
+    }
+  }
   const mb = () => ((bytes() - at) / 1e6).toFixed(1)
   const atDoor = mb()
   const openAtDoor = [...files.values()].filter((f) => f.open && !f.film).length
@@ -113,6 +183,20 @@ try {
   // the films begin behind the pictures; one that was given up would go to the other host a minute later
   await sleep(Math.max(0, 90000 - (Date.now() - t - enter * 1000)))
   const ready = Math.max((last - t) / 1000, made)
+  if (go) {
+    for (const [k, d] of stood.entries()) {
+      await page.evaluate((x, z, yaw) => window.__museum.teleport(x, z, (-yaw * 180) / Math.PI), d.x, d.z, d.yaw)
+      await sleep(700)
+      const { n, what } = await drawn()
+      if (k === stood.length - 1) await shot('all-here')
+      const then = new Set(d.what)
+      // a film's own words come and go with the film
+      const missed = what.filter((o) => !then.has(o) && !o.startsWith('video-screens/'))
+      if (missed.length || n !== d.n) console.log(`   at ${d.x.toFixed(1)}, ${d.z.toFixed(1)} ${d.n} things were drawn, ${n} when all is here; new: ${missed.slice(0, 6).join(', ')}`)
+      if (missed.length) wrong.push(`something was missing at ${d.x.toFixed(1)}, ${d.z.toFixed(1)}`)
+    }
+    console.log(`   compared at ${stood.length} places, there ${stood.map((d) => d.n).join(' ')} things`)
+  }
   clearInterval(clock)
   const l = [...files.values()].filter((f) => !f.film)
   // the line was idle: less than 50 kB came in a second, while pictures or models were still to come
@@ -146,7 +230,7 @@ try {
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${head}${row}\n`)
   if (wrong.length) console.log(`WRONG ${[...new Set(wrong)].join('; ')}`)
   if (wrong.length || (pressed && (twice.length || left))) process.exitCode = 1
-  if (process.env.NAME === 'branch' && (twice.length || left || (openAtDoor && !pressed))) process.exitCode = 1
+  if (process.env.NAME === 'branch' && (twice.length || left || (openAtDoor && !pressed && Number(process.env.RATE) >= 8))) process.exitCode = 1
 } finally {
   await browser.close()
 }

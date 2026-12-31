@@ -118,7 +118,7 @@ export function goToPose(pose: Pose, onArrive?: () => void) {
     travel(() => {
       teleport(pose.x, pose.z, pose.yawDeg, pose.pitchDeg)
       onArrive?.()
-    })
+    }, pose)
     return
   }
   let i = 0

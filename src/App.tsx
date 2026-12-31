@@ -9,6 +9,7 @@ import { DebugOverlay } from './museum/debug/DebugOverlay'
 import { MuseumScene } from './museum/MuseumScene'
 import { useArrival } from './museum/navigation/ArrivalFlight'
 import { culling } from './museum/navigation/zoneCulling'
+import { held } from './museum/navigation/whole'
 import { useMuseum } from './museum/state/store'
 import { teleport, visitor } from './museum/state/visitor'
 import { useExamine } from './museum/ui/deepzoom/deepZoomStore'
@@ -23,10 +24,10 @@ import { webgpuGL, webgpuRequested } from './museum/utils/renderer'
 // Small automation/debug handle (used by scripts/screenshots.mjs and handy in the console).
 declare global {
   interface Window {
-    __museum?: { teleport: typeof teleport; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; gl?: THREE.WebGLRenderer; scene?: THREE.Scene }
+    __museum?: { teleport: typeof teleport; visitor: typeof visitor; store: typeof useMuseum; culling: typeof culling; held: typeof held; gl?: THREE.WebGLRenderer; scene?: THREE.Scene }
   }
 }
-window.__museum = { teleport, visitor, store: useMuseum, culling }
+window.__museum = { teleport, visitor, store: useMuseum, culling, held }
 
 /**
  * Resolution. A tier the visitor picked is always drawn at its full resolution. Only "auto" may give way:
@@ -127,7 +128,6 @@ export default function App() {
 
   if (!supported || lost) return <WebGLUnsupported />
 
-  const s = MUSEUM.visitor.start
   return (
     <>
       <div className="museum-canvas">
@@ -146,7 +146,8 @@ export default function App() {
               toneMapping: THREE.NeutralToneMapping,
               toneMappingExposure: LIGHTING.exposure,
             }}
-            camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [s.x, MUSEUM.visitor.eyeHeight, s.z] }}
+            // where the visitor stands: a new canvas (another quality) begins there, not at the entrance
+            camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [visitor.x, MUSEUM.visitor.eyeHeight, visitor.z], rotation: [visitor.pitch, visitor.yaw, 0, 'YXZ'] }}
             onCreated={({ gl, scene }) => {
               if (window.__museum) Object.assign(window.__museum, { gl, scene })
               // asking each program for its log makes the page wait for the compiler

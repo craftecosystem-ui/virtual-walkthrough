@@ -111,7 +111,8 @@ button {
   *,
   *::before,
   *::after {
-    transition-duration: 0.01ms !important;
+    /* none at all: in the first instant of even the shortest one a panel that opens is still hidden, and cannot take the focus */
+    transition-duration: 0s !important;
     animation-duration: 0.01ms !important;
   }
 }
@@ -1411,6 +1412,19 @@ body:has(.ui-quality__menu, .ui-share__pop, .ui-info.is-open, .ui-drawer, .ui-ma
   text-align: center;
   pointer-events: none;
   animation: ui-fade-in 0.4s var(--ease) both;
+}
+.ui-coming.is-held {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 14px;
+  padding: 8px 10px 8px 18px;
+  border-radius: 26px;
+}
+.ui-coming__go {
+  min-height: 36px;
+  padding-block: 6px;
 }
 
 .ui-prompt:hover {

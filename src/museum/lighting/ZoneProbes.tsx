@@ -35,6 +35,7 @@ import { useMuseum } from '../state/store'
 import { visitor } from '../state/visitor'
 import { ambience, ambienceTarget } from './timeOfDayState'
 import { useArrival } from '../navigation/ArrivalFlight'
+import { missingIn } from '../utils/order'
 
 /** Read by Lighting (environment intensity) and the path tracer. */
 export const probeState = {
@@ -124,6 +125,9 @@ export function ZoneProbes() {
     jobs: [] as Job[],
     captured: new Set<ZoneId>(),
     refined: new Set<ZoneId>(),
+    /** Rooms taken while works of theirs were still coming, and since when all of them are here. */
+    lacking: new Map<ZoneId, number>(),
+    lookT: 0,
     pmrem: null as THREE.PMREMGenerator | null,
     uvTo: null as THREE.WebGLCubeRenderTarget | null,
     prev: null as THREE.WebGLCubeRenderTarget | null,
@@ -162,6 +166,7 @@ export function ZoneProbes() {
       s.stage = 'wait'
       s.captured.clear()
       s.refined.clear()
+      s.lacking.clear()
       s.shown = null
       cubes.forEach((c) => c.dispose())
       blendBox.material.dispose()
@@ -204,10 +209,25 @@ export function ZoneProbes() {
         renderFace(job)
         if (job.face === 5) {
           s.captured.add(job.zone)
+          if (missingIn(job.zone)) s.lacking.set(job.zone, 0)
           probeState.baked = s.captured.size
           if (job.zone === s.shown) s.shown = null // re-show the fresher capture
         }
       }
+
+      // a room that has become whole meanwhile is taken again, once what came last has faded in
+      s.lookT += dt
+      if (s.lacking.size && s.lookT > 1) {
+        for (const [zone, whole] of s.lacking) {
+          if (missingIn(zone)) s.lacking.set(zone, 0)
+          else if (whole < 4) s.lacking.set(zone, whole + s.lookT)
+          else {
+            s.lacking.delete(zone)
+            for (let face = 0; face < 6; face++) s.jobs.push({ zone, face })
+          }
+        }
+      }
+      if (s.lookT > 1) s.lookT = 0
 
       // Time-of-day re-capture (after the ambience ease has mostly settled).
       if (s.todTimer >= 0) {

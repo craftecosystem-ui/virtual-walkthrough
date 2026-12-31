@@ -33,13 +33,21 @@ export function fade(piece: THREE.Object3D, now: () => number = () => performanc
   const casts: THREE.Object3D[] = []
   const meshes: THREE.Object3D[] = []
   let ordered = false
+  const soft: THREE.Object3D[] = []
   const cast = () => {
+    // the painted one on the wall (exhibits/softShadow.ts) comes with the sun's
+    soft.splice(0).forEach((o) => (o.visible = true))
     if (!casts.length) return
     casts.splice(0).forEach((o) => (o.castShadow = true))
     shadows()
   }
   piece.traverse((o) => {
     if (!(o as THREE.Mesh).isMesh) return
+    if (o.name === 'soft-shadow') {
+      o.visible = false
+      soft.push(o)
+      return
+    }
     const { onBeforeRender, onAfterRender, renderOrder, castShadow } = o
     if (castShadow) casts.push(o)
     o.castShadow = false

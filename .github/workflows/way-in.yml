@@ -93,6 +93,11 @@ jobs:
       matrix:
         rate: [3, 16]
         what: [beside live, without waiting]
+        include: # room by room: nobody sees a room that is not whole, unless they choose to
+          - { rate: 3, what: to Gallery D by the map, go: '5' }
+          - { rate: 3, what: to the Craft Court by the map, go: '9' }
+          - { rate: 3, what: to Gallery D at once, go: now-5 }
+          - { rate: 3, what: on foot, go: walk }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -108,6 +113,8 @@ jobs:
           wrong=0
           if [ "$WHAT" = "without waiting" ]; then
             EARLY=1 NAME="branch, without waiting" bash scripts/look/line.sh $RATE here:3202 medium || wrong=1
+          elif [ -n "$GO" ]; then
+            NAME="branch, $WHAT" bash scripts/look/line.sh $RATE here:3202 medium || wrong=1
           else
             for k in 1 2; do
               NAME=live bash scripts/look/line.sh $RATE https://hand-block-museum.vercel.app medium
@@ -120,9 +127,10 @@ jobs:
           SOFT: '1'
           RATE: ${{ matrix.rate }}
           WHAT: ${{ matrix.what }}
+          GO: ${{ matrix.go }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always() && matrix.what == 'without waiting'
-        with: { name: 'without-waiting-${{ matrix.rate }}', path: out, if-no-files-found: ignore, retention-days: 7 }
+        if: always() && matrix.what != 'beside live'
+        with: { name: 'line-${{ matrix.rate }}-${{ matrix.what }}', path: out, if-no-files-found: ignore, retention-days: 7 }
 
   # Direct3D without a graphics chip: its compiler works as on a visitor's Windows, and the picture is kept small
   halts:
@@ -178,7 +186,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 2 # the museums share five Macs
+      max-parallel: 4 # the museums share five Macs
       matrix: # a push asks for High on the quick lines, "Run workflow" for both qualities and the slow lines too
         tier: ${{ fromJSON(github.event_name == 'push' && '["high"]' || '["high", "medium"]') }}
         part: ${{ fromJSON(github.event_name == 'push' && '["quick"]' || '["quick", "slow"]') }}
@@ -214,7 +222,7 @@ jobs:
               done ;;
             *)
               # today's museum twice: so much two visits differ anyway
-              case $WHAT in *five*) PLACES=atrium,reception,gallery-a,gallery-b,craft-court ;; *) PLACES=gallery-d,theatre,workshop,courtyard ;; esac
+              case $WHAT in *five*) PLACES=atrium,reception,gallery-a,gallery-b,gallery-c,craft-court ;; *) PLACES=gallery-d,theatre,workshop,courtyard ;; esac
               export PLACES wrong=0
               ROUND=1 before 0 1 out/before; ROUND=1 after 0 1 out/after; ROUND=2 before 0 1 out/before
               node scripts/look/same.mjs out/before out/after || wrong=1

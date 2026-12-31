@@ -24,9 +24,10 @@ try {
     return { panel: !!document.querySelector('.ui-info.is-open'), inside: !!a?.closest('.ui-info'), body: !a || a === document.body, on: a?.getAttribute('aria-label') ?? a?.tagName, dz: !!a?.closest('.dz-root'), dzOpen: !!document.querySelector('.dz-root') }
   })
   // before works in Gallery A, B and the atrium, until a work is close by
-  let near = null
+  let near = null, spot = null
   for (const [x, z, yaw] of [[-8.6, -8, 270], [-8.6, -12, 270], [8.6, -8, 90], [-8.6, -5, 270]]) {
-    await page.evaluate((v) => { document.activeElement?.blur(); window.__museum.teleport(...v) }, [x, z, yaw])
+    spot = [x, z, yaw]
+    await page.evaluate((v) => { document.activeElement?.blur(); window.__museum.teleport(...v) }, spot)
     await sleep(1500)
     near = await page.evaluate(() => window.__museum.store.getState().nearby)
     if (near?.kind === 'artwork') break
@@ -51,6 +52,40 @@ try {
   await sleep(700)
   const back = await has()
   ok(back.on === room, `closed: it is back on "${room}" (${back.on})`)
+
+  // from room to room with the map: there the keys belong to the walk, Enter opens the work close by, and the room is said aloud
+  const usual = await page.evaluate(() => window.__museum.store.getState().reducedMotion)
+  for (const calm of [false, true]) {
+    const to = await page.evaluate((calm) => {
+      window.__museum.store.setState({ reducedMotion: calm })
+      window.__museum.teleport(0, 18.6, 0)
+      const z = [...document.querySelectorAll('.ui-map__zone')].find((z) => /display a/i.test(z.getAttribute('aria-label')))
+      z.focus()
+      return z.getAttribute('aria-label')
+    }, calm)
+    await sleep(1500)
+    // the work close by is said soon after
+    const saying = page.waitForFunction(() => /display a/i.test(document.querySelector('.ui-sr-only[role=status]')?.textContent ?? '') && document.querySelector('.ui-sr-only[role=status]').textContent, { timeout: 20000, polling: 50 }).then((h) => h.jsonValue()).catch(() => '')
+    await page.keyboard.press('Enter')
+    await page.waitForFunction(() => window.__museum.visitor.z < 0, { timeout: 20000 }).catch(() => {})
+    await sleep(700)
+    const there = await has()
+    ok(there.body && (await page.evaluate(() => window.__museum.visitor.z < 0)), `${to}${calm ? ', with less motion' : ''}: one is there and the keys belong to the walk (focus on ${there.on})`)
+    const said = await saying
+    ok(said, `the room is said aloud: "${said}"`)
+    for (const key of ['Enter', 'e']) {
+      await page.evaluate((v) => window.__museum.teleport(...v), spot)
+      await sleep(1500)
+      await page.keyboard.press(key)
+      await sleep(900)
+      const p = await has()
+      ok(p.panel && p.inside, `${key} opens the work close by and its panel has the focus (on "${p.on}")`)
+      await page.keyboard.press('Escape')
+      await sleep(900)
+      ok((await has()).body, 'closed: the keys belong to the walk again')
+    }
+  }
+  await page.evaluate((v) => window.__museum.store.setState({ reducedMotion: v }), usual)
 
   await page.evaluate(() => document.activeElement?.blur())
   await page.keyboard.press('e')

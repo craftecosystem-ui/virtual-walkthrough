@@ -23,7 +23,8 @@ import { nearIsHere } from '../utils/order'
 import { paintingsDone } from '../materials/paintings'
 import { surfacesPainted } from '../materials/proceduralTextures'
 import { composer as after } from './PostFX'
-import { preparation } from './preparation'
+import { underway } from '../utils/underway'
+import { firstRoomOnly, preparation } from './preparation'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** So long the page may be busy at a stretch, in milliseconds. */
@@ -121,9 +122,11 @@ class ShadowPrograms {
       for (const m of materialsOf(o) as THREE.MeshStandardMaterial[]) {
         const i = o as THREE.InstancedMesh
         const side = m.shadowSide ?? (m.side === THREE.FrontSide ? THREE.BackSide : m.side === THREE.BackSide ? THREE.FrontSide : THREE.DoubleSide)
-        const kind = [o.customDepthMaterial?.uuid, i.isInstancedMesh, !!i.instanceColor, (o as THREE.SkinnedMesh).isSkinnedMesh, side, m.wireframe, m.alphaTest > 0, !!m.alphaMap, m.map ? m.map.channel : '', !!m.displacementMap, Object.keys(o.geometry.attributes).filter((a) => /normal|uv|color/.test(a))].join()
+        const kind = [o.customDepthMaterial?.uuid, i.isInstancedMesh, !!i.instanceColor, (o as THREE.SkinnedMesh).isSkinnedMesh, side, m.wireframe, m.alphaToCoverage || m.alphaTest > 0, !!m.alphaMap, m.map ? m.map.channel : '', !!m.displacementMap, Object.keys(o.geometry.attributes).filter((a) => /normal|uv|color/.test(a))].join()
         if (this.own.has(kind)) continue
-        const depth = o.customDepthMaterial ?? new THREE.MeshDepthMaterial({ side, wireframe: m.wireframe, alphaTest: m.alphaTest, alphaMap: m.alphaMap, map: m.map, displacementMap: m.displacementMap })
+        const depth = (o.customDepthMaterial as THREE.MeshDepthMaterial | undefined) ?? new THREE.MeshDepthMaterial()
+        // three puts all this on a piece's own shadow material too, just before it draws with it
+        Object.assign(depth, { side, wireframe: m.wireframe, alphaTest: m.alphaToCoverage ? 0.5 : m.alphaTest, alphaMap: m.alphaMap ?? null, map: m.map ?? null, displacementMap: m.displacementMap ?? null })
         this.own.set(kind, depth)
         o.material = depth
         compileAlone(gl, scene, camera, this.target, o).forEach((d) => this.waiting.add(d))
@@ -194,6 +197,19 @@ async function buildPasses(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTar
   }
   sheet.geometry.dispose()
   return built(gl, waiting, cancelled)
+}
+
+/**
+ * A film that begins to run wears another program than its still: three.js reads a moving picture's colours in the shader. Nothing in the scene
+ * has that program before the first film runs, in the middle of the flight, and the page stood still for it for up to two seconds.
+ * The screens (media/VideoScreen.tsx) then find it built; the material stays, or the program would go with it.
+ */
+let film: THREE.Mesh | null = null
+function filmSheet() {
+  if (film) return film
+  const map = new THREE.VideoTexture(document.createElement('video'))
+  map.colorSpace = THREE.SRGBColorSpace
+  return (film = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ toneMapped: false, side: THREE.DoubleSide, map })))
 }
 
 /** One drawable for each distinct draw, and every picture they wear. */
@@ -304,6 +320,37 @@ function drawOnce(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
   })
 }
 
+/** Waits until the card has done what it was asked for so far, without holding the page up; not for ever. */
+async function cardIsDone(gl: THREE.WebGLRenderer) {
+  const c = gl.getContext() as WebGL2RenderingContext
+  const sign = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  if (!sign) return
+  c.flush()
+  const until = performance.now() + 4000
+  while (c.getSyncParameter(sign, c.SYNC_STATUS) !== c.SIGNALED && performance.now() < until && !c.isContextLost()) await sleep(8)
+  c.deleteSync(sign)
+}
+
+/**
+ * The first real pictures, behind the opening screen. The flight begins high above, with every room in sight: hundreds of shapes went to the card
+ * in its first picture, which it then drew at full size for the first time, and all stood still. So every piece is drawn into the very buffer of
+ * the pictures, some at a time, and then the whole picture once.
+ */
+async function rehearse(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, composer: NonNullable<typeof after.current>, cancelled: () => boolean) {
+  const pieces: Drawable[] = []
+  withZonesVisible(null, () => scene.traverseVisible((o) => void (isDrawable(o) && pieces.push(o))))
+  for (let k = 0; k < pieces.length; k += 100) {
+    if (cancelled()) return
+    drawOnce(gl, scene, camera, composer.inputBuffer, new Set(pieces.slice(k, k + 100)))
+    preparation.steps++
+    await cardIsDone(gl)
+  }
+  if (cancelled()) return
+  gl.shadowMap.needsUpdate = true
+  withZonesVisible(null, () => composer.render(0))
+  await cardIsDone(gl)
+}
+
 /** The same for a piece that comes in after the door was opened: its pictures, its programs, and drawn once. */
 export async function makeReady(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, piece: THREE.Object3D, cancelled: () => boolean) {
   const target = standIn(!!after.current)
@@ -349,6 +396,7 @@ export function Precompile() {
   useEffect(() => {
     const { setSceneCompiled, tier } = useMuseum.getState()
     setSceneCompiled(false)
+    preparation.standing = false
     let cancelled = false
     const start = performance.now()
     const composer = withDevOverrides(QUALITY_PRESETS[tier]).postprocessing && !isWebGPU()
@@ -356,7 +404,7 @@ export function Precompile() {
       // Wait for loaders (artwork images, models) to go idle, or until nothing has come for 20 s: what is made ready before a work's
       // picture is there has to be made again with it.
       const patience = new Patience(20000)
-      // the visitor goes in without waiting: what is seen from the first place has been here for so many beats
+      // where the first room is enough: what is seen from the first place has been here for so many beats
       let near = 0
       let painted = false
       void Promise.all([surfacesPainted(), paintingsDone()]).then(() => (painted = true))
@@ -368,7 +416,7 @@ export function Precompile() {
         if (cancelled) return void (target?.dispose(), ahead.shadows.dispose())
         const p = useProgress.getState()
         const elapsed = performance.now() - start
-        near = preparation.early && nearIsHere() ? near + 1 : 0
+        near = firstRoomOnly() && nearIsHere() ? near + 1 : 0
         if (patience.over(painted && ((!p.active && elapsed > 900) || near > 6), p.loaded + files.moved + preparation.steps, 150)) break
         await sleep(150)
         // what has come since the last look; and now and then what the card has finished meanwhile
@@ -386,6 +434,7 @@ export function Precompile() {
       files.open()
       await sleep(300) // let Suspense commits and canvas typography settle
       if (cancelled) return void (target?.dispose(), ahead.shadows.dispose())
+      preparation.standing = underway.now.size > 0
       // for scripts/look/way-in.mjs: from here to the door the opening screen has to stay lively
       performance.mark('museum-prepares')
       try {
@@ -402,6 +451,8 @@ export function Precompile() {
           }
           if (!(await built(gl, ahead.shadows.waiting, () => cancelled))) return
         }
+        const sheet = filmSheet()
+        if (!isWebGPU() && !(await built(gl, compileAlone(gl, scene, get().camera, target, sheet) as Set<THREE.Material>, () => cancelled))) return
         if (target && !(await buildPasses(gl, target, () => cancelled))) return
         if (!isWebGPU()) {
           performance.mark('museum-programs')
@@ -426,6 +477,16 @@ export function Precompile() {
             n = performance.now() - t < STRETCH / 4 ? Math.min(8, n * 2) : 1
             await pause()
           }
+          scene.add(sheet)
+          try {
+            drawOnce(gl, scene, camera, target, new Set([sheet]))
+          } finally {
+            scene.remove(sheet)
+          }
+          performance.mark('museum-drawn')
+          // with post-processing alone (High, Ultra): there it is proven; on Medium it took 6 s without a graphics chip, and nothing was seen to be won
+          if (after.current) await rehearse(gl, scene, camera, after.current, () => cancelled)
+          if (cancelled) return
           performance.mark('museum-prepared')
           requestShadowRefresh()
         }

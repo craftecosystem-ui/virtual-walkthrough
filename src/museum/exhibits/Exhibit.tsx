@@ -26,25 +26,33 @@ import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { Artifact3D } from './Artifact3D'
 import { ImpressionSwatch } from './ImpressionSwatch'
 import { tablePlacement } from './placement'
+import { softShadowGeometry, softShadowMaterial } from './softShadow'
 import { wasDrag } from '../navigation/tap'
 
 const T = DISPLAY_TABLE
+const LEAN = 0.35
 
 function DisplayTable() {
   const m = useMaterials()
   const top = useMemo(() => createMeterBoxGeometry(T.length, 0.04, T.depth, { grainAxis: 'x' }), [])
   const base = useMemo(() => createMeterBoxGeometry(T.length - 0.14, T.height - 0.06, T.depth - 0.14), [])
-  const gap = useMemo(() => createMeterBoxGeometry(T.length - 0.18, 0.03, T.depth - 0.18), [])
+  // half a centimetre back: any deeper, and from above it shows as a row of dots, not as a line
+  const gap = useMemo(() => createMeterBoxGeometry(T.length - 0.15, 0.03, T.depth - 0.15), [])
+  // the lamps on the tracks throw no shadow of their own
+  const shadow = useMemo(() => softShadowGeometry([{ x: 0, y: 0, w: T.length - 0.14, h: T.depth - 0.14, soft: 0.16, drop: 0 }]), [])
+  useEffect(() => () => shadow.dispose(), [shadow])
   return (
     <group>
       <mesh geometry={top} material={m.timber} position={[0, T.height - 0.02, 0]} castShadow receiveShadow />
       <mesh geometry={base} material={m.timber} position={[0, (T.height - 0.06) / 2 + 0.02, 0]} castShadow receiveShadow />
       <mesh geometry={gap} material={m.shadowGap} position={[0, 0.015, 0]} receiveShadow />
+      <mesh name="soft-shadow" geometry={shadow} material={softShadowMaterial()} position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} />
     </group>
   )
 }
 
-function TableLabel({ exhibit }: { exhibit: ExhibitConfig }) {
+/** `lit`: a lamp of its own shines on the table (Medium and up); the card then takes less of it, or its letters glow. */
+function TableLabel({ exhibit, lit }: { exhibit: ExhibitConfig; lit: boolean }) {
   const lang = useLang()
   const size = setting('works', 'labelSize', workOf('exhibit', exhibit.id))
   const tex = useAsyncTexture(
@@ -62,9 +70,10 @@ function TableLabel({ exhibit }: { exhibit: ExhibitConfig }) {
   )
   if (!tex) return null
   return (
-    <mesh scale={[size, size, 1]} position={[0.28, T.height + 0.003, T.depth / 2 - 0.07]} rotation={[-Math.PI / 2 + 0.35, 0, 0]}>
+    // it leans: its lower edge lies on the table, or the last line would sink into the wood
+    <mesh scale={[size, size, 1]} position={[0.28, T.height + 0.002 + 0.035 * size * Math.sin(LEAN), T.depth / 2 - 0.07]} rotation={[-Math.PI / 2 + LEAN, 0, 0]}>
       <boxGeometry args={[0.16, 0.07, 0.003]} />
-      <meshStandardMaterial map={tex} roughness={0.85} />
+      <meshStandardMaterial map={tex} color={lit ? '#b4b4b4' : '#ffffff'} roughness={0.85} />
     </mesh>
   )
 }
@@ -121,7 +130,7 @@ export function Exhibit({ exhibit }: { exhibit: ExhibitConfig }) {
       <group position={place.position} rotation={[0, place.rotationY, 0]}>
         <group onClick={onTableClick} onPointerOver={pointer(true)} onPointerOut={pointer(false)}>
           <DisplayTable />
-          <TableLabel exhibit={exhibit} />
+          <TableLabel exhibit={exhibit} lit={preset.tableSpots} />
           <group position={[0.14, T.height, -0.02]}>
             <ImpressionSwatch motif={exhibit.placeholderMotif} inkColor={exhibit.inkColor} size={[0.3, 0.24]} />
           </group>

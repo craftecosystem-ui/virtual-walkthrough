@@ -20,6 +20,7 @@ import { zoneAt } from '../config/layout'
 import { MUSEUM } from '../config/museum'
 import { interactiveItems } from '../interaction/registry'
 import { resolveCircle, segmentBlocked } from '../navigation/collision'
+import { holds } from '../navigation/whole'
 import { isZoneVisible } from '../navigation/zoneCulling'
 import type { SelectionKind } from '../state/store'
 import { visitor } from '../state/visitor'
@@ -438,7 +439,7 @@ function computeArc(h: Hand, arc: THREE.Line) {
     resolveCircle(x, z, R + 0.02, tmp)
     const moved = Math.hypot(tmp.x - x, tmp.z - z)
     h.target.set(tmp.x, 0, tmp.z)
-    h.valid = moved < 0.35 && !!zoneAt(tmp.x, tmp.z)
+    h.valid = moved < 0.35 && !!zoneAt(tmp.x, tmp.z) && !holds(tmp)
   } else h.target.set(x, 0, z)
   ;(arc.material as THREE.LineBasicMaterial).color.set(h.valid ? '#f3ead8' : '#d0604a')
 }

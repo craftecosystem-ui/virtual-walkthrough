@@ -13,6 +13,7 @@ import { itemSummary } from '../ui/items'
 import { MUSEUM } from '../config/museum'
 import { useMuseum, type TimeOfDay } from '../state/store'
 import { teleport, visitor, yawToRad, type WalkTarget } from '../state/visitor'
+import { held } from '../navigation/whole'
 import { travel } from '../ui/Minimap'
 import { track } from '../analytics/tracker'
 import { pathLength, planPath, type P2 } from './pathing'
@@ -255,7 +256,8 @@ function jumpTo(view: TourView) {
       if (token === run.travelToken && get().active && get().phase === 'walking') arrive()
     }, 250)
   }
-  travel(move)
+  // held until what is seen from there is whole: it is made by itself then
+  if (!travel(move, view)) return
   // travel() ignores calls while another fade runs: fall back to a direct move.
   window.setTimeout(() => {
     if (!moved && token === run.travelToken) move()
@@ -362,7 +364,11 @@ function tick(now: number) {
   }
 
   if (s.phase === 'walking') {
-    if (!run.target) return // fading
+    if (!run.target) {
+      // fading, or waiting for the next room to be whole
+      if (held.go && manualInput()) pauseFor('manual')
+      return
+    }
     const cur = visitor.walkTarget
     if (!cur || !sameTarget(cur, run.target)) {
       if (cur && cur.x === run.target.x && cur.z === run.target.z) {

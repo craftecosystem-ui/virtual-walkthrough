@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMuseum } from '../state/store'
 import { isClosed } from '../sutradhar/rooms'
 import { arriveIn, lookFrom, pointOn, spotIn } from '../navigation/mapSpot'
+import { whenWhole, type Spot } from '../navigation/whole'
 import { teleport, visitor } from '../state/visitor'
 import { BENCHES, BENCH_SIZE, WALLS, ZONES, zoneAt, type Zone, type ZoneId } from '../config/layout'
 import { IconMap, IconMinus } from './icons'
@@ -20,8 +21,12 @@ type FadeListener = (on: boolean) => void
 const fadeListeners = new Set<FadeListener>()
 let travelling = false
 
-/** Fade to warm white, run `move` while hidden, fade back. */
-export function travel(move: () => void) {
+/** Fade to warm white, run `move` while hidden, fade back; once all that is seen from `to` is there. False: it waits for that. */
+export function travel(move: () => void, to: Spot): boolean {
+  return whenWhole(to, () => fadeOver(move))
+}
+
+function fadeOver(move: () => void) {
   if (travelling) return
   travelling = true
   if (fadeListeners.size === 0) {
@@ -158,7 +163,7 @@ export function Minimap() {
     if (isClosed(z.id)) return
     const at = click ? spotIn(z, click.x, click.z) : null
     const a = at ? { ...at, yawDeg: lookFrom(at, visitor.yaw) } : arriveIn(z)
-    travel(() => teleport(a.x, a.z, a.yawDeg))
+    travel(() => teleport(a.x, a.z, a.yawDeg), a)
     if (narrow) setMapOpen(false)
   }
 
@@ -215,13 +220,15 @@ export function Minimap() {
                     aria-current={isCur ? 'location' : undefined}
                     aria-disabled={isClosed(z.id) || undefined}
                     onClick={(e) => {
-                      // whoever clicked walks on with the keys: the frame is for those who chose the room with the keyboard
+                      // whoever clicked walks on with the keys
                       if (e.detail) e.currentTarget.blur()
                       go(z, pointOn(svgRef.current, e))
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
+                        // the keys belong to the walk there, and Enter to the work one stands before; A11yLayer names the room
+                        if (!isClosed(z.id)) e.currentTarget.blur()
                         go(z)
                       }
                     }}
