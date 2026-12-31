@@ -26,6 +26,7 @@ import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { Artifact3D } from './Artifact3D'
 import { ImpressionSwatch } from './ImpressionSwatch'
 import { tablePlacement } from './placement'
+import { softShadowGeometry, softShadowMaterial } from './softShadow'
 import { wasDrag } from '../navigation/tap'
 
 const T = DISPLAY_TABLE
@@ -34,12 +35,17 @@ function DisplayTable() {
   const m = useMaterials()
   const top = useMemo(() => createMeterBoxGeometry(T.length, 0.04, T.depth, { grainAxis: 'x' }), [])
   const base = useMemo(() => createMeterBoxGeometry(T.length - 0.14, T.height - 0.06, T.depth - 0.14), [])
-  const gap = useMemo(() => createMeterBoxGeometry(T.length - 0.18, 0.03, T.depth - 0.18), [])
+  // half a centimetre back: any deeper, and from above it shows as a row of dots, not as a line
+  const gap = useMemo(() => createMeterBoxGeometry(T.length - 0.15, 0.03, T.depth - 0.15), [])
+  // the lamps on the tracks throw no shadow of their own
+  const shadow = useMemo(() => softShadowGeometry([{ x: 0, y: 0, w: T.length - 0.14, h: T.depth - 0.14, soft: 0.16, drop: 0 }]), [])
+  useEffect(() => () => shadow.dispose(), [shadow])
   return (
     <group>
       <mesh geometry={top} material={m.timber} position={[0, T.height - 0.02, 0]} castShadow receiveShadow />
       <mesh geometry={base} material={m.timber} position={[0, (T.height - 0.06) / 2 + 0.02, 0]} castShadow receiveShadow />
       <mesh geometry={gap} material={m.shadowGap} position={[0, 0.015, 0]} receiveShadow />
+      <mesh name="soft-shadow" geometry={shadow} material={softShadowMaterial()} position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} />
     </group>
   )
 }
