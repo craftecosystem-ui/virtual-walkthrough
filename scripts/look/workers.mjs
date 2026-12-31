@@ -29,7 +29,7 @@ try {
     const p = await context.newPage()
     await p.goto(`${base}/robots.txt`)
     const said = await p.evaluate((all) => Promise.all(all.map((u) => new Promise((say) => {
-      const w = new Worker(u, { type: 'module' })
+      const w = new Worker(u) // the build makes them of the plain kind
       w.onmessage = (e) => (say(String(e.data)), w.terminate())
       w.onerror = (e) => say(`broke: ${e.message} ${e.filename}`)
       setTimeout(() => say('nothing'), 15000)

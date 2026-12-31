@@ -178,7 +178,7 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 3 # the museums share five Macs
+      max-parallel: 2 # the museums share five Macs
       matrix: # a push asks for High on the quick lines, "Run workflow" for both qualities and the slow lines too
         tier: ${{ fromJSON(github.event_name == 'push' && '["high"]' || '["high", "medium"]') }}
         part: ${{ fromJSON(github.event_name == 'push' && '["quick"]' || '["quick", "slow"]') }}

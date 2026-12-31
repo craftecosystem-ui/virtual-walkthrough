@@ -95,7 +95,9 @@ try {
   await sleep(2500)
   const picture = async () => [...(await sharp(await (await page.$('.inspect-canvas canvas')).screenshot({ path: `out/block-${++shots}.png` })).resize(96, 96).removeAlpha().raw().toBuffer())]
   const differ = (a, b) => a.reduce((n, v, k) => n + Math.abs(v - b[k]), 0) / a.length
-  const [one, two] = [await picture(), (await sleep(700), await picture())]
+  // it swings out, slowly without a graphics chip
+  let [one, two] = [await picture(), (await sleep(700), await picture())]
+  for (let k = 0; k < 40 && differ(one, two) > 0.1; k++) [one, two] = [two, (await sleep(700), await picture())]
   for (let k = 0; k < 4; k++) await page.keyboard.press('ArrowRight')
   await sleep(4000)
   const turned = await picture()
