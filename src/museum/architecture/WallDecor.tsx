@@ -11,6 +11,7 @@
  */
 import { useEffect, useMemo } from 'react'
 import { DECOR } from '../config/decor'
+import { InTurn } from '../effects/InTurn'
 import { useDecorMaterials } from '../materials/decorMaterials'
 import { ZoneGroup } from '../navigation/zoneCulling'
 import { useMuseum } from '../state/store'
@@ -24,42 +25,47 @@ const noRaycast = () => null
 /** Dev-only A/B switch for profiling: `?decor=0` hides the whole system. */
 const disabled = process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('decor') === '0'
 
-export function WallDecor() {
+type Group = (typeof DECOR)[number]
+
+function DecorGroup({ g }: { g: Group }) {
   const tier = useMuseum((s) => s.tier)
   const mats = useDecorMaterials()
-  const groups = useMemo(
-    () =>
-      DECOR.map((g) => ({
-        id: g.id,
-        zones: g.zones,
-        buckets: buildDecorGroup(g, tier),
-        medallions: g.treatments.filter((t): t is MedallionTreatment => t.type === 'medallion' && (!t.minTier || QUALITY_ORDER.indexOf(tier) >= QUALITY_ORDER.indexOf(t.minTier))),
-      })),
-    [tier],
+  const buckets = useMemo(() => buildDecorGroup(g, tier), [g, tier])
+  const medallions = useMemo(
+    () => g.treatments.filter((t): t is MedallionTreatment => t.type === 'medallion' && (!t.minTier || QUALITY_ORDER.indexOf(tier) >= QUALITY_ORDER.indexOf(t.minTier))),
+    [g, tier],
   )
-  useEffect(() => () => groups.forEach((g) => g.buckets.forEach((b) => b.geometry.dispose())), [groups])
+  useEffect(() => () => buckets.forEach((b) => b.geometry.dispose()), [buckets])
+  return (
+    <ZoneGroup zones={g.zones}>
+      {buckets.map((b) => (
+        <mesh
+          key={b.key}
+          name={`decor:${g.id}:${b.material}`}
+          geometry={b.geometry}
+          material={mats.get(b.material)}
+          castShadow={b.cast}
+          receiveShadow
+          renderOrder={-1}
+          raycast={noRaycast}
+        />
+      ))}
+      {medallions.map((m, i) => (
+        <Medallion key={`${m.surface}:${m.at}:${i}`} m={m} />
+      ))}
+    </ZoneGroup>
+  )
+}
+
+export function WallDecor() {
   if (disabled) return null
   return (
     <group name="wall-decor">
-      {groups.map((g) => (
-        <ZoneGroup key={g.id} zones={g.zones}>
-          {g.buckets.map((b) => (
-            <mesh
-              key={b.key}
-              name={`decor:${g.id}:${b.material}`}
-              geometry={b.geometry}
-              material={mats.get(b.material)}
-              castShadow={b.cast}
-              receiveShadow
-              renderOrder={-1}
-              raycast={noRaycast}
-            />
-          ))}
-          {g.medallions.map((m, i) => (
-            <Medallion key={`${m.surface}:${m.at}:${i}`} m={m} />
-          ))}
-        </ZoneGroup>
-      ))}
+      <InTurn light>
+        {DECOR.map((g) => (
+          <DecorGroup key={g.id} g={g} />
+        ))}
+      </InTurn>
     </group>
   )
 }
