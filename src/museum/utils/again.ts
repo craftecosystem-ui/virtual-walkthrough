@@ -6,6 +6,7 @@
  */
 import { FileLoader, ImageLoader, type LoadingManager } from 'three'
 import { fromStore, store } from './store'
+import { underway } from './underway'
 
 const PAUSES = [400, 1200, 3000]
 type Load = (url: string, onLoad?: (data: never) => void, onProgress?: (e: ProgressEvent) => void, onError?: (e: unknown) => void) => unknown
@@ -35,16 +36,19 @@ interface Loader {
 export function askAgain(kind: { prototype: object }, pauses: readonly number[] = PAUSES, from = store) {
   const loader = kind.prototype as { load: Load }
   const once = loader.load
-  loader.load = function (this: Loader, url, onLoad, onProgress, onError) {
+  loader.load = function (this: Loader, url, loaded, onProgress, failed) {
     // what is in memory already (blob:, data:) cannot be lost on the way
-    if (!/^(\/|https?:)/.test(url)) return once.call(this, url, onLoad, onProgress, onError)
+    if (!/^(\/|https?:)/.test(url)) return once.call(this, url, loaded, onProgress, failed)
+    const over = underway.begin(url)
+    const onLoad = (d: never) => (over(), loaded?.(d))
+    const onError = (e: unknown) => (over(), failed?.(e))
     let k = 0
     const lost = (e: unknown) => {
-      if (k >= pauses.length || notThere(e)) return onError?.(e)
+      if (k >= pauses.length || notThere(e)) return onError(e)
       const wait = pauses[k++] * (1 + 0.3 * Math.random())
       setTimeout(() => ask(past(url, k)), wait)
     }
-    const ask = (u: string) => once.call(this, u, (d) => (cutOff(d) ? lost(new Error(`${url} ends too soon`)) : onLoad?.(d)), onProgress, lost)
+    const ask = (u: string) => once.call(this, u, (d) => (cutOff(d) ? lost(new Error(`${url} ends too soon`)) : onLoad(d)), onProgress, lost)
     if (this.path || !from.of(url)) return ask(url)
     // on the manager's list from the first question to the last: the opening screen waits for that list to be empty
     this.manager?.itemStart(url)
@@ -53,7 +57,7 @@ export function askAgain(kind: { prototype: object }, pauses: readonly number[] 
       else {
         const at = URL.createObjectURL(file)
         const done = () => URL.revokeObjectURL(at)
-        once.call(this, at, (d) => (done(), onLoad?.(d)), onProgress, () => (done(), ask(url)))
+        once.call(this, at, (d) => (done(), onLoad(d)), onProgress, () => (done(), ask(url)))
       }
       this.manager?.itemEnd(url)
     })

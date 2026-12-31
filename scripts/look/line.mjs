@@ -50,6 +50,12 @@ try {
   const line = [[t, at]]
   const clock = setInterval(() => line.push([Date.now(), bytes()]), 250)
   await page.goto(`${base}/gallery?noanalytics&noarrival&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 600000 })
+  let pressed = 0
+  if (process.env.EARLY) {
+    await page.waitForSelector('.ui-entry__skip', { timeout: 300000 })
+    await page.evaluate(() => document.querySelector('.ui-entry__skip').click())
+    pressed = (Date.now() - t) / 1000
+  }
   await page.waitForFunction(() => (window.__museum?.store.getState().phase ?? 'loading') !== 'loading', { timeout: 900000, polling: 250 })
   const enter = (Date.now() - t) / 1000
   const mb = () => ((bytes() - at) / 1e6).toFixed(1)
@@ -92,9 +98,10 @@ try {
   const row = `| ${process.env.NAME || base} | ${tier} | ${enter.toFixed(1)} s | ${atDoor} MB | ${openAtDoor} | ${((last - t) / 1000).toFixed(1)} s | ${made.toFixed(1)} s | ${ready.toFixed(1)} s | ${all} MB | ${times.size} | ${twice.length} | ${left} | ${idle.toFixed(1)} s |`
   console.log(`   asked: ${JSON.stringify(hosts)}; at two hosts: ${twice.slice(0, 5).map(([n]) => n).join(', ')}; broken off: ${off.length} ${off.slice(0, 4).join(' | ')}`)
   const head = '| what | quality | "Enter" | over the line by then | still on their way | last picture or model | programs made | really ready | over the line | files | at two hosts | never came | line idle |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n'
+  if (pressed) console.log(`   "Enter without waiting" pressed after ${pressed.toFixed(1)} s`)
   console.log(head + row)
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${head}${row}\n`)
-  if (process.env.NAME === 'branch' && (twice.length || left || openAtDoor)) process.exitCode = 1
+  if (process.env.NAME === 'branch' && (twice.length || left || (openAtDoor && !pressed))) process.exitCode = 1
 } finally {
   await browser.close()
 }

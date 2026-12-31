@@ -375,6 +375,10 @@
   animation: ui-fade-in 0.8s var(--ease) both;
 }
 
+.ui-entry__skip {
+  margin-top: 14px;
+}
+
 .ui-entry__note {
   margin: 22px 0 0;
   font-size: 12px;

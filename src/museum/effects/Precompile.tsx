@@ -18,6 +18,7 @@ import { useMuseum } from '../state/store'
 import { isWebGPU } from '../utils/renderer'
 import { store as files } from '../utils/store'
 import { Patience } from '../utils/patience'
+import { nearIsHere } from '../utils/order'
 import { composer as after } from './PostFX'
 import { preparation } from './preparation'
 
@@ -207,11 +208,14 @@ export function Precompile() {
       // Wait for loaders (artwork images, models) to go idle, or until nothing has come for 20 s: what is made ready before a work's
       // picture is there has to be made again with it.
       const patience = new Patience(20000)
+      // the visitor goes in without waiting: what is seen from the first place has been here for so many beats
+      let near = 0
       for (;;) {
         if (cancelled) return
         const p = useProgress.getState()
         const elapsed = performance.now() - start
-        if (patience.over(!p.active && elapsed > 900, p.loaded + files.moved, 150)) break
+        near = preparation.early && nearIsHere() ? near + 1 : 0
+        if (patience.over((!p.active && elapsed > 900) || near > 6, p.loaded + files.moved, 150)) break
         await sleep(150)
       }
       files.open()
@@ -225,6 +229,7 @@ export function Precompile() {
         else if (!(await buildPrograms(gl, scene, get().camera, target, () => cancelled))) return
         if (target && !(await buildPasses(gl, target, () => cancelled))) return
         if (!isWebGPU()) {
+          performance.mark('museum-programs')
           const { draws, pictures } = withZonesVisible(null, () => whatIsDrawn(gl, scene))
           // a camera of its own: the visitor's sees only what the walls leave in sight (navigation/zoneCulling.tsx)
           const camera = get().camera.clone()
@@ -234,11 +239,17 @@ export function Precompile() {
             gl.initTexture(p)
             await pause()
           }
-          for (const d of draws) {
+          performance.mark('museum-pictures')
+          // as many at once as go quickly: each time the shadow maps are drawn anew
+          for (let k = 0, n = 1; k < draws.length; ) {
             if (cancelled) return
-            drawOnce(gl, scene, camera, target, new Set([d]))
+            const t = performance.now()
+            drawOnce(gl, scene, camera, target, new Set(draws.slice(k, k + n)))
+            k += n
+            n = performance.now() - t < STRETCH / 4 ? Math.min(8, n * 2) : 1
             await pause()
           }
+          performance.mark('museum-prepared')
           requestShadowRefresh()
         }
       } catch (err) {

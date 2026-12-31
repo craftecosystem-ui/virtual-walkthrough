@@ -75,15 +75,15 @@ try {
   check(films.length >= 4, `${films.length} films`)
   await sleep(2000)
   console.log('the worker:', JSON.stringify(await page.evaluate(async () => ({ at: navigator.serviceWorker.controller?.scriptURL ?? null, all: (await navigator.serviceWorker.getRegistrations()).map((r) => [r.active?.state, r.waiting?.state, r.installing?.state]), stores: await caches.keys(), ready: document.readyState }))))
+  // the worker is there from the second visit on; what it did not see the first time comes from the browser's own store or once more
+  await visit()
+  await sleep(1000)
   const copies = await page.evaluate(async () => {
     const all = []
     for (const n of await caches.keys()) for (const r of await (await caches.open(n)).keys()) all.push(new URL(r.url).pathname)
     return all.filter((p) => /^\/(artworks|models)\//.test(p))
   })
   check(copies.length > 60 && new Set(copies).size === copies.length, `${copies.length} large files are kept for the next visit, each once`)
-  // the worker is there from the second visit on; what it did not see the first time comes from the browser's own store or once more
-  await visit()
-  await sleep(1000)
   const before = { store: door.asked.store.length, site: door.asked.site.length }
   console.log(`the third visit's door opens after ${(await visit()).toFixed(1)} s`)
   // a store that failed is tried again on the next visit; what the site sent is kept

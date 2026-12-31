@@ -4,7 +4,7 @@
  */
 import './utils/again' // first: every loader asks again for what is lost on the way
 import { ClosedRooms } from './exhibits/ClosedRooms'
-import { Suspense } from 'react'
+import { Suspense, useEffect, useState } from 'react'
 import { CeilingAndRoof } from './architecture/CeilingAndSkylight'
 import { ExteriorGround, Floor } from './architecture/Floor'
 import { Reception } from './architecture/Reception'
@@ -22,6 +22,7 @@ import { ArrivalFlight } from './navigation/ArrivalFlight'
 import { PresenceLayer } from './live/PresenceLayer'
 import { XRRoot } from './xr/XRRoot'
 import { useXRMode } from './xr/xrStore'
+import { askInOrder } from './effects/askInOrder'
 import { Precompile } from './effects/Precompile'
 import { StaticMerge } from './effects/StaticMerge'
 import { WalkFloor } from './navigation/WalkFloor'
@@ -96,7 +97,18 @@ function Content() {
   )
 }
 
+/** First the files are asked for, then the rooms are set up, during which the page stands still. */
 export function MuseumScene() {
+  const [asked, setAsked] = useState(false)
+  useEffect(() => {
+    askInOrder()
+    const next = setTimeout(() => setAsked(true))
+    return () => clearTimeout(next)
+  }, [])
+  return asked ? <Rooms /> : null
+}
+
+function Rooms() {
   const debug = useMuseum((s) => s.debug)
   const inXR = useXRMode((s) => s.mode === 'vr')
   return (

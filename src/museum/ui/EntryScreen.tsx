@@ -19,6 +19,8 @@ import { setting } from '../sutradhar/settings'
 import { store as files } from '../utils/store'
 import { Patience } from '../utils/patience'
 import { preparation } from '../effects/preparation'
+import { nearIsHere, tally } from '../utils/order'
+import { underway } from '../utils/underway'
 
 /** Delay before the tour starts walking, so the entry fade has cleared. */
 const TOUR_DELAY_MS = 1300
@@ -80,7 +82,11 @@ export function EntryScreen() {
   const setPhase = useMuseum((s) => s.setPhase)
   const compiled = useMuseum((s) => s.sceneCompiled)
   const still = useMuseum((s) => s.reducedMotion)
-  const { progress, loaded, total } = useProgress()
+  // drawn anew whenever a loader moves; what is counted are the rooms' own files, whose number is known from the start
+  const { total } = useProgress()
+  const [early, setEarly] = useState(false)
+  const { here, of } = tally(early)
+  const progress = of ? (100 * here) / of : 0
   const [gone, setGone] = useState(phase === 'entered')
   const [shown, setShown] = useState(0)
   const [assetsDone, setAssetsDone] = useState(false)
@@ -110,9 +116,9 @@ export function EntryScreen() {
       const s = useProgress.getState()
       const elapsed = performance.now() - mountedAt.current
       const done = !s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS))
-      setAssetsDone(done)
+      setAssetsDone(done || (preparation.early && nearIsHere()))
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
-      const finished = done && useMuseum.getState().sceneCompiled
+      const finished = (done || preparation.early) && useMuseum.getState().sceneCompiled
       const over = patience.over(finished, s.loaded + files.moved + preparation.steps, now - last)
       last = now
       if (over) {
@@ -163,7 +169,8 @@ export function EntryScreen() {
   const enter = (withTour = false, walk?: Walk) => {
     if (useMuseum.getState().phase === 'entered') return
     // the tour takes over the camera: skip the arrival flight rather than cut it after 1.3 s
-    if (withTour) suppressArrival()
+    // nor is the whole house shown from above while rooms are missing in it
+    if (withTour || (preparation.early && underway.now.size)) suppressArrival()
     setPhase('entered')
     if (useMuseum.getState().soundOn) requestAmbientStart()
     chooseWalk(walk)
@@ -283,7 +290,7 @@ export function EntryScreen() {
                 >
                   <div className="ui-progress__meta" aria-hidden="true">
                     <span className="ui-progress__label">{label}</span>
-                    <span className="ui-progress__pct">{total > 0 && !assetsDone ? `${loaded} / ${total}` : `${pct}%`}</span>
+                    <span className="ui-progress__pct">{total > 0 && !assetsDone ? `${here} / ${of}` : `${pct}%`}</span>
                   </div>
                   <div className="ui-progress__track">
                     <div className="ui-progress__bar" style={{ transform: `scaleX(${Math.max(0.02, shown / 100)})` }} />
@@ -303,6 +310,18 @@ export function EntryScreen() {
                   </span>
                 </p>
                 {slow > 0 && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || progress > 80) ? 'entry.slower' : 'entry.slow')}</p>}
+                {slow > 0 && !assetsDone && !early && (
+                  <button
+                    type="button"
+                    className="ui-btn ui-btn--ghost ui-entry__skip"
+                    onClick={() => {
+                      preparation.early = true
+                      setEarly(true)
+                    }}
+                  >
+                    {t('entry.skipDownload')}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="ui-entry__actions">

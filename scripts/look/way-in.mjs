@@ -60,6 +60,12 @@ async function visit(round) {
         clearInterval(look)
         m.store.subscribe((s, was) => { if (s.sceneCompiled && !was.sceneCompiled) window.__ready = m.gl.info.programs.map((p) => p.id) })
       }, 50)
+      // the films, to hold them still for the pictures of the rooms
+      window.__films = []
+      const make = document.createElement.bind(document)
+      document.createElement = (...a) => { const e = make(...a); if (String(a[0]).toLowerCase() === 'video') window.__films.push(e); return e }
+      const play = HTMLMediaElement.prototype.play
+      HTMLMediaElement.prototype.play = function () { return window.__still ? Promise.resolve() : play.call(this) }
       window.__long = []
       window.__frames = []
       if (PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')) new PerformanceObserver((l) => l.getEntries().forEach((e) => e.duration > 300 && window.__frames.push([e.startTime, e.duration, [...e.scripts].sort((a, b) => b.duration - a.duration).slice(0, 2).map((s) => `${s.invoker.replace(/^https?:.*\//, '')} ${s.sourceFunctionName} ${Math.round(s.duration)}`).join(' + ')]))).observe({ type: 'long-animation-frame', buffered: true })
@@ -147,12 +153,25 @@ async function visit(round) {
       if (full.length) console.log(`   ${id}: ${full.length} full pictures, ${mb(full.reduce((n, f) => n + f.size, 0))} MB, all there after ${(Math.max(...full.map((f) => f.to)) - at).toFixed(1)} s`)
       if (out && round <= 2) {
         fs.mkdirSync(out, { recursive: true })
+        // every film at the same moment, and the visitor at rest where he was put
+        await page.evaluate(async (v) => {
+          window.__still = true
+          const shown = (f, does) => new Promise((ok) => { const h = setTimeout(ok, 5000); (f.requestVideoFrameCallback ?? ((g) => f.addEventListener('seeked', g, { once: true }))).call(f, () => (clearTimeout(h), ok())); does() })
+          for (const f of window.__films) if (f.readyState >= 2) { f.pause(); await shown(f, () => (f.currentTime = 1)) }
+          window.__museum.teleport(...v)
+        }, v)
+        await sleep(3000)
         await page.screenshot({ path: path.join(out, `${tier}-${id}-${round}.png`) })
+        await page.evaluate(() => { window.__still = false })
       }
     }
     const late = (await programs()).filter((p) => !built.has(p[0]))
     console.log(`   programs: ${prepared.length} prepared, ${built.size} at the door (${[...built.values()].filter((p) => !prepared.includes(p[0])).map((p) => p[1]).join(', ')}), ${late.length} built later${late.length ? `: ${late.map((p) => p[1]).join(', ')}` : ''}`)
     r.haltAfter = await page.evaluate((from) => Math.max(0, ...window.__long.filter((l) => l[0] > from).map((l) => l[1])), inside)
+    const early = await page.evaluate((from) => window.__frames.filter((l) => l[0] + l[1] > from && l[0] < from + 30000).reduce((n, l) => n + l[1], 0), inside)
+    const marks = await page.evaluate(() => ['museum-prepares', 'museum-programs', 'museum-pictures', 'museum-prepared'].map((m) => performance.getEntriesByName(m).at(-1)?.startTime).map((m) => (m ? (m / 1000).toFixed(1) : '-')).join(', '))
+    console.log(`   made ready: begun, programs built, pictures on the card, all drawn once, after ${marks} s`)
+    console.log(`   "Enter" and all halts over 0.3 s in the 30 s after it, together: ${(ready + early / 1000).toFixed(1)} s (${(early / 1000).toFixed(1)} s of halts)`)
     r.full = waits.sort((a, b) => a - b)[waits.length >> 1] ?? 0
     r.took = { ...door.took }
     r.bad = [...files.values()].filter((f) => f.status >= 400 && !/\/api\//.test(f.url)).map((f) => `${f.status} ${f.url}`)

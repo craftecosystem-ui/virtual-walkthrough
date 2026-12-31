@@ -21,7 +21,9 @@ if ! sudo ip netns list | grep -q visitor; then
   echo 'nameserver 1.1.1.1' | sudo tee /etc/netns/visitor/resolv.conf > /dev/null
   # whole packets, or the queue counts bundles of 64 kB as one
   sudo ethtool -K line0 tso off gso off gro off > /dev/null
+  # until its addresses are settled the browser breaks off what it fetches (ERR_NETWORK_CHANGED)
+  sleep 10
 fi
 sudo tc qdisc replace dev line0 root netem rate "${rate}mbit" delay 40ms limit 400
 sudo tc qdisc show dev line0
-sudo ip netns exec visitor sudo -u "$USER" env "PATH=$PATH" "SOFT=${SOFT:-}" "NAME=${NAME:-}" node "$(dirname "$0")/line.mjs" "$address" "$tier"
+sudo ip netns exec visitor sudo -u "$USER" env "PATH=$PATH" "SOFT=${SOFT:-}" "NAME=${NAME:-}" "EARLY=${EARLY:-}" node "$(dirname "$0")/line.mjs" "$address" "$tier"

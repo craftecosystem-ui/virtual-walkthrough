@@ -368,7 +368,7 @@ export function flowerTexture(): THREE.CanvasTexture {
 /* ------------------------------------------------------------------ */
 
 const imgCache = new Map<string, Promise<HTMLImageElement | null>>()
-function loadImage(url: string) {
+export function loadImage(url: string) {
   let p = imgCache.get(url)
   if (!p) {
     p = pictured(url).catch(() => null)

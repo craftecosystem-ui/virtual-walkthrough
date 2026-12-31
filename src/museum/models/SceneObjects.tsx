@@ -21,7 +21,7 @@ import { focusOn } from '../navigation/focus'
 import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
-import { GLTFModel, preloadModel } from './GLTFModel'
+import { GLTFModel } from './GLTFModel'
 import { PROCEDURAL_MODELS } from './index'
 import { ModelClock } from './modelMaterials'
 import { InMuseumScene } from './sceneContext'
@@ -30,9 +30,6 @@ import { wasDrag } from '../navigation/tap'
 
 /** Prefix used with `inspect()` to open a scene object (rather than an exhibit) in the 3D viewer. */
 export const OBJECT_INSPECT_PREFIX = 'object:'
-
-// start fetching GLBs as soon as the scene module loads (browser only — safe under SSR)
-if (typeof window !== 'undefined') for (const url of new Set(SCENE_OBJECTS.map((o) => (o.kind === 'splat' ? undefined : o.model)).filter((u): u is string => !!u))) preloadModel(url)
 
 /** Default heights (m) for kinds whose config usually omits `height`. */
 const DEFAULT_HEIGHT: Partial<Record<SceneObjectConfig['kind'], number>> = {

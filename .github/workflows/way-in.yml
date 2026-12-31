@@ -79,6 +79,7 @@ jobs:
             NAME=live bash scripts/look/line.sh $RATE https://hand-block-museum.vercel.app medium
             NAME=branch bash scripts/look/line.sh $RATE here:3202 medium || wrong=1
           done
+          EARLY=1 NAME="branch, without waiting" bash scripts/look/line.sh $RATE here:3202 medium || wrong=1
           exit $wrong
         env:
           S3_PUBLIC_BASE_URL: 'https://d3rtt6mxyznwx8.cloudfront.net'
@@ -127,10 +128,10 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
-      max-parallel: 2 # the museums share five Macs
+      max-parallel: 2 # the museums share five Macs; a push asks for one, "Run workflow" for all four
       matrix:
-        tier: [high, medium]
-        part: [quick, slow]
+        tier: ${{ fromJSON(github.event_name == 'push' && '["high"]' || '["high", "medium"]') }}
+        part: ${{ fromJSON(github.event_name == 'push' && '["quick"]' || '["quick", "slow"]') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { path: after }

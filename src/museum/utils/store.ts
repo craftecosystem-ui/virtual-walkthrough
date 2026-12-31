@@ -40,8 +40,7 @@ export function lineSpeed(files: Pick<PerformanceResourceTiming, 'transferSize' 
 }
 /**
  * So many at a time until the museum is there. While it sets its rooms up the page stands still, for twenty seconds on a weak machine, and
- * nobody hands on a place that became free: enough has to be under way to fill the line for longer than that. Nothing is shown before
- * all of it is there, so none of these is more urgent than another. But no more than come within half a minute or so, or the last ones
+ * nobody hands on a place that became free: enough has to be under way to fill the line for longer than that. But no more than come within half a minute or so, or the last ones
  * would count as stuck.
  */
 export const forOpening = (speed: number) => Math.min(24, Math.max(AT_ONCE, Math.round(speed * 10)))
@@ -64,7 +63,9 @@ export class Store {
   /** How many at a time: until the museum is there, and afterwards. */
   private places: [number, number] | null
   private opened = false
-  private queue: (() => void)[] = []
+  private queue: { url: string; go: () => void }[] = []
+  /** The lower, the sooner (order.ts); 0 is needed now. */
+  rank: (url: string) => number = () => 0
   /** Films: they wait until nothing else is on its way. */
   private behind: (() => void)[] = []
   constructor(at: string, now: () => number = () => performance.now(), get: typeof fetch = (...a) => fetch(...a), places: [number, number] | null = null) {
@@ -80,15 +81,22 @@ export class Store {
     return LARGE.test(path) ? this.at + path : null
   }
   /** Waits for a place, of which there are few on a slow line; the answer gives it back. */
-  async place(): Promise<() => void> {
+  async place(url = ''): Promise<() => void> {
     this.places ??= atOnce()
-    if (this.running >= this.places[+this.opened]) await new Promise<void>((go) => this.queue.push(go))
+    if (this.running >= this.places[+this.opened]) await new Promise<void>((go) => this.queue.push({ url, go }))
     else this.running++
     return () => {
-      const next = this.running <= this.places![+this.opened] ? this.queue.shift() : undefined
+      const next = this.running <= this.places![+this.opened] ? this.next() : undefined
       if (next) next()
       else this.free()
     }
+  }
+  /** Who has the place next: asked anew each time, for the visitor walks. */
+  private next(): (() => void) | undefined {
+    let best = 0
+    const ranks = this.queue.map((q) => this.rank(q.url))
+    ranks.forEach((r, k) => r < ranks[best] && (best = k))
+    return this.queue.splice(best, 1)[0]?.go
   }
   private free() {
     if (--this.running || !this.behind.length) return
@@ -105,7 +113,7 @@ export class Store {
       if (!mine) return
       mine = false
       // a file that came meanwhile may wait for this place
-      const next = this.running <= this.places![+this.opened] ? this.queue.shift() : undefined
+      const next = this.running <= this.places![+this.opened] ? this.next() : undefined
       if (next) next()
       else this.free()
     }
@@ -212,7 +220,7 @@ export const storeHost = /^https?:\/\/[^/]+/.exec(process.env.NEXT_PUBLIC_FILES 
 /** The whole file from the store, or null: then the site is asked. */
 export async function fromStore(url: string, from: Store = store, get: typeof fetch = fetch): Promise<Blob | null> {
   if (!from.of(url)) return null
-  const giveBack = await from.place()
+  const giveBack = await from.place(url)
   // it may have gone away while one waited
   const first = from.of(url)
   if (!first) {
@@ -230,7 +238,7 @@ export async function fromStore(url: string, from: Store = store, get: typeof fe
   })
   over.catch(() => {})
   try {
-    const r = await Promise.race([get(first, { signal: stop.signal, credentials: 'omit' }), over])
+    const r = await Promise.race([get(first, { signal: stop.signal, credentials: 'omit', ...(from.rank(url) ? { priority: 'low' as const } : {}) }), over])
     ear?.came()
     if (!r.ok || !r.body) {
       void r.body?.cancel().catch(() => {})
