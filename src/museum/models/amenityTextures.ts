@@ -8,7 +8,7 @@
  *  - resourceBoardTexture(), creditsTexture()  typography (async: waits for the web fonts).
  */
 import * as THREE from 'three'
-import { mulberry32 } from '../exhibits/motifs'
+import { hashString, mulberry32 } from '../exhibits/motifs'
 import { translate, type Lang } from '../i18n/core'
 import { brush, cutIn, lined, readIn, space } from '../i18n/paint'
 import { ensureWallFonts } from '../materials/wallGraphics'
