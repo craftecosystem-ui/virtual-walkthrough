@@ -46,6 +46,15 @@ const TIPS_TOUCH: DictKey[] = ['entry.tip1Touch', 'entry.tip3', 'entry.tip2Touch
 type Step = 0 | 1 | 2
 const STEPS: DictKey[] = ['entry.stepTextiles', 'entry.stepLight', 'entry.stepReady']
 
+/** Several texts take turns in one place. All of them keep their room there from the first moment, unseen, so that nothing on the screen grows, shrinks or moves when they change. */
+function Unseen({ as: Tag = 'span', texts, className = '' }: { as?: 'span' | 'p'; texts: string[]; className?: string }) {
+  return texts.map((text, i) => (
+    <Tag key={i} className={`${className} ui-entry__unseen`} aria-hidden="true">
+      {text}
+    </Tag>
+  ))
+}
+
 /** A carved block stamps a four-repeat row of butis onto a strip of cloth (pure SVG + CSS). */
 function StampMotif() {
   const prints = [38, 86, 134, 182]
@@ -110,16 +119,18 @@ export function EntryScreen() {
   useEffect(() => {
     if (phase !== 'loading') return
     const patience = new Patience(SILENCE_MS)
-    let last = performance.now()
+    let last = performance.now(), all = 0
     const check = () => {
       const now = performance.now()
       const s = useProgress.getState()
       const elapsed = performance.now() - mountedAt.current
       const done = !s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS))
-      setAssetsDone(done || (firstRoomOnly() && nearIsHere()))
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
       const finished = (done || firstRoomOnly()) && useMuseum.getState().sceneCompiled
       const over = patience.over(finished, s.loaded + files.moved + preparation.steps, now - last)
+      // between two waves of files nothing is on its way for an instant: that is not all yet
+      all = done || (firstRoomOnly() && nearIsHere()) ? all + now - last : 0
+      setAssetsDone(all > 700)
       last = now
       if (over) {
         if (useMuseum.getState().phase === 'loading') setPhase('ready')
@@ -202,15 +213,20 @@ export function EntryScreen() {
   const pct = Math.round(shown)
   const coarse = isCoarse()
   const step: Step = ready ? 2 : assetsDone ? 1 : 0
-  const label = ready
-    ? t('entry.phaseReady')
-    : assetsDone
-      ? t('entry.phaseLight')
-      : total === 0
-        ? t('entry.phaseOpening')
-        : t('entry.phaseTextiles')
+  const phases = [t('entry.phaseOpening'), t('entry.phaseTextiles'), t('entry.phaseLight'), t('entry.phaseReady')]
+  const label = phases[ready ? 3 : assetsDone ? 2 : total === 0 ? 0 : 1]
   const tips = coarse ? TIPS_TOUCH : TIPS_DESKTOP
-  const tipKey = tips[tipIndex % tips.length]
+  // after two tips the friendly word about the wait takes every other turn in the same place
+  const waits = tipIndex > 1 && tipIndex % 2 === 0
+  const tipKey = tips[(tipIndex < 2 ? tipIndex : (tipIndex + 1) >> 1) % tips.length]
+  const waiting: DictKey[] = ['entry.slow', 'entry.slower', 'entry.soon']
+  const skippable = !ready && slow > 0 && !assetsDone && !early
+  const tip = (key: DictKey, unseen: boolean) => (
+    <p key={`${key}${unseen}`} className={`ui-entry__tip${unseen ? ' ui-entry__unseen' : ''}`} aria-hidden={unseen || undefined}>
+      <span className="ui-entry__tip-label">{t('entry.tipLabel')}</span>
+      <span className="ui-entry__tip-text">{t(key)}</span>
+    </p>
+  )
 
   return (
     <div
@@ -289,8 +305,14 @@ export function EntryScreen() {
                   aria-label={t('entry.loading')}
                 >
                   <div className="ui-progress__meta" aria-hidden="true">
-                    <span className="ui-progress__label">{label}</span>
-                    <span className="ui-progress__pct">{total > 0 && !assetsDone ? `${here} / ${of}` : `${pct}%`}</span>
+                    <span className="ui-entry__turns">
+                      <Unseen texts={phases} />
+                      <span className="ui-progress__label">{label}</span>
+                    </span>
+                    <span className="ui-entry__turns">
+                      <Unseen texts={['888 / 888']} className="ui-progress__pct" />
+                      <span className="ui-progress__pct">{total > 0 && !assetsDone ? `${here} / ${of}` : `${pct}%`}</span>
+                    </span>
                   </div>
                   <div className="ui-progress__track">
                     <div className="ui-progress__bar" style={{ transform: `scaleX(${Math.max(0.02, shown / 100)})` }} />
@@ -303,33 +325,19 @@ export function EntryScreen() {
                     ))}
                   </ol>
                 </div>
-                <p className="ui-entry__tip">
-                  <span className="ui-entry__tip-label">{t('entry.tipLabel')}</span>
-                  <span key={tipKey} className="ui-entry__tip-text">
-                    {t(tipKey)}
-                  </span>
-                </p>
-                {early && (
-                  <p className="ui-entry__wait" role="status">
-                    {t('entry.soon')}
-                  </p>
-                )}
-                {slow > 0 && !early && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || progress > 80) ? 'entry.slower' : 'entry.slow')}</p>}
-                {slow > 0 && !assetsDone && !early && (
-                  <button
-                    type="button"
-                    className="ui-btn ui-btn--ghost ui-entry__skip"
-                    onClick={() => {
-                      preparation.early = true
-                      files.hurry()
-                      // here is the gesture a browser asks for before it lets anything be heard; the sound begins inside
-                      if (useMuseum.getState().soundOn) requestAmbientStart()
-                      setEarly(true)
-                    }}
-                  >
-                    {t('entry.skipDownload')}
-                  </button>
-                )}
+                <div className="ui-entry__turns">
+                  {tips.map((k) => tip(k, true))}
+                  <Unseen as="p" texts={waiting.map((k) => t(k))} className="ui-entry__wait" />
+                  {early ? (
+                    <p className="ui-entry__wait" role="status">
+                      {t('entry.soon')}
+                    </p>
+                  ) : waits ? (
+                    <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || progress > 80) ? 'entry.slower' : 'entry.slow')}</p>
+                  ) : (
+                    tip(tipKey, false)
+                  )}
+                </div>
               </div>
             ) : (
               <div className="ui-entry__actions">
@@ -351,8 +359,29 @@ export function EntryScreen() {
               </div>
             )}
           </div>
-          <p className="ui-entry__note">{coarse ? t('entry.noteTouch') : t('entry.noteDesktop')}</p>
-          <p className="ui-entry__hint">{coarse ? t('entry.hintTouch') : t('entry.hintDesktop')}</p>
+          {/* The way in without waiting stands where these two lines were: they come back with the open door. */}
+          <div className="ui-entry__turns">
+            <div className={skippable ? 'ui-entry__unseen' : undefined} aria-hidden={skippable || undefined}>
+              <p className="ui-entry__note">{coarse ? t('entry.noteTouch') : t('entry.noteDesktop')}</p>
+              <p className="ui-entry__hint">{coarse ? t('entry.hintTouch') : t('entry.hintDesktop')}</p>
+            </div>
+            {!ready && <Unseen texts={[t('entry.skipDownload')]} className="ui-btn ui-btn--ghost ui-entry__sooner" />}
+            {skippable && (
+              <button
+                type="button"
+                className="ui-btn ui-btn--ghost ui-entry__sooner ui-entry__skip"
+                onClick={() => {
+                  preparation.early = true
+                  files.hurry()
+                  // here is the gesture a browser asks for before it lets anything be heard; the sound begins inside
+                  if (useMuseum.getState().soundOn) requestAmbientStart()
+                  setEarly(true)
+                }}
+              >
+                {t('entry.skipDownload')}
+              </button>
+            )}
+          </div>
           <a className="ui-entry__guide" href={`/guide${lang === 'en' ? '' : `?lang=${lang}`}`}>
             {t('entry.guide')}
           </a>

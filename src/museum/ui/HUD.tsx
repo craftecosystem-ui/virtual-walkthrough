@@ -196,9 +196,11 @@ function QualityMenu() {
               role="menuitemradio"
               aria-checked={quality === o.value}
               className="ui-quality__opt"
-              onClick={() => {
+              onClick={(e) => {
                 setQuality(o.value)
                 setOpen(false)
+                // chosen with a key: back to the button that opened it, as Escape does
+                if (!e.detail) rootRef.current?.querySelector('button')?.focus()
               }}
             >
               <span>

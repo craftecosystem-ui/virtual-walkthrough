@@ -1,7 +1,7 @@
 /**
  * Canvas textures for wayfinding signage and trail medallions.
  *
- *  - Plaques: dark lettering on a pale lime-plaster card (room name in the visitor's
+ *  - Plaques: light lettering on wood brown, as on the labels of the works (room name in the visitor's
  *    language; the English name beneath when another language is chosen).
  *  - Totems: brass lettering on a deep walnut-ink face, one line per destination with an
  *    arrow drawn RELATIVE to the viewer (from the sign's facing and the world direction).
@@ -14,7 +14,7 @@ import { drawMotif, hashString, mulberry32 } from '../exhibits/motifs'
 import { zoneName } from '../i18n/content'
 import { translate, type Lang } from '../i18n/core'
 import { airy, brush, cutIn, readIn, space } from '../i18n/paint'
-import { ensureWallFonts } from '../materials/wallGraphics'
+import { CARD, ensureWallFonts, WOOD } from '../materials/wallGraphics'
 import { signRows } from './signLines'
 
 function canvas(w: number, h: number) {
@@ -84,7 +84,7 @@ function arrow(ctx: CanvasRenderingContext2D, cx: number, cy: number, s: number,
   ctx.restore()
 }
 
-/** Plaque (w × h m): pale card, dark name. */
+/** Plaque (w × h m): light name on wood brown. A pale card was lost on the pale wall. */
 export async function plaqueTexture(line: SignLine, lang: Lang, w: number, h: number): Promise<THREE.CanvasTexture> {
   await ensureWallFonts(lang)
   const SERIF = cutIn(lang), SANS = readIn(lang)
@@ -92,11 +92,11 @@ export async function plaqueTexture(line: SignLine, lang: Lang, w: number, h: nu
   const { cv, ctx } = canvas(Math.round(w * s), Math.round(h * s))
   const W = cv.width
   const H = cv.height
-  ctx.fillStyle = '#f1ece2'
+  ctx.fillStyle = WOOD
   ctx.fillRect(0, 0, W, H)
   const r = mulberry32(hashString(line.zone))
   for (let i = 0; i < 500; i++) {
-    ctx.fillStyle = `rgba(110,95,70,${r() * 0.05})`
+    ctx.fillStyle = `rgba(255,230,190,${r() * 0.05})`
     ctx.fillRect(r() * W, r() * H, 2, 2)
   }
   const en = lang === 'en' ? '' : zoneName(line.zone, 'en')
@@ -105,11 +105,11 @@ export async function plaqueTexture(line: SignLine, lang: Lang, w: number, h: nu
   ctx.textBaseline = 'alphabetic'
   const pad = W * 0.1
   // brass rule + name
-  ctx.fillStyle = '#9a7434'
+  ctx.fillStyle = '#d2ae6a'
   bar(pad, H * (lang === 'en' ? 0.22 : 0.14), W * 0.12, Math.max(2, H * 0.018), W)
   const [{ lines, size }] = rowsOf(ctx, [line], lang, (H * 0.3) / airy(lang), SERIF, W - pad * 2)
   const gap = size * leading(lang)
-  ctx.fillStyle = '#2e2a26'
+  ctx.fillStyle = CARD
   ctx.font = `500 ${size}px ${SERIF}`
   const base = (en ? H * 0.58 : H * 0.66) - (lines.length > 1 ? gap * 0.75 : 0)
   lines.forEach((l, i) => ctx.fillText(l, from(pad, W), base + i * gap))
@@ -117,7 +117,7 @@ export async function plaqueTexture(line: SignLine, lang: Lang, w: number, h: nu
     const es = fit(ctx, en.toUpperCase(), 500, H * 0.1, SANS, W - pad * 2)
     ctx.font = `500 ${es}px ${SANS}`
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${(es * 0.18).toFixed(2)}px`
-    ctx.fillStyle = 'rgba(46,42,38,0.66)'
+    ctx.fillStyle = '#eadfcb'
     ctx.fillText(en.toUpperCase(), from(pad, W), H * (lines.length > 1 ? 0.9 : 0.86))
   }
   return finish(cv)

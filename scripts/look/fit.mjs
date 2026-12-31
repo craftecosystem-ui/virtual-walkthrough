@@ -35,8 +35,9 @@ async function look(p, name) {
   }
 }
 for (const lang of ['en', 'hi', 'bn', 'ml', 'ta', 'ks']) {
-  const c = await b.createBrowserContext(), p = await c.newPage(); await p.setRequestInterception(true)
-  p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive
+  const c = await b.createBrowserContext(), p = await c.newPage(); await p.setBypassServiceWorker(true); await p.setRequestInterception(true)
+  // neither the models nor the works' pictures arrive: the way in without waiting is offered too
+  p.on('request', (r) => (/\.(glb|bin|webp|avif|jpe?g)(\?|$)/.test(r.url()) ? undefined : r.continue()))
   // the rooms behind the screen are not drawn while it is measured: without a graphics chip they would leave no time for anything else
   await p.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.__rest ? 0 : raf(f)) })
   await p.goto(`${base}/gallery?quality=low&lang=${lang}`, { waitUntil: 'domcontentloaded' }); await p.waitForSelector('.ui-entry__title', { timeout: 120000 })

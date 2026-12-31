@@ -235,6 +235,8 @@ class Ahead {
   readonly drawn = new Set<string>()
   readonly shadows = new ShadowPrograms()
   private readonly asked = new Set<string>()
+  /** A picture the card does not take is offered once in each version: it would look as if something still moved, for ever. */
+  private readonly offered = new WeakMap<THREE.Texture, number>()
   private under = ''
   /** One round. False: given up. */
   async round(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, cancelled: () => boolean) {
@@ -274,7 +276,8 @@ class Ahead {
     for (const o of draws.values()) if (!materialsOf(o).every((m) => programOf(gl, m)?.isReady())) return true
     for (const p of pictures) {
       if (cancelled()) return false
-      if (!isNew(gl, p)) continue
+      if (!isNew(gl, p) || this.offered.get(p) === p.version) continue
+      this.offered.set(p, p.version)
       gl.initTexture(p)
       await pause()
     }
@@ -485,7 +488,8 @@ export function Precompile() {
           }
           performance.mark('museum-drawn')
           // with post-processing alone (High, Ultra): there it is proven; on Medium it took 6 s without a graphics chip, and nothing was seen to be won
-          if (after.current) await rehearse(gl, scene, camera, after.current, () => cancelled)
+          // and before the visit alone: who only chose another quality stands in a room, no flight over the house follows, and it took 12 s more on a Mac
+          if (after.current && useMuseum.getState().phase !== 'entered') await rehearse(gl, scene, camera, after.current, () => cancelled)
           if (cancelled) return
           performance.mark('museum-prepared')
           requestShadowRefresh()
@@ -498,8 +502,19 @@ export function Precompile() {
       }
       if (!cancelled) setSceneCompiled(true)
     })()
+    // whatever may never answer, a program, a painter: when nothing at all has moved for a minute, the picture comes back without it
+    const silence = new Patience(60000)
+    const guard = window.setInterval(() => {
+      const made = useMuseum.getState().sceneCompiled
+      if (!silence.over(made, useProgress.getState().loaded + files.moved + preparation.steps, 1000)) return
+      window.clearInterval(guard)
+      if (made) return
+      console.warn('[museum] nothing has moved for a minute while the museum was made ready; going on without the rest')
+      setSceneCompiled(true)
+    }, 1000)
     return () => {
       cancelled = true
+      window.clearInterval(guard)
     }
   }, [gl, scene, get])
 

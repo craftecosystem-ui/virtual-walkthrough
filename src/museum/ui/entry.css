@@ -232,6 +232,32 @@
   text-align: start;
 }
 
+/* Several texts take turns in one place, which is as large as the largest from the first moment: nothing moves when they change. */
+.ui-entry__turns {
+  display: grid;
+  justify-items: center;
+  align-items: start;
+}
+.ui-entry__stage .ui-entry__loading > .ui-entry__turns {
+  width: 100%;
+}
+.ui-entry__turns > * {
+  grid-area: 1 / 1;
+}
+.ui-progress__meta .ui-entry__turns {
+  justify-items: start;
+  text-align: start;
+}
+.ui-progress__meta .ui-entry__turns:last-child {
+  flex: none;
+  justify-items: end;
+  white-space: nowrap;
+}
+.ui-entry__unseen {
+  visibility: hidden;
+  animation: none !important;
+}
+
 .ui-progress__pct {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
@@ -369,14 +395,20 @@
 }
 
 .ui-entry__wait {
-  margin: 0;
+  align-self: center;
+  max-width: min(420px, 86vw);
+  margin: 14px 0 0;
   font-size: 11.5px;
   color: rgba(111, 102, 92, 0.85);
   animation: ui-fade-in 0.8s var(--ease) both;
 }
 
-.ui-entry__skip {
+.ui-entry__sooner {
+  align-self: center;
   margin-top: 14px;
+}
+.ui-entry__skip {
+  animation: ui-fade-in 0.8s var(--ease) both;
 }
 
 .ui-entry__note {
@@ -482,6 +514,8 @@
   .ui-entry__subtitle { margin-top: 12px; }
   .ui-entry__rule { margin: 18px auto 16px; }
   .ui-entry__tip { margin-top: 14px; }
+  .ui-entry__wait { margin-top: 10px; }
+  .ui-entry__sooner { margin-top: 10px; }
   .ui-entry__note { margin-top: 12px; }
 }
 
@@ -537,7 +571,9 @@
 .ui-entry[data-tight] .ui-entry__subtitle { margin-top: 8px; }
 .ui-entry[data-tight] .ui-entry__rule { margin: 12px auto 10px; }
 .ui-entry[data-tight] .ui-entry__tip { margin-top: 10px; }
-.ui-entry[data-tight] .ui-entry__note { margin-top: 8px; }
+.ui-entry[data-tight] .ui-entry__note,
+.ui-entry[data-tight] .ui-entry__wait,
+.ui-entry[data-tight] .ui-entry__sooner { margin-top: 8px; }
 .ui-entry[data-tight] .ui-entry__hint,
 .ui-entry[data-tight] .ui-tongues__draft { margin-top: 4px; }
 .ui-entry[data-tight] .ui-entry__guide { margin-top: 6px; }
@@ -546,11 +582,15 @@
 .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__subtitle { margin-top: 6px; }
 .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__rule { margin: 8px auto; }
 .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__tip { margin-top: 6px; min-height: 0; }
-.ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__note { margin-top: 6px; }
+.ui-entry:is([data-tight='2'], [data-tight='3']) :is(.ui-entry__note, .ui-entry__wait, .ui-entry__sooner) { margin-top: 6px; }
 .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__guide { margin-top: 4px; }
 .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__stage { min-height: 0; }
 .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__actions { gap: 8px; }
 .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__actions .ui-btn { min-height: 44px; }
+/* a mouse needs no button as tall as a finger does */
+@media not all and (any-pointer: coarse) {
+  .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__sooner { min-height: 36px; }
+}
 /* how to move is said again in the hall */
 .ui-entry[data-tight='3'] .ui-entry__hint { display: none; }
 
