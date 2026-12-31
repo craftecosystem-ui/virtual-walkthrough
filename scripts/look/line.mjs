@@ -33,6 +33,12 @@ try {
   page.on('console', (m) => /failed to load|Could not load|Lost/i.test(m.text()) && console.log('   says', m.text().slice(0, 200)))
   page.on('pageerror', (e) => console.log('page error', e.message))
   await page.evaluateOnNewDocument(blind)
+  await page.evaluateOnNewDocument(() => {
+    const look = setInterval(() => {
+      const s = window.__museum?.store
+      if (s?.getState().sceneCompiled) { window.__made ??= performance.now() / 1000; clearInterval(look) }
+    }, 100)
+  })
   const at = bytes()
   const t = Date.now()
   await page.goto(`${base}/gallery?noanalytics&noarrival&quality=${tier}`, { waitUntil: 'domcontentloaded', timeout: 600000 })
@@ -43,6 +49,10 @@ try {
   const openAtDoor = [...files.values()].filter((f) => f.open && !f.film).length
   // until everything asked for has come and nothing new was asked for a while
   while (Date.now() - t < 900000 && (Date.now() - last < 15000 || [...files.values()].some((f) => f.open && !f.film))) await sleep(1000)
+  // really ready: the last picture or model is there, and the programs are made
+  await page.waitForFunction(() => window.__made, { timeout: 300000, polling: 500 }).catch(() => {})
+  const made = (await page.evaluate(() => window.__made)) ?? NaN
+  const ready = Math.max((last - t) / 1000, made)
   const l = [...files.values()].filter((f) => !f.film)
   const times = new Map()
   for (const f of l) times.set(f.name, [...(times.get(f.name) ?? []), f.host])
@@ -50,12 +60,12 @@ try {
   const left = l.filter((f) => f.open).length
   const hosts = {}
   for (const f of l) hosts[f.host] = (hosts[f.host] ?? 0) + 1
-  const row = `| ${process.env.NAME || base} | ${tier} | ${enter.toFixed(1)} s | ${atDoor} MB | ${openAtDoor} | ${((last - t) / 1000).toFixed(1)} s | ${mb()} MB | ${times.size} | ${twice.length} | ${left} |`
+  const row = `| ${process.env.NAME || base} | ${tier} | ${enter.toFixed(1)} s | ${atDoor} MB | ${openAtDoor} | ${((last - t) / 1000).toFixed(1)} s | ${made.toFixed(1)} s | ${ready.toFixed(1)} s | ${mb()} MB | ${times.size} | ${twice.length} | ${left} |`
   console.log(`   asked: ${JSON.stringify(hosts)}; at two hosts: ${twice.slice(0, 5).map(([n]) => n).join(', ')}; broken off: ${off.length} ${off.slice(0, 4).join(' | ')}`)
-  const head = '| what | quality | "Enter" | over the line by then | still on their way | last picture or model | over the line | files | at two hosts | never came |\n|---|---|---|---|---|---|---|---|---|---|\n'
+  const head = '| what | quality | "Enter" | over the line by then | still on their way | last picture or model | programs made | really ready | over the line | files | at two hosts | never came |\n|---|---|---|---|---|---|---|---|---|---|---|---|\n'
   console.log(head + row)
   if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${head}${row}\n`)
-  if (process.env.NAME === 'branch' && (twice.length || left)) process.exitCode = 1
+  if (process.env.NAME === 'branch' && (twice.length || left || openAtDoor)) process.exitCode = 1
 } finally {
   await browser.close()
 }

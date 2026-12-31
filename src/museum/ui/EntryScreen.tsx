@@ -16,11 +16,15 @@ import { TrailEntryLink } from '../trail/TrailUI'
 import { useFit } from './useFit'
 import './entry.css'
 import { setting } from '../sutradhar/settings'
+import { store as files } from '../utils/store'
+import { Patience } from '../utils/patience'
+import { preparation } from '../effects/preparation'
 
 /** Delay before the tour starts walking, so the entry fade has cleared. */
 const TOUR_DELAY_MS = 1300
 
-const SAFETY_TIMEOUT_MS = 40000
+/** Nothing came and nothing was made ready for so long: the door opens without the rest. */
+const SILENCE_MS = 40000
 /** If no loader ever reports (fully procedural scene), declare ready after this. */
 const IDLE_GRACE_MS = 1600
 const LEAVE_MS = 1150
@@ -99,14 +103,19 @@ export function EntryScreen() {
   // Loading → ready.
   useEffect(() => {
     if (phase !== 'loading') return
+    const patience = new Patience(SILENCE_MS)
+    let last = performance.now()
     const check = () => {
+      const now = performance.now()
       const s = useProgress.getState()
       const elapsed = performance.now() - mountedAt.current
       const done = !s.active && (s.progress >= 100 || (s.total === 0 && elapsed > IDLE_GRACE_MS))
       setAssetsDone(done)
       // Also wait for the scene's shaders to finish compiling (see Precompile in MuseumScene).
       const finished = done && useMuseum.getState().sceneCompiled
-      if (finished || elapsed > SAFETY_TIMEOUT_MS) {
+      const over = patience.over(finished, s.loaded + files.moved + preparation.steps, now - last)
+      last = now
+      if (over) {
         if (useMuseum.getState().phase === 'loading') setPhase('ready')
       }
       setSlow(elapsed > SLOWER_MS ? 2 : elapsed > SLOW_MS ? 1 : 0)
@@ -293,7 +302,7 @@ export function EntryScreen() {
                     {t(tipKey)}
                   </span>
                 </p>
-                {slow > 0 && <p className="ui-entry__wait">{t(slow > 1 ? 'entry.slower' : 'entry.slow')}</p>}
+                {slow > 0 && <p className="ui-entry__wait">{/* "Almost there" only when it is */ t(slow > 1 && (assetsDone || progress > 80) ? 'entry.slower' : 'entry.slow')}</p>}
               </div>
             ) : (
               <div className="ui-entry__actions">

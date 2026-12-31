@@ -92,6 +92,10 @@ export class Store {
   whole() {
     this.broken = 0
   }
+  /** Grows with everything that comes from there. */
+  get moved() {
+    return this.heard
+  }
   /** Something came from there. */
   came() {
     this.heard++

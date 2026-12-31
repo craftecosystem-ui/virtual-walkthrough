@@ -16,7 +16,10 @@ import { requestShadowRefresh } from '../lighting/SkyAndSun'
 import { withZonesVisible } from '../navigation/zoneCulling'
 import { useMuseum } from '../state/store'
 import { isWebGPU } from '../utils/renderer'
+import { store as files } from '../utils/store'
+import { Patience } from '../utils/patience'
 import { composer as after } from './PostFX'
+import { preparation } from './preparation'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** So long the page may be busy at a stretch, in milliseconds. */
@@ -30,6 +33,7 @@ const materialsOf = (o: Drawable) => (Array.isArray(o.material) ? o.material : [
 function breather() {
   let since = performance.now()
   return async () => {
+    preparation.steps++
     if (performance.now() - since < STRETCH) return
     await sleep(0)
     since = performance.now()
@@ -97,7 +101,10 @@ async function built(gl: THREE.WebGLRenderer, waiting: Set<THREE.Material>, canc
     if (cancelled()) return false
     for (const m of waiting) {
       const program = (gl.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram
-      if (!program || program.isReady()) waiting.delete(m)
+      if (!program || program.isReady()) {
+        waiting.delete(m)
+        preparation.steps++
+      }
     }
     if (waiting.size) await sleep(20)
   }
@@ -197,12 +204,14 @@ export function Precompile() {
     const start = performance.now()
     const composer = withDevOverrides(QUALITY_PRESETS[tier]).postprocessing && !isWebGPU()
     ;(async () => {
-      // Wait for loaders (artwork images, models) to go idle, max 20 s.
+      // Wait for loaders (artwork images, models) to go idle, or until nothing has come for 20 s: what is made ready before a work's
+      // picture is there has to be made again with it.
+      const patience = new Patience(20000)
       for (;;) {
         if (cancelled) return
         const p = useProgress.getState()
         const elapsed = performance.now() - start
-        if ((!p.active && elapsed > 900) || elapsed > 20000) break
+        if (patience.over(!p.active && elapsed > 900, p.loaded + files.moved, 150)) break
         await sleep(150)
       }
       await sleep(300) // let Suspense commits and canvas typography settle
