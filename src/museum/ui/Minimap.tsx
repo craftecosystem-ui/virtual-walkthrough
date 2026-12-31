@@ -220,13 +220,15 @@ export function Minimap() {
                     aria-current={isCur ? 'location' : undefined}
                     aria-disabled={isClosed(z.id) || undefined}
                     onClick={(e) => {
-                      // whoever clicked walks on with the keys: the frame is for those who chose the room with the keyboard
+                      // whoever clicked walks on with the keys
                       if (e.detail) e.currentTarget.blur()
                       go(z, pointOn(svgRef.current, e))
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
+                        // the keys belong to the walk there, and Enter to the work one stands before; A11yLayer names the room
+                        if (!isClosed(z.id)) e.currentTarget.blur()
                         go(z)
                       }
                     }}
