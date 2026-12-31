@@ -35,7 +35,7 @@ async function look(p, name) {
   }
 }
 for (const lang of ['en', 'hi', 'bn', 'ml', 'ta', 'ks']) {
-  const c = await b.createBrowserContext(), p = await c.newPage(); await p.setRequestInterception(true)
+  const c = await b.createBrowserContext(), p = await c.newPage(); await p.setBypassServiceWorker(true); await p.setRequestInterception(true)
   // neither the models nor the works' pictures arrive: the way in without waiting is offered too
   p.on('request', (r) => (/\.(glb|bin|webp|avif|jpe?g)(\?|$)/.test(r.url()) ? undefined : r.continue()))
   // the rooms behind the screen are not drawn while it is measured: without a graphics chip they would leave no time for anything else

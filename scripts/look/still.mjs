@@ -25,10 +25,10 @@ const watch = (p, what, ms, till = 0) => p.evaluate(async ([what, ms, till]) => 
   const moves = seen.filter((q, n) => n && q.some((v, k) => Math.abs(v - seen[n - 1][k]) > 0.5)).length
   return { looks: seen.length, moves, boxes: [...new Set(seen.map((q) => q.slice(2).map(Math.round).join('x')))].slice(0, 5), also: [...also], at: seen.at(-1) }
 }, [what, ms, till])
-/** The page with its door held shut. `hold`: the works' pictures never come either, as on a line that is very slow, and the way in without waiting is offered. */
+/** The page with its door held shut. `hold`: the works never come, as on a line that is very slow, and the way in without waiting is offered. */
 async function door(p, lang, motion, [width, height], hold) {
-  await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: motion }]); await p.setViewport({ width, height }); await p.setRequestInterception(true)
-  p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) || (hold && /\.(webp|avif|jpe?g)(\?|$)/.test(r.url())) ? undefined : r.continue())) // the models never arrive
+  await p.emulateMediaFeatures([{ name: 'prefers-reduced-motion', value: motion }]); await p.setViewport({ width, height }); await p.setBypassServiceWorker(true); await p.setRequestInterception(true) // what the service worker fetches is not held back
+  p.on('request', (r) => (hold && /\.(glb|bin|webp|avif|jpe?g)(\?|$)/.test(r.url()) ? undefined : r.continue()))
   // the rooms behind the screen are not drawn while it is measured: without a graphics chip they would leave no time for anything else
   await p.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.__rest ? 0 : raf(f))
     // nor made ready, which happens outside that loop (effects/Precompile.tsx); that the screen stays lively meanwhile is measured by way-in.mjs (LIMIT)
@@ -44,11 +44,11 @@ async function door(p, lang, motion, [width, height], hold) {
   if (is !== tag) throw new Error(`the page speaks ${is}, not ${tag}`)
 }
 const tell = (name, bad, r) => { looks++; if (bad.length) { wrong.push(name); console.log('WRONG', name, bad.join('; ')) } else console.log('ok   ', name, r.boxes.join(', '), `${r.looks} looks`) }
-/** With less motion the line is slow as well: both ways of waiting are seen, each in every window. */
+/** In the first window everything comes, in the two others nothing does: both ways of waiting are seen, with and without motion. */
 async function look(lang, motion, size) {
-  const c = await b.createBrowserContext(), p = await c.newPage(), slow = motion === 'reduce', how = slow ? 'reduced motion' : 'full motion'
+  const c = await b.createBrowserContext(), p = await c.newPage(), slow = !!size && size !== SIZES[0], how = motion === 'reduce' ? 'reduced motion' : 'full motion'
   try {
-    await door(p, lang, motion, size ?? SIZES[0], !!size && slow)
+    await door(p, lang, motion, size ?? SIZES[0], slow)
     if (size) {
       // two tips, the word about the wait, a tip, and "almost there" after 22 s: nothing of the screen may grow, shrink or move for it
       const bad = [], r = await watch(p, '.ui-entry__title', 2500, 27000)
@@ -58,6 +58,13 @@ async function look(lang, motion, size) {
         if (r.moves) bad.push(`moves ${r.moves} times in ${r.looks} looks: ${r.boxes.join(', ')}`)
         if (r.also.length < 3) bad.push(`not everything was seen: ${r.also.join(' | ')}`)
         if (slow && !r.also.includes('.ui-entry__skip')) bad.push('the way in without waiting was not offered')
+        else if (slow) {
+          // pressed, it says that one goes in soon, and still nothing moves
+          await p.click('.ui-entry__skip')
+          const after = await watch(p, '.ui-entry__title', 1500)
+          if (!(await p.evaluate(() => !!document.querySelector('.ui-entry__wait[role=status]') && !document.querySelector('.ui-entry__skip')))) bad.push('the way in without waiting does not answer')
+          if (after.lost || after.moves || after.at.some((v, k) => Math.abs(v - r.at[k]) > 0.5)) bad.push('moves when it is pressed')
+        }
       }
       tell(`${lang} ${size.join('x')} ${how} loading`, bad, r)
     } else {

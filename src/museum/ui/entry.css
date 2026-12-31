@@ -588,7 +588,7 @@
 .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__actions { gap: 8px; }
 .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__actions .ui-btn { min-height: 44px; }
 /* a mouse needs no button as tall as a finger does */
-@media (pointer: fine) {
+@media not all and (any-pointer: coarse) {
   .ui-entry:is([data-tight='2'], [data-tight='3']) .ui-entry__sooner { min-height: 36px; }
 }
 /* how to move is said again in the hall */

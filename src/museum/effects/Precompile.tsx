@@ -488,7 +488,8 @@ export function Precompile() {
           }
           performance.mark('museum-drawn')
           // with post-processing alone (High, Ultra): there it is proven; on Medium it took 6 s without a graphics chip, and nothing was seen to be won
-          if (after.current) await rehearse(gl, scene, camera, after.current, () => cancelled)
+          // and before the visit alone: who only chose another quality stands in a room, no flight over the house follows, and it took 12 s more on a Mac
+          if (after.current && useMuseum.getState().phase !== 'entered') await rehearse(gl, scene, camera, after.current, () => cancelled)
           if (cancelled) return
           performance.mark('museum-prepared')
           requestShadowRefresh()
