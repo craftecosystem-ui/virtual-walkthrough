@@ -106,9 +106,9 @@ jobs:
           for p in 3201 3202; do for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:$p/ && break; sleep 1; done; done
           cd after
           [ $TIER = medium ] && FEW= PROFILE=1 NAME=profile node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1
-          NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1
+          LIMIT=1000 NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1
           NAME=main node scripts/look/way-in.mjs http://localhost:3201 $TIER 0 1
-          NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1
+          LIMIT=1000 NAME=branch node scripts/look/way-in.mjs http://localhost:3202 $TIER 0 1
         env:
           STATIC: '1'
           WARP: '1'

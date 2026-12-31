@@ -207,6 +207,8 @@ export function Precompile() {
       }
       await sleep(300) // let Suspense commits and canvas typography settle
       if (cancelled) return
+      // for scripts/look/way-in.mjs: from here to the door the opening screen has to stay lively
+      performance.mark('museum-prepares')
       const target = standIn(composer)
       try {
         if (isWebGPU()) await withZonesVisible(null, () => gl.compileAsync(scene, get().camera))

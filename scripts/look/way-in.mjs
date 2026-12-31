@@ -114,6 +114,12 @@ async function visit(round) {
     console.log(`round ${round}: "Enter" after ${ready.toFixed(1)} s; the last picture or model of the opening after ${r.last.toFixed(1)} s, ${r.missing} still missing at the door`)
     for (const [k, v] of Object.entries(kinds)) console.log(`   ${k.padEnd(15)} ${String(v.n).padStart(4)} files ${mb(v.size).padStart(6)} MB, from ${v.first.toFixed(1)} s, the last after ${v.last.toFixed(1)} s${v.open ? `, ${v.open} not finished` : ''}${v.elsewhere ? `, ${v.elsewhere} from another host` : ''}`)
     r.haltBefore = await page.evaluate(() => Math.max(0, ...window.__long.map((l) => l[1])))
+    // while the museum makes itself ready and draws its first pictures, the opening screen has to stay lively (still.mjs holds all that back)
+    r.preparing = await page.evaluate((until) => {
+      const from = performance.getEntriesByName('museum-prepares').at(-1)?.startTime
+      return from === undefined ? null : Math.max(0, ...window.__long.filter((l) => l[0] + l[1] > from && l[0] < until).map((l) => l[1]))
+    }, ready * 1000)
+    if (r.preparing !== null) console.log(`   halt at the opening screen while it is made ready: ${Math.round(r.preparing)} ms at the longest`)
     const programs = () => page.evaluate(() => (window.__museum.gl?.info.programs ?? []).map((p) => [p.id, p.name, p.cacheKey]))
     const prepared = await page.evaluate(() => window.__ready ?? [])
     const chip = await page.evaluate(() => { const g = window.__museum.gl.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'); return e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'unknown' })
@@ -162,8 +168,14 @@ async function visit(round) {
     door.close()
   }
 }
+/** LIMIT=1000: so many milliseconds the opening screen may stand still while the museum is made ready. */
+const LIMIT = Number(process.env.LIMIT) || Infinity
 const all = []
 for (let k = 1; k <= +rounds; k++) all.push(await visit(k))
+if (all.some((r) => LIMIT < Infinity && !(r.preparing !== null && r.preparing <= LIMIT))) {
+  console.log(`WRONG the opening screen stood still for more than ${LIMIT} ms while the museum was made ready, or nothing says when that began`)
+  process.exitCode = 1
+}
 const middle = (f) => all.map(f).sort((a, b) => a - b)[all.length >> 1]
 const total = (r) => Object.values(r.took).reduce((a, b) => a + b, 0)
 const row = `| ${process.env.NAME ?? base} | ${tier} | ${line} | ${middle((r) => r.ready).toFixed(1)} s | ${middle((r) => r.last).toFixed(1)} s | ${middle((r) => r.missing)} | ${middle((r) => r.full).toFixed(2)} s | ${Math.round(middle((r) => r.haltBefore))} / ${Math.round(middle((r) => r.haltAfter))} ms | ${mb(middle(total))} MB |`
