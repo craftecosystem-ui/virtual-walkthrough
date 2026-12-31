@@ -229,11 +229,17 @@ class Ahead {
     this.under = under
     const pause = breather()
     const fresh = new Map<Drawable, string>()
+    const now = new Set<string>()
     scene.traverse((o) => {
       if (!isDrawable(o)) return
       const key = `${o.receiveShadow}${(o as THREE.InstancedMesh).isInstancedMesh}${!!(o as THREE.InstancedMesh).instanceColor}${Object.keys((o.geometry as THREE.BufferGeometry | undefined)?.attributes ?? {})}`
       let first = false
-      for (const m of materialsOf(o)) if (!this.asked.has(`${m.uuid}|${m.version}|${key}`)) first = true
+      for (const m of materialsOf(o)) {
+        const kind = `${m.uuid}|${m.version}|${key}`
+        if (this.asked.has(kind) || now.has(kind)) continue
+        now.add(kind)
+        first = true
+      }
       if (first) fresh.set(o, key)
     })
     for (const [o, key] of fresh) {
