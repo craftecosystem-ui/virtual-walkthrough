@@ -377,6 +377,9 @@ npm run test:visual -- http://localhost:3000
 | `scripts/look/store.mjs <address> <answers, refuse, hang, missing, cut>` | the museum opens whole whatever becomes of its store: pictures, models, films that play and jump, one copy kept, nothing asked for twice. The copies are counted after the second visit: on the first one the service worker may come after the files were asked for, and only the browser's own store has them then |
 | `scripts/look/line.sh <Mbit/s> <address> <quality>` | Linux: a browser in a network of its own whose line the kernel holds back: seconds to "Enter" and to the last file, bytes over the line, files asked for twice |
 | `scripts/look/same.mjs <before> <after>` | the rooms' pictures of `way-in.mjs`, before against after, and before against itself for what two visits differ anyway |
+| `scripts/look/table.mjs <dir>` | the rounds of `way-in.mjs` (`FIGURES=…/figures.jsonl`) in one table, however many machines they were measured on; `PLACES=atrium,theatre` keeps a round to some rooms |
+| `scripts/look/fade.mjs <address> <quality>` | two works that arrive on a wall after "Enter without waiting", at set moments of their fade: whether work and label come evenly and together, and the board does not show through the cloth. Needs a graphics chip |
+| `scripts/look/lost-work.mjs <address>` | a work whose model cannot be had: nothing stands in its place, and a click there still opens its panel |
 | `gallery-fresh.mjs` | what curators publish shows on the gallery page within five minutes |
 | `test:visual` | screenshots against `tests/visual/baseline` ([tests/visual/README.md](../tests/visual/README.md)) |
 
