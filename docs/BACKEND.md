@@ -354,7 +354,7 @@ The site's own host brings a visitor in India 12 to 23 Mbit/s of a line of 70 to
 `public/artworks`, the models in `public/models/opt` and `public/models/team` and the films in `public/videos` are sent to the bucket too, 283 files
 and 187 MB, and the museum asks there first (`src/museum/utils/store.ts`). They stay in the deployment: a visitor whom the store refuses, or to whom it
 sends nothing, gets the same file from the site, and so does the rest of the visit for 5 minutes. On a slow line silence is no proof of that:
-after 5 seconds without a byte of any file or film the page asks for a single byte, and only if that does not come within 8 seconds either is
+after 3 seconds without a byte of any file or film the page asks for a single byte, and only if that does not come within 8 seconds either is
 the store away. A download that is on its way is never begun again elsewhere meanwhile. On a slow line (under
 8 Mbit/s, by how the page's own code came) eight files are asked for at a time; on a quick one all at once. A file the store lacks, one that breaks off, or one that is stuck for a minute comes from the site alone; three that break off in
 a row count as a store that is away. `scripts/look/line.sh` tries it with the real page on a line of 3 Mbit/s.

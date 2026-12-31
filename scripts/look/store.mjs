@@ -48,6 +48,8 @@ try {
     check(count(door.asked.store, works) > 40 && count(door.asked.store, models) > 10, `${count(door.asked.store, works)} pictures and ${count(door.asked.store, models)} models came from the store`)
     check(!count(door.asked.site, works) && !count(door.asked.site, models), 'and none of them from the site')
   } else {
+    // the door opens after 40 seconds at the latest; what is still on its way comes behind it
+    for (let k = 0; k < 60 && !(count(door.asked.site, works) > 40 && count(door.asked.site, models) > 10); k++) await sleep(1000)
     check(count(door.asked.site, works) > 40 && count(door.asked.site, models) > 10, `${count(door.asked.site, works)} pictures and ${count(door.asked.site, models)} models came from the site`)
     if (how === 'missing') check(count(door.asked.store, works) > 40, 'a file that is not there keeps nobody from asking for the next')
   }

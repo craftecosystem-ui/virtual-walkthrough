@@ -106,29 +106,35 @@ async function built(gl: THREE.WebGLRenderer, waiting: Set<THREE.Material>, canc
 
 /** The programs of what is done to the finished picture (PostFX.tsx): they hang on no piece of the scene. The last pass draws onto the canvas. */
 async function buildPasses(gl: THREE.WebGLRenderer, target: THREE.WebGLRenderTarget, cancelled: () => boolean) {
-  const passes = after.current?.passes ?? []
-  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
+  if (!after.current) return true
+  // which attributes a shape has is part of a program: the passes draw a triangle without normals
+  const sheet = new THREE.Mesh(new THREE.BufferGeometry())
+  sheet.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3))
+  sheet.geometry.setAttribute('uv', new THREE.BufferAttribute(new Float32Array([0, 0, 2, 0, 0, 2]), 2))
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+  const onCanvas = new Set<THREE.Material>()
+  for (const pass of after.current.passes) if (pass.renderToScreen && pass.fullscreenMaterial) onCanvas.add(pass.fullscreenMaterial)
+  // passes keep others inside them, some within an effect
+  const found = new Set<THREE.Material>()
+  const seen = new Set<unknown>([gl])
+  const look = (v: unknown, deep: number) => {
+    if (!v || typeof v !== 'object' || seen.has(v)) return
+    seen.add(v)
+    if ((v as THREE.Material).isMaterial) return void found.add(v as THREE.Material)
+    // the museum's own scene hangs on some passes too, and the page
+    if (!deep || (v as THREE.Scene).isScene || (v as THREE.Camera).isCamera || (v as THREE.Texture).isTexture || v instanceof Node) return
+    if (v instanceof Set || v instanceof Map) for (const w of v.values()) look(w, deep - 1)
+    else for (const [name, w] of Object.entries(v)) if (!name.startsWith('__')) look(w, deep - 1)
+  }
+  look(after.current, 9)
   const waiting = new Set<THREE.Material>()
   const pause = breather()
-  for (const pass of passes) {
-    const found = new Set<THREE.Material>()
-    const seen = new Set<unknown>()
-    const look = (v: unknown, deep: number) => {
-      if (!v || typeof v !== 'object' || seen.has(v)) return
-      seen.add(v)
-      if ((v as THREE.Material).isMaterial) found.add(v as THREE.Material)
-      // the museum's own scene and renderer hang on some passes too
-      else if (deep && !(v as THREE.Scene).isScene && !(v as THREE.Texture).isTexture && v !== gl) for (const w of v instanceof Set || v instanceof Map ? v.values() : Object.values(v)) look(w, deep - 1)
-    }
-    look(pass, 4)
-    for (const m of found) {
-      if (cancelled()) return false
-      sheet.material = m
-      bound(gl, pass.renderToScreen ? null : target, () => gl.compile(sheet, camera))
-      waiting.add(m)
-      await pause()
-    }
+  for (const m of found) {
+    if (cancelled()) return false
+    sheet.material = m
+    bound(gl, onCanvas.has(m) ? null : target, () => gl.compile(sheet, camera))
+    waiting.add(m)
+    await pause()
   }
   sheet.geometry.dispose()
   return built(gl, waiting, cancelled)
@@ -163,10 +169,14 @@ function drawOnce(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
         culled.push(o)
       }
     })
+    // a corner of the canvas is enough: it is the programs that count
+    const view = gl.getViewport(new THREE.Vector4())
+    if (!target) gl.setViewport(0, 0, 16, 16)
     try {
       gl.shadowMap.needsUpdate = true
       bound(gl, target, () => gl.render(scene, camera))
     } finally {
+      if (!target) gl.setViewport(view)
       for (const [o, mask] of masks) o.layers.mask = mask
       for (const o of culled) o.frustumCulled = true
     }

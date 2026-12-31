@@ -11,7 +11,7 @@ export const LARGE = /^\/(?:artworks\/[\w.-]+\.(?:webp|jpg)|models\/(?:opt\/cc0|
 /** So long nothing more is asked of a store that is away, in milliseconds. */
 const REST = 300_000
 /** Without a byte from the store for so many milliseconds, of all that was asked for there, it is asked whether it is still there. */
-export const PATIENCE = 5000
+export const PATIENCE = 3000
 /** So long it may take to say so. On a slow line the answer waits behind what is on its way. */
 const PROBE = 8000
 /** A download that brought nothing for so long, while others did or the store said it is there, is stuck, and is fetched from the site. */
