@@ -117,7 +117,8 @@ async function visit(round) {
     // while the museum makes itself ready and draws its first pictures, the opening screen has to stay lively (still.mjs holds all that back)
     r.preparing = await page.evaluate((until) => {
       const from = performance.getEntriesByName('museum-prepares').at(-1)?.startTime
-      return from === undefined ? null : Math.max(0, ...window.__long.filter((l) => l[0] + l[1] > from && l[0] < until).map((l) => l[1]))
+      // a door that opened before all was ready says nothing about it
+      return from === undefined || from > until || !window.__ready ? null : Math.max(0, ...window.__long.filter((l) => l[0] + l[1] > from && l[0] < until).map((l) => l[1]))
     }, ready * 1000)
     if (r.preparing !== null) console.log(`   halt at the opening screen while it is made ready: ${Math.round(r.preparing)} ms at the longest`)
     const programs = () => page.evaluate(() => (window.__museum.gl?.info.programs ?? []).map((p) => [p.id, p.name, p.cacheKey]))
@@ -173,7 +174,7 @@ const LIMIT = Number(process.env.LIMIT) || Infinity
 const all = []
 for (let k = 1; k <= +rounds; k++) all.push(await visit(k))
 if (all.some((r) => LIMIT < Infinity && !(r.preparing !== null && r.preparing <= LIMIT))) {
-  console.log(`WRONG the opening screen stood still for more than ${LIMIT} ms while the museum was made ready, or nothing says when that began`)
+  console.log(`WRONG the opening screen stood still for more than ${LIMIT} ms while the museum was made ready, or the door opened before that was done`)
   process.exitCode = 1
 }
 const middle = (f) => all.map(f).sort((a, b) => a - b)[all.length >> 1]
