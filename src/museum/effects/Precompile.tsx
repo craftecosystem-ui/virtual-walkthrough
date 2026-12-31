@@ -320,6 +320,38 @@ function drawOnce(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Cam
   })
 }
 
+/** Waits until the card has done what it was asked for so far, without holding the page up; not for ever. */
+async function cardIsDone(gl: THREE.WebGLRenderer) {
+  const c = gl.getContext() as WebGL2RenderingContext
+  const sign = c.fenceSync(c.SYNC_GPU_COMMANDS_COMPLETE, 0)
+  if (!sign) return
+  c.flush()
+  const until = performance.now() + 4000
+  while (c.getSyncParameter(sign, c.SYNC_STATUS) !== c.SIGNALED && performance.now() < until && !c.isContextLost()) await sleep(8)
+  c.deleteSync(sign)
+}
+
+/**
+ * The first real pictures, behind the opening screen. The flight begins high above, with every room in sight: hundreds of shapes went to the card
+ * in its first picture, which it then drew at full size for the first time, and all stood still. So every piece is drawn into the very buffer of
+ * the pictures, some at a time, and then the whole picture once.
+ */
+async function rehearse(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, cancelled: () => boolean) {
+  const pieces: Drawable[] = []
+  withZonesVisible(null, () => scene.traverseVisible((o) => void (isDrawable(o) && pieces.push(o))))
+  const buffer = after.current?.inputBuffer ?? null
+  for (let k = 0; k < pieces.length; k += 100) {
+    if (cancelled()) return
+    drawOnce(gl, scene, camera, buffer, new Set(pieces.slice(k, k + 100)))
+    preparation.steps++
+    await cardIsDone(gl)
+  }
+  if (cancelled()) return
+  gl.shadowMap.needsUpdate = true
+  withZonesVisible(null, () => (after.current ? after.current.render(0) : gl.render(scene, camera)))
+  await cardIsDone(gl)
+}
+
 /** The same for a piece that comes in after the door was opened: its pictures, its programs, and drawn once. */
 export async function makeReady(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, piece: THREE.Object3D, cancelled: () => boolean) {
   const target = standIn(!!after.current)
@@ -452,6 +484,9 @@ export function Precompile() {
           } finally {
             scene.remove(sheet)
           }
+          performance.mark('museum-drawn')
+          await rehearse(gl, scene, camera, () => cancelled)
+          if (cancelled) return
           performance.mark('museum-prepared')
           requestShadowRefresh()
         }
