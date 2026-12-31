@@ -38,7 +38,7 @@ try {
     a = await has()
     ok(!a.panel && a.body, `closed: the keys belong to the walk again (focus on ${a.on})`)
   }
-  await page.focus('.ui-map__zone')
+  await page.evaluate(() => document.querySelector('.ui-map__zone').focus())
   const room = (await has()).on
   await page.keyboard.press('e')
   await sleep(700)

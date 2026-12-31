@@ -186,7 +186,7 @@ export function InfoPanel() {
   const [imgFailed, setImgFailed] = useState<string | null>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
   /** What had the focus before the panel opened. */
-  const before = useRef<HTMLElement | null>(null)
+  const before = useRef<HTMLElement | SVGElement | null>(null)
   const closeRef = useRef<HTMLButtonElement>(null)
   const rootRef = useRef<HTMLElement>(null)
 
@@ -223,7 +223,7 @@ export function InfoPanel() {
     opened.byKey = false
     const a = document.activeElement
     if (!byKey && nothingFocused()) return
-    if (a instanceof HTMLElement && !nothingFocused() && !rootRef.current?.contains(a)) before.current = a
+    if ((a instanceof HTMLElement || a instanceof SVGElement) && !nothingFocused() && !rootRef.current?.contains(a)) before.current = a
     closeRef.current?.focus({ preventScroll: true })
   }, [open, shown])
 

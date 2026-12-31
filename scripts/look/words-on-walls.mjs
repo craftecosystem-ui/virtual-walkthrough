@@ -9,6 +9,8 @@ import { blind } from './store-blind.mjs'
 const [base, out = 'out/walls'] = process.argv.slice(2)
 fs.mkdirSync(out, { recursive: true })
 const ids = [...fs.readFileSync('src/museum/i18n/languages.ts', 'utf8').matchAll(/\{ id: '(\w+)'/g)].map((m) => m[1])
+// against the English all others are measured
+ids.sort((a, b) => (b === 'en') - (a === 'en'))
 const browser = await open(['--mute-audio', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 let bad = 0
 const english = {}
@@ -57,13 +59,14 @@ async function look(lang) {
     fs.writeFileSync(`${out}/${r.name}-${lang}.png`, Buffer.from(png.split(',')[1], 'base64'))
     if (lang === 'en') english[r.name] = r
     const e = english[r.name]
-    const ok = r.lines > 1 && r.wide <= e.wide * 1.12 && r.px >= e.px * (r.name === 'title-wall' ? 0.95 : 0.7) && r.low <= 1
+    const ok = r.lines > 1 && r.wide <= (/^info/.test(r.name) ? 0.87 : e.wide * 1.12) && r.px >= e.px * (r.name === 'title-wall' ? 0.95 : 0.8) && r.low <= 1
     if (!ok) bad++
     console.log(`${ok ? 'ok   ' : 'WRONG'} ${lang.padEnd(3)} ${r.name}: ${r.lines} lines, the widest ${(100 * r.wide).toFixed(0)} % of the sheet (English ${(100 * e.wide).toFixed(0)}), letters ${((100 * r.px) / e.px).toFixed(0)} % of the English size, the last line at ${(100 * r.low).toFixed(0)} % of the height`)
   }
 }
 try {
-  for (const lang of ids) await look(lang)
+  await look(ids.shift())
+  await Promise.all([0, 1, 2].map(async () => { while (ids.length) await look(ids.shift()) }))
 } finally {
   await browser.close()
 }

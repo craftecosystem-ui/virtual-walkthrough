@@ -47,7 +47,8 @@ export function useFocusTrap(ref: RefObject<HTMLElement | null>, open: boolean, 
     if (!open) return
     const root = ref.current
     if (!root) return
-    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    // a room on the map is no HTMLElement
+    const previous = document.activeElement instanceof HTMLElement || document.activeElement instanceof SVGElement ? document.activeElement : null
 
     if (optsRef.current.autoFocus !== false && !root.contains(document.activeElement)) {
       const first = focusables(root)[0]

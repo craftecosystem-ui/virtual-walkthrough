@@ -282,13 +282,14 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   let bodySize = 0.034 * u
   let bodyLines: string[]
   setFont(ctx, 400, m(bodySize), SANS)
-  const bodyW = Math.min(m(innerW), measureWidthForChars(ctx, 52))
-  // a language that needs more room is set smaller in a column as wide, never cut short
+  let bodyW = Math.min(m(innerW), measureWidthForChars(ctx, 52))
+  // a language that needs more room gets a wider column, and only then smaller letters; never cut short
   for (;;) {
     setFont(ctx, 400, m(bodySize), SANS)
     bodyLines = wrap(ctx, loc(cfg, 'body', lang) ?? cfg.body, bodyW)
     if (lang === 'en' || y + (bodyLines.length - 1) * bodySize * 1.6 <= maxY || bodySize < 0.016 * u) break
-    bodySize *= 0.95
+    if (bodyW < m(innerW)) bodyW = Math.min(m(innerW), bodyW * 1.08)
+    else bodySize *= 0.95
   }
   const bodyLH = bodySize * 1.6
   for (const l of bodyLines) {
