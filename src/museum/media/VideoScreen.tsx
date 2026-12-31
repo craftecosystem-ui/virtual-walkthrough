@@ -34,7 +34,7 @@ import { VR_MODE } from '../utils/vr'
 import { inverseDistanceGain, isAudioUnsupported, onAudioUnlock, onUserGesture, setVideoAudibility } from './audioEngine'
 import { FilmCards } from './FilmCards'
 import { filmFile } from './filmWords'
-import { filmFrom } from '../utils/store'
+import { filmFrom, store as files } from '../utils/store'
 import { curveRadius, DEFAULT_ASPECT, MASK, screenDepth, screenPlacement } from './screenMath'
 import { routeVideoAudio, type VideoAudioRoute } from './videoAudio'
 import { wasDrag } from '../navigation/tap'
@@ -64,8 +64,16 @@ interface Media {
 const media = new Map<string, Media>()
 
 useMuseum.subscribe((s, was) => {
-  if (was.phase === 'loading' && s.phase !== 'loading') for (const m of media.values()) if (m.el) m.el.preload = 'metadata'
+  if (was.phase === 'loading' && s.phase !== 'loading') for (const m of media.values()) if (m.el) begin(m.el)
 })
+/** Fetches a film's beginning, on a slow line behind everything else. One the visitor stands before or starts does not wait: play() fetches at once. */
+function begin(el: HTMLVideoElement) {
+  void files.after().then((giveBack) => {
+    if (el.networkState !== 2 && el.readyState === 0 && !el.error) for (const e of ['suspend', 'loadeddata', 'emptied', 'error', 'playing']) el.addEventListener(e, giveBack, { once: true })
+    else giveBack()
+    el.preload = 'metadata'
+  })
+}
 
 function notify(m: Media) {
   for (const l of m.listeners) l()
@@ -91,7 +99,7 @@ function getMedia(cfg: VideoConfig): Media {
     el.setAttribute('muted', '')
     el.loop = cfg.loop
     // the films' beginnings (10 MB) would take the line from the pictures and models the opening screen waits for
-    el.preload = useMuseum.getState().phase === 'loading' ? 'none' : 'metadata'
+    el.preload = 'none'
     el.disablePictureInPicture = true
     el.addEventListener('loadedmetadata', () => {
       if (el.videoWidth > 0 && el.videoHeight > 0) m.aspect = el.videoWidth / el.videoHeight
@@ -122,6 +130,7 @@ function getMedia(cfg: VideoConfig): Media {
       notify(m)
     })
     const toSite = filmFrom(el, filmFile(cfg.src))
+    if (useMuseum.getState().phase !== 'loading') begin(el)
     m.el = el
     const tex = new THREE.VideoTexture(el)
     tex.colorSpace = THREE.SRGBColorSpace

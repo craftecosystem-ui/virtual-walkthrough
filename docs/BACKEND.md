@@ -356,7 +356,7 @@ and 187 MB, and the museum asks there first (`src/museum/utils/store.ts`). They 
 sends nothing, gets the same file from the site, and so does the rest of the visit for 5 minutes. On a slow line silence is no proof of that:
 after 3 seconds without a byte of any file or film the page asks for a single byte, and only if that does not come within 8 seconds either is
 the store away. A download that is on its way is never begun again elsewhere meanwhile. On a slow line (under
-8 Mbit/s, by how the page's own code came) eight files are asked for at a time, and until the museum is there up to 24, since a page that stands still while its rooms are set up hands on no place; on a quick one all at once. A file the store lacks, one that breaks off, or one that is stuck for a minute comes from the site alone; three that break off in
+8 Mbit/s, by how the page's own code came) eight files are asked for at a time, and until the museum is there up to 24, since a page that stands still while its rooms are set up hands on no place; on a quick one all at once. A file the store lacks, one that breaks off, or one that is stuck (a minute without a byte from the store at all, or three without one of its own) comes from the site alone; three that break off in
 a row count as a store that is away. `scripts/look/line.sh` tries it with the real page on a line of 3 Mbit/s.
 Code, fonts, icons, sounds and the pictures of the home page always come from the site.
 

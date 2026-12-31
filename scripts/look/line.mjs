@@ -19,7 +19,8 @@ try {
   cdp.on('Network.requestWillBeSent', (e) => {
     const m = LARGE.exec(e.request.url)
     if (!m || e.request.headers.range === 'bytes=0-0' || e.request.headers.Range === 'bytes=0-0') return
-    files.set(e.requestId, { name: m[1], host: new URL(e.request.url).host, film: m[1].startsWith('videos/'), open: true })
+    files.set(e.requestId, { name: m[1], host: new URL(e.request.url).host, film: m[1].startsWith('videos/') && !m[1].endsWith('.jpg'), open: true })
+    if (m[1].startsWith('videos/') && !m[1].endsWith('.jpg')) return
     first ||= Date.now()
     last = Date.now()
   })
@@ -59,6 +60,9 @@ try {
   // really ready: the last picture or model is there, and the programs are made
   await page.waitForFunction(() => window.__made, { timeout: 300000, polling: 500 }).catch(() => {})
   const made = (await page.evaluate(() => window.__made)) ?? NaN
+  const all = mb()
+  // the films begin behind the pictures; one that was given up would go to the other host a minute later
+  await sleep(Math.max(0, 90000 - (Date.now() - t - enter * 1000)))
   const ready = Math.max((last - t) / 1000, made)
   clearInterval(clock)
   const l = [...files.values()].filter((f) => !f.film)
@@ -80,12 +84,12 @@ try {
   console.log(`   idle from the first picture or model asked for to the last one there: ${idle.toFixed(1)} s in all, ${longest.toFixed(1)} s at a stretch (from ${from.toFixed(1)} s)`)
   console.log(`   the page stood still: ${halts.map(([s, d]) => `${s} s for ${d} s`).join(', ')}`)
   const times = new Map()
-  for (const f of l) times.set(f.name, [...(times.get(f.name) ?? []), f.host])
+  for (const f of files.values()) times.set(f.name, [...(times.get(f.name) ?? []), f.host])
   const twice = [...times].filter(([, h]) => new Set(h).size > 1)
   const left = l.filter((f) => f.open).length
   const hosts = {}
-  for (const f of l) hosts[f.host] = (hosts[f.host] ?? 0) + 1
-  const row = `| ${process.env.NAME || base} | ${tier} | ${enter.toFixed(1)} s | ${atDoor} MB | ${openAtDoor} | ${((last - t) / 1000).toFixed(1)} s | ${made.toFixed(1)} s | ${ready.toFixed(1)} s | ${mb()} MB | ${times.size} | ${twice.length} | ${left} | ${idle.toFixed(1)} s |`
+  for (const f of files.values()) hosts[f.host] = (hosts[f.host] ?? 0) + 1
+  const row = `| ${process.env.NAME || base} | ${tier} | ${enter.toFixed(1)} s | ${atDoor} MB | ${openAtDoor} | ${((last - t) / 1000).toFixed(1)} s | ${made.toFixed(1)} s | ${ready.toFixed(1)} s | ${all} MB | ${times.size} | ${twice.length} | ${left} | ${idle.toFixed(1)} s |`
   console.log(`   asked: ${JSON.stringify(hosts)}; at two hosts: ${twice.slice(0, 5).map(([n]) => n).join(', ')}; broken off: ${off.length} ${off.slice(0, 4).join(' | ')}`)
   const head = '| what | quality | "Enter" | over the line by then | still on their way | last picture or model | programs made | really ready | over the line | files | at two hosts | never came | line idle |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n'
   console.log(head + row)

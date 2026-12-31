@@ -14,8 +14,10 @@ const REST = 300_000
 export const PATIENCE = 3000
 /** So long it may take to say so. On a slow line the answer waits behind what is on its way. */
 const PROBE = 8000
-/** A download that brought nothing for so long, while others did or the store said it is there, is stuck, and is fetched from the site. */
+/** Nothing at all came from the store for so long although it says that it is there: what was asked for is stuck, and is fetched from the site. */
 export const STUCK = 60_000
+/** The same for one download while others arrive. On a slow line it only waits for its turn, but no turn takes so long. */
+export const ALONE = 180_000
 /** So many downloads that broke off, one after another and none whole in between, and the store counts as away. */
 const BROKEN = 3
 /** So many files at a time on a slow line, where each of forty would wait half a minute for its first byte. On a quick one all are asked
@@ -63,6 +65,8 @@ export class Store {
   private places: [number, number] | null
   private opened = false
   private queue: (() => void)[] = []
+  /** Films: they wait until nothing else is on its way. */
+  private behind: (() => void)[] = []
   constructor(at: string, now: () => number = () => performance.now(), get: typeof fetch = (...a) => fetch(...a), places: [number, number] | null = null) {
     this.places = places
     this.at = at
@@ -83,7 +87,27 @@ export class Store {
     return () => {
       const next = this.running <= this.places![+this.opened] ? this.queue.shift() : undefined
       if (next) next()
-      else this.running--
+      else this.free()
+    }
+  }
+  private free() {
+    if (--this.running || !this.behind.length) return
+    this.running++
+    this.behind.shift()!()
+  }
+  /** Waits, on a slow line, until nothing else is on its way: for the beginnings of films nobody looks at yet, one after another. The answer gives the line back. */
+  async after(): Promise<() => void> {
+    this.places ??= atOnce()
+    if (this.running && this.places[1] !== Infinity) await new Promise<void>((go) => this.behind.push(go))
+    else this.running++
+    let mine = true
+    return () => {
+      if (!mine) return
+      mine = false
+      // a file that came meanwhile may wait for this place
+      const next = this.running <= this.places![+this.opened] ? this.queue.shift() : undefined
+      if (next) next()
+      else this.free()
     }
   }
   /** The files of the opening are there. */
@@ -138,12 +162,13 @@ export class Store {
   }
   /**
    * Listens for one download. `mute` is called when the store is away: nothing at all came from there for as long as one has patience, and it
-   * does not say that it is there either; or when this download alone is stuck. Counted in the page's own beats: while the page stood still
+   * does not say that it is there either; or when this download is stuck. Counted in the page's own beats: while the page stood still
    * nothing could be heard, and that is not the store's fault. `waits`: whether there is anything to wait for just now.
    */
   listen(at: string, mute: () => void, waits: () => boolean = () => true) {
     let quiet = 0
     let stuck = 0
+    let alone = 0
     let heard = this.heard
     let over = false
     const stop = () => {
@@ -152,10 +177,11 @@ export class Store {
     }
     const bell = setInterval(() => {
       const w = waits()
-      stuck = w ? stuck + BEAT : 0
+      alone = w ? alone + BEAT : 0
+      stuck = w && this.heard === heard ? stuck + BEAT : 0
       quiet = w && this.heard === heard ? quiet + BEAT : 0
       heard = this.heard
-      if (stuck > STUCK) {
+      if (stuck > STUCK || alone > ALONE) {
         stop()
         mute()
       } else if (quiet > PATIENCE) {
@@ -172,7 +198,7 @@ export class Store {
       stop,
       /** Something came of this download. */
       came: () => {
-        stuck = 0
+        stuck = alone = 0
         this.came()
       },
     }

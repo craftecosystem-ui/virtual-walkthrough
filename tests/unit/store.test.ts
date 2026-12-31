@@ -13,7 +13,7 @@ import { ARTWORKS } from '../../src/museum/config/artworks'
 import { VIDEOS } from '../../src/museum/config/videos'
 import { filmFile } from '../../src/museum/media/filmWords'
 import { askAgain } from '../../src/museum/utils/again'
-import { AT_ONCE, filmFrom, forOpening, fromStore, LARGE, lineSpeed, Store, STUCK } from '../../src/museum/utils/store'
+import { ALONE, AT_ONCE, filmFrom, forOpening, fromStore, LARGE, lineSpeed, Store, STUCK } from '../../src/museum/utils/store'
 
 const AT = 'https://store.example.org/hand-block/assets/0123456789ab'
 const HERE = 'https://museum.example.org'
@@ -146,6 +146,62 @@ test('a store that says nothing at all is given up, and so is one download that 
   await pass(t, STUCK + 1000)
   assert.equal(await stuck, null)
   assert.ok(well.of(PICTURE), 'the next is asked for there all the same')
+})
+test('a film behind busy room files stays with the store; when the store falls silent it goes to the site', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const s = new Store(AT, undefined, there)
+  const waiting = () => Object.assign(new EventTarget(), { src: '', readyState: 0, networkState: 2, paused: true, currentTime: 0 }) as unknown as HTMLVideoElement
+  const film = waiting()
+  filmFrom(film, '/videos/welcome-film.webm', s)
+  for (let k = 0; k < 100_000; k += 2000) {
+    s.came()
+    await pass(t, 2000)
+  }
+  assert.equal(film.src, `${AT}/videos/welcome-film.webm`)
+  await pass(t, STUCK + 2000)
+  assert.equal(film.src, '/videos/welcome-film.webm', 'the store says that it is there, and sends nothing')
+  const dead = new Store(AT, undefined, refuses)
+  const other = waiting()
+  filmFrom(other, '/videos/welcome-film.webm', dead)
+  await pass(t, 5000)
+  assert.equal(other.src, '/videos/welcome-film.webm')
+})
+test('one download nothing comes of, while others arrive, is not waited for without end', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] })
+  const s = new Store(AT, undefined, there)
+  let got: unknown = 'waits'
+  void fromStore(PICTURE, s, () => new Promise<never>(() => {})).then((f) => (got = f))
+  for (let k = 0; k < ALONE; k += 2000) {
+    assert.equal(got, 'waits')
+    s.came()
+    await pass(t, 2000)
+  }
+  await pass(t, 1000)
+  assert.equal(got, null)
+})
+test('on a slow line the films nobody looks at begin behind everything else, one after another; on a quick one at once', async () => {
+  const s = new Store(AT, undefined, there, [2, 1])
+  const got: string[] = []
+  const back: Record<string, () => void> = {}
+  const ask = (name: string, how: Promise<() => void>) => void how.then((b) => { got.push(name); back[name] = b })
+  ask('a', s.place())
+  ask('b', s.place())
+  ask('film 1', s.after())
+  ask('film 2', s.after())
+  ask('c', s.place())
+  await settle()
+  assert.deepEqual(got, ['a', 'b'])
+  for (const [name, next] of [['a', 'c'], ['b', ''], ['c', 'film 1'], ['film 1', 'film 2'], ['film 2', '']]) {
+    const n = got.length
+    back[name]()
+    if (name === 'film 1') back[name]()
+    await settle()
+    assert.deepEqual(got.slice(n), next ? [next] : [], `after ${name}`)
+  }
+  const quick = new Store(AT, undefined, there, [Infinity, Infinity])
+  for (const n of ['x', 'y', 'z']) ask(n, n === 'x' ? quick.place() : quick.after())
+  await settle()
+  assert.deepEqual(got.slice(-3), ['x', 'y', 'z'])
 })
 test('a loader takes the file from the store, else from the site, and the opening screen counts it until it is there', async () => {
   const was = globalThis.fetch
