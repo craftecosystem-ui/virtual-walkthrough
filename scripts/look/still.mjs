@@ -28,8 +28,8 @@ async function look(lang, motion) {
     p.on('request', (r) => (/\.(glb|bin)(\?|$)/.test(r.url()) ? undefined : r.continue())) // the models never arrive
     // the rooms behind the screen are not drawn while it is measured: without a graphics chip they would leave no time for anything else
     await p.evaluateOnNewDocument(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (f) => (window.__rest ? 0 : raf(f))
-      // nor made ready: the museum draws every program once, outside that loop (effects/Precompile.tsx)
-      for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements']) { const real = WebGL2RenderingContext.prototype[f]; WebGL2RenderingContext.prototype[f] = function (...a) { if (!window.__rest) real.apply(this, a) } } })
+      // nor made ready, which happens outside that loop (effects/Precompile.tsx); that the screen stays lively meanwhile is measured by way-in.mjs (LIMIT)
+      for (const f of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced', 'drawRangeElements', 'compileShader', 'linkProgram', 'texImage2D', 'texSubImage2D', 'generateMipmap']) { const real = WebGL2RenderingContext.prototype[f]; WebGL2RenderingContext.prototype[f] = function (...a) { if (!window.__rest) real.apply(this, a) } } })
     await p.goto(`${base}/gallery?quality=low&noanalytics&noarrival&lang=${lang}`, { waitUntil: 'domcontentloaded', timeout: 120000 }); await p.waitForSelector('.ui-entry__title', { timeout: 120000 })
     await p.waitForFunction(() => window.__museum?.store, { timeout: 120000, polling: 250 })
     await p.evaluate(() => {
