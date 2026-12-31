@@ -13,6 +13,8 @@ const wait = (ms) => new Promise((k) => setTimeout(k, ms))
 const b = await pp.launch({ executablePath: process.env.CHROME_PATH ?? (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), headless: true, protocolTimeout: 600000, args: ['--enable-unsafe-swiftshader', '--mute-audio', '--no-sandbox'] })
 /** Looks at it for so long, but at least fifteen times: a busy runner takes longer, that is no fault of the page. */
 const watch = (p, what, ms, till = 0) => p.evaluate(async ([what, ms, till]) => {
+  // what comes in with a movement of its own has arrived: on a busy runner a second of it takes several
+  await Promise.race([new Promise((k) => setTimeout(k, 20000)), Promise.all(document.querySelector('.ui-entry').getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})))])
   const seen = [], t = performance.now(), also = new Set()
   while (performance.now() - t < ms || performance.now() < till || seen.length < 15) {
     if (performance.now() - t > 120000) return { looks: seen.length, late: true, moves: 0, boxes: [], also: [], at: seen.at(-1) }
@@ -23,7 +25,8 @@ const watch = (p, what, ms, till = 0) => p.evaluate(async ([what, ms, till]) => 
     await new Promise((k) => setTimeout(k, 100))
   }
   const moves = seen.filter((q, n) => n && q.some((v, k) => Math.abs(v - seen[n - 1][k]) > 0.5)).length
-  return { looks: seen.length, moves, boxes: [...new Set(seen.map((q) => q.slice(2).map(Math.round).join('x')))].slice(0, 5), also: [...also], at: seen.at(-1) }
+  const k = seen.findIndex((q, n) => n && q.some((v, m) => Math.abs(v - seen[n - 1][m]) > 0.5)), first = k > 0 ? `, first from ${seen[k - 1].map((v) => v.toFixed(1)).join(' ')} to ${seen[k].map((v) => v.toFixed(1)).join(' ')} at look ${k + 1}` : ''
+  return { looks: seen.length, moves, first, boxes: [...new Set(seen.map((q) => q.slice(2).map(Math.round).join('x')))].slice(0, 5), also: [...also], at: seen.at(-1) }
 }, [what, ms, till])
 /** The page with its door held shut. `hold`: the works never come, as on a line that is very slow, and the way in without waiting is offered. */
 async function door(p, lang, motion, [width, height], hold) {
@@ -55,7 +58,7 @@ async function look(lang, motion, size) {
       if (r.lost) bad.push('not there')
       else {
         if (r.late) bad.push(`only ${r.looks} looks in two minutes`)
-        if (r.moves) bad.push(`moves ${r.moves} times in ${r.looks} looks: ${r.boxes.join(', ')}`)
+        if (r.moves) bad.push(`moves ${r.moves} times in ${r.looks} looks: ${r.boxes.join(', ')}${r.first}`)
         if (r.also.length < 3) bad.push(`not everything was seen: ${r.also.join(' | ')}`)
         if (slow && !r.also.includes('.ui-entry__skip')) bad.push('the way in without waiting was not offered')
         else if (slow) {
@@ -75,7 +78,7 @@ async function look(lang, motion, size) {
         if (r.lost) bad.push('not there')
         else {
           if (r.late) bad.push(`only ${r.looks} looks in two minutes`)
-          if (r.moves) bad.push(`moves ${r.moves} times in ${r.looks} looks: ${r.boxes.join(', ')}`)
+          if (r.moves) bad.push(`moves ${r.moves} times in ${r.looks} looks: ${r.boxes.join(', ')}${r.first}`)
           await p.evaluate(() => { window.__entered = false }); await p.mouse.click(r.at[0] + r.at[2] / 2, r.at[1] + r.at[3] / 2); await wait(300)
           if (!(await p.evaluate(() => window.__entered))) bad.push('one click does not enter')
           await p.mouse.move(2, 2)
