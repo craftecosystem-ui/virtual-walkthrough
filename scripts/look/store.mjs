@@ -56,7 +56,11 @@ try {
     return Promise.all(l.map(async (f) => {
       f.muted = true
       f.play().catch(() => {})
-      for (let k = 0; k < 100 && !(f.currentTime > 0.3); k++) await new Promise((ok) => setTimeout(ok, 200))
+      for (let k = 0; k < 100 && !(f.currentTime > 0.3); k++) {
+        // the museum pauses the films of rooms one is not in
+        if (f.paused) f.play().catch(() => {})
+        await new Promise((ok) => setTimeout(ok, 200))
+      }
       const plays = f.currentTime > 0.3
       f.currentTime = f.duration * 0.8
       await new Promise((ok) => { f.onseeked = ok; setTimeout(ok, 15000) })
@@ -80,7 +84,8 @@ try {
   await sleep(1000)
   const before = { store: door.asked.store.length, site: door.asked.site.length }
   console.log(`the third visit's door opens after ${(await visit()).toFixed(1)} s`)
-  const again = ['store', 'site'].flatMap((h) => door.asked[h].slice(before[h]).filter((u) => works.test(u) || models.test(u)).map((u) => `${h}: ${u}`))
+  // a store that failed is tried again on the next visit; what the site sent is kept
+  const again = (how === 'answers' ? ['store', 'site'] : ['site']).flatMap((h) => door.asked[h].slice(before[h]).filter((u) => works.test(u) || models.test(u)).map((u) => `${h}: ${u}`))
   check(!again.length, `the third visit asks for ${again.length} pictures and models again ${again.slice(0, 3).join(' ')}`)
 } finally {
   await browser.close()
