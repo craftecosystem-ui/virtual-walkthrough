@@ -35,6 +35,7 @@ import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { useAsyncTexture } from '../utils/useAsyncTexture'
 import { hangArtwork, tendArtworks } from './fullArtwork'
 import { loadArtworkTexture, type LoadedArtworkTexture } from './artworkTexture'
+import { softShadowGeometry, softShadowMaterial } from './softShadow'
 import { computeArtworkLayout, type ArtworkLayout } from './frameMath'
 import { wasDrag } from '../navigation/tap'
 
@@ -136,9 +137,26 @@ export function ArtworkFrame({ layout, frame, texture, full, hovered }: { layout
   )
 }
 
+/** Works and labels stand off the wall by a few centimetres, or millimetres; seen from the front that shows only by this. */
+function SoftShadow({ layout, depth, label }: { layout: ArtworkLayout; depth: number; label: { position: Vec3; size: number } | null }) {
+  const { w, h } = layout.outer
+  const [lx, ly, size] = label ? [label.position[0], label.position[1], label.size] : [0, 0, 0]
+  const geometry = useMemo(() => {
+    const soft = Math.min(0.09, Math.max(0.035, depth * 2))
+    return softShadowGeometry([
+      { x: 0, y: 0, w, h, soft, drop: soft * 0.45 },
+      ...(size ? [{ x: lx, y: ly, w: LABEL.w * size, h: LABEL.h * size, soft: 0.014, drop: 0.006 }] : []),
+    ])
+  }, [w, h, depth, lx, ly, size])
+  useEffect(() => () => geometry.dispose(), [geometry])
+  // a millimetre off the wall, whatever the work itself stands off it
+  return <mesh name="soft-shadow" geometry={geometry} material={softShadowMaterial()} position={[0, 0, 0.001 - MUSEUM.display.wallStandOff]} raycast={() => null} />
+}
+
+const LABEL = { w: 0.24, h: 0.144 }
+
 function WallLabel({ config, position, size }: { config: ArtworkConfig; position: Vec3; size: number }) {
-  const w = 0.2
-  const h = 0.12
+  const { w, h } = LABEL
   const lang = useLang()
   const tex = useAsyncTexture(
     () =>
@@ -251,8 +269,10 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
   const own = { ...workOf('artwork', config.id), room: SURFACES[config.placement.surface]?.zone }
   const side = setting('works', 'labelSide', own)
   const labelSize = setting('works', 'labelSize', own)
-  const labelOffset = layout.outer.w / 2 + 0.22 + 0.1 * (labelSize - 1)
+  const labelOffset = layout.outer.w / 2 + 0.12 + (LABEL.w / 2) * labelSize
   const labelPos: Vec3 = [side === 'left' ? -labelOffset : labelOffset, -Math.min(0.25, layout.outer.h / 2 - 0.1), 0.002]
+
+  const labelled = config.label !== false && side !== 'none'
 
   return (
     <group>
@@ -261,7 +281,8 @@ function ArtworkBody({ config, res }: { config: ArtworkConfig; res: LoadedArtwor
           <group onClick={onClick} onDoubleClick={onDoubleClick} onPointerOver={onOver} onPointerOut={onOut}>
             <ArtworkFrame layout={layout} frame={frame} texture={res.texture} full={full} hovered={hovered} />
           </group>
-          {config.label !== false && side !== 'none' && <WallLabel config={config} position={labelPos} size={labelSize} />}
+          {labelled && <WallLabel config={config} position={labelPos} size={labelSize} />}
+          <SoftShadow layout={layout} depth={layout.depth} label={labelled ? { position: labelPos, size: labelSize } : null} />
         </FadeIn>
       </group>
       {spot && <TrackSpot position={spot.mount} target={spot.target} intensity={spot.intensity} angle={spot.angle} works={[{ type: 'artworks', id: config.id }]} />}

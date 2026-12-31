@@ -16,8 +16,9 @@ const FIXED = process.env.STATIC ? '&static' : ''
 const ROOMS = {
   atrium: [0, 18.6, 0, 0],
   reception: [0, 5, 0, 0],
-  'gallery-a': [-6, -8, 270, 0],
-  'gallery-b': [6, -8, 90, 0],
+  'gallery-a': [-7.2, -4.5, 270, 0],
+  'gallery-b': [7.2, -11.4, 90, 0],
+  'gallery-c': [7.2, -4.5, 90, 0],
   'craft-court': [0, -26, 0, 0],
   'gallery-d': [-20, -14, 270, 0],
   theatre: [-13, 9, 270, 0],

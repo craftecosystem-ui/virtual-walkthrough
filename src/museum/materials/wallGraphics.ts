@@ -901,21 +901,22 @@ export async function createLabelTexture(lines: LabelLine[], widthM: number, hei
   const { ctx, m } = surface(widthM, heightM, 2400)
   const { from } = brush(ctx, lang)
   const SERIF = cutIn(lang), SANS = readIn(lang)
-  ctx.fillStyle = CARD
+  // light letters on the dark ink of the wall texts: a pale card was lost on the pale wall from three metres
+  ctx.fillStyle = INK
   ctx.fillRect(0, 0, m(widthM), m(heightM))
-  paperGrain(ctx, m(widthM), m(heightM), 91, CARD)
+  paperGrain(ctx, m(widthM), m(heightM), 91, INK)
 
   const pad = Math.min(widthM, heightM) * 0.13
   const innerW = widthM - pad * 2
   const styleOf = (st: LabelLine['style'], k: number) =>
     st === 'title'
-      ? { weight: 600, size: 0.0205 * k, family: SERIF, color: INK, lh: 1.18 * airy(lang), spacing: 0, before: 0, upper: false }
+      ? { weight: 600, size: 0.0205 * k, family: SERIF, color: CARD, lh: 1.18 * airy(lang), spacing: 0, before: 0, upper: false }
       : st === 'meta'
-        ? { weight: 500, size: 0.0085 * k, family: SANS, color: 'rgba(46, 42, 38, 0.62)', lh: 1.55, spacing: 0.12, before: 0.35, upper: true }
-        : { weight: 400, size: 0.0098 * k, family: SANS, color: INK, lh: 1.55, spacing: 0, before: 0.9, upper: false }
+        ? { weight: 500, size: 0.0085 * k, family: SANS, color: '#dfd3bd', lh: 1.55, spacing: 0.12, before: 0.35, upper: true }
+        : { weight: 400, size: 0.0098 * k, family: SANS, color: CARD, lh: 1.55, spacing: 0, before: 0.9, upper: false }
 
   // Fit: shrink until it fits the card height.
-  let k = Math.min(1.8, Math.max(0.7, widthM / 0.3))
+  let k = Math.min(1.8, Math.max(1.05, widthM / 0.3))
   type Laid = { text: string; x: number; y: number; st: ReturnType<typeof styleOf> }
   let laid: Laid[] = []
   for (let iter = 0; iter < 12; iter++) {

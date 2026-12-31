@@ -31,7 +31,7 @@ import { QUALITY_PRESETS, withDevOverrides, type QualityTier } from '../config/q
 import { isZoneVisible } from '../navigation/zoneCulling'
 import { useMuseum } from '../state/store'
 import { usePhoto } from '../ui/PhotoMode'
-import { useRayTrace, type RayTraceStatus } from './rayTraceStore'
+import { RAY_TRACE_OFFERED, useRayTrace, type RayTraceStatus } from './rayTraceStore'
 import { isWebGPU } from '../utils/renderer'
 
 /** Seconds of stillness before tracing starts. */
@@ -46,7 +46,7 @@ const setStatus = (status: RayTraceStatus, samples?: number) => {
   }
 }
 
-let unsupported = false
+let unsupported = !RAY_TRACE_OFFERED
 
 /**
  * Chrome's Direct3D 11 backend (the Windows default) on Intel graphics mis-runs the tracing
@@ -301,7 +301,7 @@ function prepareObjects(e: Engine, scene: THREE.Scene): () => void {
       return
     }
     const mesh = o as THREE.Mesh
-    if (!mesh.isMesh || o.userData?.noPathTrace) return
+    if (!mesh.isMesh || o.userData?.noPathTrace || o.name === 'soft-shadow') return
     if (Array.isArray(mesh.material)) {
       // The mesh keeps its first usable slot (so its children stay in the scene); the other
       // slots are added as single-material stand-ins.

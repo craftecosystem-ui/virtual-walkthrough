@@ -109,11 +109,11 @@ try {
   const go = process.env.GO
   const drawn = () => page.evaluate(() => {
     const { scene, visitor, held } = window.__museum
-    let n = 0
-    // people and their names come and go; what a work or a thing is made of does not
-    scene.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine) n++ })
+    const what = []
+    const named = (o) => (o ? (o.name ? `${o.name}/${o.type}` : `${named(o.parent)}>${o.parent?.children.indexOf(o)}`) : '')
+    scene.traverseVisible((o) => { if (o.isMesh || o.isPoints || o.isLine) what.push(named(o)) })
     const { x, z, yaw } = visitor
-    return { x, z, yaw, n, room: held.room, says: document.querySelector('.ui-coming__line')?.textContent ?? '', button: !!document.querySelector('.ui-coming__go') }
+    return { x, z, yaw, what, n: what.length, room: held.room, says: document.querySelector('.ui-coming__line')?.textContent ?? '', button: !!document.querySelector('.ui-coming__go') }
   })
   const shot = async (n) => { fs.mkdirSync('out', { recursive: true }); await page.screenshot({ path: `out/go-${go}-${n}.png` }) }
   if (go) {
@@ -187,9 +187,12 @@ try {
     for (const [k, d] of stood.entries()) {
       await page.evaluate((x, z, yaw) => window.__museum.teleport(x, z, (-yaw * 180) / Math.PI), d.x, d.z, d.yaw)
       await sleep(700)
-      const { n } = await drawn()
+      const { n, what } = await drawn()
       if (k === stood.length - 1) await shot('all-here')
-      if (n !== d.n) wrong.push(`at ${d.x.toFixed(1)}, ${d.z.toFixed(1)} ${d.n} things were drawn, ${n} when all is here`)
+      const then = new Set(d.what)
+      const missed = what.filter((o) => !then.has(o))
+      if (missed.length || n !== d.n) console.log(`   at ${d.x.toFixed(1)}, ${d.z.toFixed(1)} ${d.n} things were drawn, ${n} when all is here; new: ${missed.slice(0, 6).join(', ')}`)
+      if (missed.length) wrong.push(`something was missing at ${d.x.toFixed(1)}, ${d.z.toFixed(1)}`)
     }
     console.log(`   compared at ${stood.length} places, there ${stood.map((d) => d.n).join(' ')} things`)
   }
