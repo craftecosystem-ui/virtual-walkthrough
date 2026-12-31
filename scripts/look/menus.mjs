@@ -11,9 +11,9 @@ fs.mkdirSync('out', { recursive: true })
 const browser = await open(['--mute-audio', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 let bad = 0
 try {
-  for (const lang of ['ur', 'ks', 'hi']) {
+  for (const [lang, WIDE, HIGH] of [['ur', 390, 844], ['ks', 390, 844], ['hi', 390, 844], ['ur', 360, 640]]) {
     const page = await browser.newPage()
-    await page.setViewport({ width: 390, height: 844, hasTouch: true, isMobile: true })
+    await page.setViewport({ width: WIDE, height: HIGH, hasTouch: true, isMobile: true })
     await page.evaluateOnNewDocument(blind)
     await page.goto(`${base}/gallery?static&noanalytics&noarrival&autostart&quality=low&lang=${lang}`, { waitUntil: 'domcontentloaded', timeout: 240000 })
     await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 400000, polling: 250 })
@@ -23,7 +23,7 @@ try {
       return window.__menus.length
     })
     if (count < 3) bad++
-    console.log(`${count < 3 ? 'WRONG' : 'ok   '} ${lang}: ${count} menus in the bar`)
+    console.log(`${count < 3 ? 'WRONG' : 'ok   '} ${lang}, ${WIDE} wide: ${count} menus in the bar`)
     for (let k = 0; k < count; k++) {
       await page.evaluate((k) => window.__menus[k].click(), k)
       await sleep(600)
@@ -35,10 +35,10 @@ try {
         const under = [...m.querySelectorAll('button, a, input')].filter((e) => { const q = e.getBoundingClientRect(); return q.bottom > b.top && q.top < b.bottom && q.top < innerHeight && !m.contains(document.elementFromPoint(q.left + q.width / 2, Math.min(q.top + q.height / 2, innerHeight - 1))) }).length
         return { name: window.__menus[k].ariaLabel, box: [b.left, b.right, b.top, b.bottom].map(Math.round), under }
       }, k)
-      const ok = !r.none && r.box[0] >= 0 && r.box[1] <= 390 && r.box[2] >= 0 && r.box[3] <= 844 && !r.under
+      const ok = !r.none && r.box[0] >= 0 && r.box[1] <= WIDE && r.box[2] >= 0 && r.box[3] <= HIGH && !r.under
       if (!ok) bad++
-      await page.screenshot({ path: `out/menu-${lang}-${k}.png` })
-      console.log(`${ok ? 'ok   ' : 'WRONG'} ${lang}, "${r.name}": ${r.none ? 'no menu opened' : `from ${r.box[0]} to ${r.box[1]} across, ${r.box[2]} to ${r.box[3]} down${r.under ? `, ${r.under} of its buttons covered` : ''}`}`)
+      await page.screenshot({ path: `out/menu-${lang}-${WIDE}-${k}.png` })
+      console.log(`${ok ? 'ok   ' : 'WRONG'} ${lang}, ${WIDE} wide, "${r.name}": ${r.none ? 'no menu opened' : `from ${r.box[0]} to ${r.box[1]} across, ${r.box[2]} to ${r.box[3]} down${r.under ? `, ${r.under} of its buttons covered` : ''}`}`)
       await page.keyboard.press('Escape')
       await sleep(400)
     }
