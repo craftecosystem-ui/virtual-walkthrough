@@ -656,7 +656,7 @@ button {
   }
   .ui-quality__menu {
     top: 0;
-    right: calc(100% + 8px);
+    inset-inline-end: calc(100% + 8px);
   }
   .ui-icon-btn {
     width: 40px;
