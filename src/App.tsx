@@ -128,7 +128,6 @@ export default function App() {
 
   if (!supported || lost) return <WebGLUnsupported />
 
-  const s = MUSEUM.visitor.start
   return (
     <>
       <div className="museum-canvas">
@@ -147,7 +146,8 @@ export default function App() {
               toneMapping: THREE.NeutralToneMapping,
               toneMappingExposure: LIGHTING.exposure,
             }}
-            camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [s.x, MUSEUM.visitor.eyeHeight, s.z] }}
+            // where the visitor stands: a new canvas (another quality) begins there, not at the entrance
+            camera={{ fov: MUSEUM.visitor.fov, near: 0.05, far: 3000, position: [visitor.x, MUSEUM.visitor.eyeHeight, visitor.z], rotation: [visitor.pitch, visitor.yaw, 0, 'YXZ'] }}
             onCreated={({ gl, scene }) => {
               if (window.__museum) Object.assign(window.__museum, { gl, scene })
               // asking each program for its log makes the page wait for the compiler
