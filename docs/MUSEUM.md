@@ -317,6 +317,7 @@ Direct3D 11), before → after.
 | Sky | `lighting/nightSky.ts` `patchSkyAntialias` | the clouds are noise projected onto a plane, so near the horizon one pixel spans several cycles of the finer octaves, and stars were smaller than a pixel: both sparkled as the view turned. Octaves finer than about two pixels fade out by their screen-space derivative, and a star is never drawn smaller than a pixel. Flickering sky pixels in a still view: 1.08 % → 0.09 % at midday, 0.08 % → 0.03 % at night. |
 | Light counts | every light | three builds each lit shader for the scene's light counts, so a light that appears or disappears recompiles every material in view. Lights are dimmed rather than hidden, and time of day changes only intensities and uniforms: a walk through every room builds 5 shaders after the 49 compiled at the start. |
 | Way in | `utils/store.ts`, `utils/again.ts`, `media/VideoScreen.tsx` | the large files come from the museums' CDN, and from the site where that does not answer. The films ask for nothing until the door is open: their beginnings, about 10 MB, took the line from the pictures the opening screen waits for. Before and after: `scripts/look/way-in.mjs`. |
+| Shaders | `effects/Precompile.tsx`, `App.tsx` | colour space and tone mapping are part of a program, so it is built for the target the frames go into: with post-processing (High, Ultra) a half-float buffer, not the canvas. Built for the wrong one, all of them were built a second time in the first frames. They are asked for a few at a stretch and waited for off the page's thread; then the pictures go to the card and each distinct program is drawn once, off the screen, before the door opens. In production three's check of every program's log is off: it makes the page wait for the compiler. A light must never come or go with a room: every program would be built anew. `way-in.mjs` lists the programs built after the preparation; `FLIGHT=1` keeps the arrival flight, which shows every room. |
 
 ## Live tours, presence, VR and AR
 
@@ -374,6 +375,7 @@ npm run test:visual -- http://localhost:3000
 | `scripts/look/still.mjs`, `scripts/look/fit.mjs` | the opening screen rests and opens at the first click; the loading screen fits every window, in every language |
 | `scripts/look/way-in.mjs <address> <quality> <line>` | what a first visit waits for on a line held back to so many Mbit/s (`70/16`: 70, of which the site's host brings 16), by kind of file; the halts, a round through the rooms, bytes a visit |
 | `scripts/look/store.mjs <address> <answers, refuse, hang, missing, cut>` | the museum opens whole whatever becomes of its store: pictures, models, films that play and jump, one copy kept, nothing asked for twice |
+| `scripts/look/same.mjs <before> <after>` | the rooms' pictures of `way-in.mjs`, before against after, and before against itself for what two visits differ anyway |
 | `gallery-fresh.mjs` | what curators publish shows on the gallery page within five minutes |
 | `test:visual` | screenshots against `tests/visual/baseline` ([tests/visual/README.md](../tests/visual/README.md)) |
 
