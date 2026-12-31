@@ -10,6 +10,7 @@
  *   normalMap    linear, OpenGL convention (+Y = +V), derived from a height field
  */
 
+import '../utils/ownWorkers'
 import { whenReady } from '../utils/workerReady'
 import * as THREE from 'three'
 import { paintSurface, TEXTURE_TILE_METRES, type SurfaceBytes, type TextureKind } from './surfaceFields'
@@ -53,7 +54,7 @@ function workers(): Worker[] {
   try {
     for (let k = 0; k < Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)); k++) {
       const w = new Worker(new URL('./surfaces.worker.ts', import.meta.url), { type: 'module' })
-      const ready = whenReady(w)
+      const ready = whenReady(w, 'surfaces')
       listening.set(w, ready)
       w.onmessage = (e: MessageEvent<{ key: string; bytes: SurfaceBytes | null }>) => waiting.get(e.data.key)?.(e.data.bytes)
       // a worker that cannot run: the page paints itself, one surface after another

@@ -24,7 +24,7 @@ async function withWorker(answer: Answer | null) {
     addEventListener(_: string, hear: (e: unknown) => void) {
       setTimeout(() => {
         this.listens = true
-        hear({ data: 'ready' })
+        hear({ data: 'ready: paintings' })
       }, 5)
     }
     removeEventListener() {}
@@ -76,5 +76,10 @@ test('a picture that cannot be painted holds nobody up', async () => {
 test('a worker that never says that it listens is given up', async () => {
   const { whenReady } = await import('../../src/museum/utils/workerReady')
   const silent = { addEventListener() {}, removeEventListener() {} } as unknown as Worker
-  assert.equal(await whenReady(silent, 5), false)
+  assert.equal(await whenReady(silent, 'paintings', 5), false)
+  const other = { addEventListener: (_: string, hear: (e: unknown) => void) => hear({ data: 'ready: surfaces' }), removeEventListener() {} } as unknown as Worker
+  assert.equal(await whenReady(other, 'paintings'), false, 'it is another one')
+  const { ownAddress } = await import('../../src/museum/utils/ownWorkers')
+  assert.notEqual(String(ownAddress('/start.js#params=a')).split('#')[0], String(ownAddress('/start.js#params=b')).split('#')[0])
+  assert.equal(ownAddress('/plain.js'), '/plain.js')
 })

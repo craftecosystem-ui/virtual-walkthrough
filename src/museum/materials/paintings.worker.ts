@@ -16,4 +16,4 @@ self.onmessage = (e: MessageEvent<Order>) => {
   }
   self.postMessage({ id, painted }, { transfer: painted ? [...(painted.pictures as ImageBitmap[]), ...(painted.bytes ? [painted.bytes.buffer] : [])] : [] })
 }
-listens()
+listens('paintings')

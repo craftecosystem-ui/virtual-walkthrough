@@ -3,6 +3,7 @@
  * Pure composition: all dimensions come from config/, all content from config/*.
  */
 import './utils/again' // first: every loader asks again for what is lost on the way
+import './utils/ownWorkers' // and before any worker is made
 import { ClosedRooms } from './exhibits/ClosedRooms'
 import { useEffect, useState } from 'react'
 import { CeilingAndRoof } from './architecture/CeilingAndSkylight'

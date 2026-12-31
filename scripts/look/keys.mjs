@@ -2,19 +2,23 @@
  * The museum with the keyboard alone: a work opened with a key takes the focus and gives it back, Tab stays within "Examine closely",
  * and one can look up and down.   node scripts/look/keys.mjs <base>
  */
+import fs from 'node:fs'
+import sharp from 'sharp'
 import { open, sleep } from './browser.mjs'
 import { blind } from './store-blind.mjs'
 
 const base = process.argv[2]
 const browser = await open(['--mute-audio', '--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
 let bad = 0
+let shots = 0
+fs.mkdirSync('out', { recursive: true })
 const ok = (is, what) => { if (!is) bad++; console.log(`${is ? 'ok   ' : 'WRONG'} ${what}`) }
 try {
   const page = await browser.newPage()
   await page.setViewport({ width: 1280, height: 720 })
   await page.evaluateOnNewDocument(blind)
   await page.goto(`${base}/gallery?static&noanalytics&noarrival&autostart&quality=low&lang=en`, { waitUntil: 'domcontentloaded', timeout: 240000 })
-  await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered', { timeout: 400000, polling: 250 })
+  await page.waitForFunction(() => window.__museum?.store.getState().phase === 'entered' && window.__museum.store.getState().sceneCompiled, { timeout: 400000, polling: 250 })
   const has = () => page.evaluate(() => {
     const a = document.activeElement
     return { panel: !!document.querySelector('.ui-info.is-open'), inside: !!a?.closest('.ui-info'), body: !a || a === document.body, on: a?.getAttribute('aria-label') ?? a?.tagName, dz: !!a?.closest('.dz-root'), dzOpen: !!document.querySelector('.dz-root') }
@@ -88,7 +92,7 @@ try {
   // without the arrows it would stand still, as with reduced motion
   await page.keyboard.press('ArrowUp')
   await sleep(2500)
-  const picture = () => page.evaluate(() => new Promise((say) => requestAnimationFrame(() => { const c = document.querySelector('.inspect-canvas canvas'), k = document.createElement('canvas'); k.width = k.height = 48; const g = k.getContext('2d'); g.drawImage(c, 0, 0, 48, 48); say([...g.getImageData(0, 0, 48, 48).data]) })))
+  const picture = async () => [...(await sharp(await (await page.$('.inspect-canvas canvas')).screenshot({ path: `out/block-${++shots}.png` })).resize(96, 96).removeAlpha().raw().toBuffer())]
   const differ = (a, b) => a.reduce((n, v, k) => n + Math.abs(v - b[k]), 0) / a.length
   const [one, two] = [await picture(), (await sleep(700), await picture())]
   for (let k = 0; k < 4; k++) await page.keyboard.press('ArrowRight')

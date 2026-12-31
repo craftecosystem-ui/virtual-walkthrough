@@ -12,4 +12,4 @@ self.onmessage = (e: MessageEvent<{ key: string; kind: TextureKind; size: number
   }
   self.postMessage({ key, bytes }, { transfer: bytes ? [bytes.map.buffer, bytes.roughness.buffer, bytes.normal.buffer] : [] })
 }
-listens()
+listens('surfaces')

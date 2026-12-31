@@ -5,6 +5,7 @@
  * does, one picture after another.
  */
 import type * as THREE from 'three'
+import '../utils/ownWorkers'
 import { whenReady } from '../utils/workerReady'
 import { paintNow, type Order, type Painted, type Painter, type PAINTERS } from './painters'
 
@@ -28,7 +29,7 @@ function hand(): Worker | null {
   try {
     worker = new Worker(new URL('./paintings.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (e: MessageEvent<{ id: number; painted: Painted | null }>) => waiting.get(e.data.id)?.(e.data.painted)
-    ready = whenReady(worker)
+    ready = whenReady(worker, 'paintings')
     void ready.then((yes) => yes || without())
     worker.onerror = without
     worker.onmessageerror = without
