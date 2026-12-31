@@ -19,8 +19,17 @@ async function withWorker(answer: Answer | null) {
   world.document = { createElement: canvas }
   world.OffscreenCanvas = class {}
   world.Worker = answer && class {
+    /** Its code comes in several files: what it is told before the last one has run is lost. */
+    private listens = false
+    addEventListener(_: string, hear: (e: unknown) => void) {
+      setTimeout(() => {
+        this.listens = true
+        hear({ data: 'ready' })
+      }, 5)
+    }
+    removeEventListener() {}
     postMessage(order: { id: number }) {
-      setTimeout(() => answer(this as never, order))
+      if (this.listens) setTimeout(() => answer(this as never, order))
     }
     terminate() {}
   }
@@ -63,4 +72,9 @@ test('a picture that cannot be painted holds nobody up', async () => {
   })
   await paintingsDone()
   console.warn = say
+})
+test('a worker that never says that it listens is given up', async () => {
+  const { whenReady } = await import('../../src/museum/utils/workerReady')
+  const silent = { addEventListener() {}, removeEventListener() {} } as unknown as Worker
+  assert.equal(await whenReady(silent, 5), false)
 })

@@ -5,9 +5,11 @@
  * does, one picture after another.
  */
 import type * as THREE from 'three'
+import { whenReady } from '../utils/workerReady'
 import { paintNow, type Order, type Painted, type Painter, type PAINTERS } from './painters'
 
 let worker: Worker | null | undefined
+let ready: Promise<boolean>
 let orders = 0
 const waiting = new Map<number, (painted: Painted | null) => void>()
 const painting = new Set<Promise<void>>()
@@ -26,6 +28,8 @@ function hand(): Worker | null {
   try {
     worker = new Worker(new URL('./paintings.worker.ts', import.meta.url), { type: 'module' })
     worker.onmessage = (e: MessageEvent<{ id: number; painted: Painted | null }>) => waiting.get(e.data.id)?.(e.data.painted)
+    ready = whenReady(worker)
+    void ready.then((yes) => yes || without())
     worker.onerror = without
     worker.onmessageerror = without
   } catch {
@@ -46,7 +50,7 @@ export function painted<K extends Painter>(what: K, args: Parameters<(typeof PAI
     if (by) {
       got = await new Promise<Painted | null>((say) => {
         waiting.set(order.id, say)
-        by.postMessage(order)
+        void ready.then((yes) => yes && by.postMessage(order))
       })
       waiting.delete(order.id)
     }

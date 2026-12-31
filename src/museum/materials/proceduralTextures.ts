@@ -10,6 +10,7 @@
  *   normalMap    linear, OpenGL convention (+Y = +V), derived from a height field
  */
 
+import { whenReady } from '../utils/workerReady'
 import * as THREE from 'three'
 import { paintSurface, TEXTURE_TILE_METRES, type SurfaceBytes, type TextureKind } from './surfaceFields'
 
@@ -43,6 +44,7 @@ const cache = new Map<string, PBRTextureSet>()
 let brushes: Worker[] | null = null
 const waiting = new Map<string, (bytes: SurfaceBytes | null) => void>()
 const painting = new Set<Promise<void>>()
+const listening = new Map<Worker, Promise<boolean>>()
 
 function workers(): Worker[] {
   if (brushes) return brushes
@@ -51,12 +53,16 @@ function workers(): Worker[] {
   try {
     for (let k = 0; k < Math.min(4, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)); k++) {
       const w = new Worker(new URL('./surfaces.worker.ts', import.meta.url), { type: 'module' })
+      const ready = whenReady(w)
+      listening.set(w, ready)
       w.onmessage = (e: MessageEvent<{ key: string; bytes: SurfaceBytes | null }>) => waiting.get(e.data.key)?.(e.data.bytes)
       // a worker that cannot run: the page paints itself, one surface after another
-      w.onerror = () => {
+      const without = () => {
         brushes = []
         for (const say of [...waiting.values()]) say(null)
       }
+      w.onerror = without
+      void ready.then((yes) => yes || without())
       brushes.push(w)
     }
   } catch {
@@ -75,7 +81,8 @@ function paint(set: PBRTextureSet) {
     let bytes = all.length
       ? await new Promise<SurfaceBytes | null>((say) => {
           waiting.set(key, say)
-          all[turn % all.length].postMessage({ key, kind, size })
+          const by = all[turn % all.length]
+          void listening.get(by)!.then((yes) => yes && by.postMessage({ key, kind, size }))
         })
       : null
     waiting.delete(key)

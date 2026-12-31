@@ -69,6 +69,44 @@ try {
   await page.keyboard.press('Escape')
   await sleep(700)
 
+  // the carved block in 3D
+  const block = await page.evaluate(async () => {
+    const s = window.__museum.store.getState()
+    document.activeElement?.blur()
+    const id = 'block-01'
+    s.select(null)
+    s.inspect(id)
+    return id
+  })
+  await page.waitForSelector('.inspect-root canvas', { timeout: 60000 })
+  await sleep(4000)
+  const held = () => page.evaluate(() => { const a = document.activeElement; return { on: a?.textContent?.slice(0, 30), inside: !!a?.closest('.inspect-root') } })
+  ok((await held()).inside, `the carved block (${block}) is open and has the focus (on "${(await held()).on}")`)
+  let all = true
+  for (let k = 0; k < 10; k++) { await page.keyboard.press('Tab'); all &&= (await held()).inside }
+  ok(all, '10 times Tab, all within the block\'s window')
+  // without the arrows it would stand still, as with reduced motion
+  await page.keyboard.press('ArrowUp')
+  await sleep(2500)
+  const picture = () => page.evaluate(() => new Promise((say) => requestAnimationFrame(() => { const c = document.querySelector('.inspect-canvas canvas'), k = document.createElement('canvas'); k.width = k.height = 48; const g = k.getContext('2d'); g.drawImage(c, 0, 0, 48, 48); say([...g.getImageData(0, 0, 48, 48).data]) })))
+  const differ = (a, b) => a.reduce((n, v, k) => n + Math.abs(v - b[k]), 0) / a.length
+  const [one, two] = [await picture(), (await sleep(700), await picture())]
+  for (let k = 0; k < 4; k++) await page.keyboard.press('ArrowRight')
+  await sleep(1500)
+  const turned = await picture()
+  ok(differ(two, turned) > 3 * Math.max(0.2, differ(one, two)), `the arrows turn it: ${differ(one, two).toFixed(2)} at rest, ${differ(two, turned).toFixed(2)} after four times "right"`)
+  await page.keyboard.press('Escape')
+  await sleep(700)
+
+  // Escape from a menu of the bar goes back to its button
+  for (const menu of ['.ui-time', '.ui-quality:not(.ui-time)']) {
+    await page.evaluate((m) => { const b = document.querySelector(`${m} button`); b.focus(); b.click() }, menu)
+    await sleep(300)
+    await page.keyboard.press('Escape')
+    await sleep(200)
+    ok(await page.evaluate((m) => document.activeElement === document.querySelector(`${m} button`) && !document.querySelector(`${m} [role="menu"]`), menu), `Escape closes the menu ${menu} and the focus is on its button`)
+  }
+
   await page.evaluate(() => document.activeElement?.blur())
   const pitch = () => page.evaluate(() => (window.__museum.visitor.pitch * 180) / Math.PI)
   const hold = async (key) => { await page.keyboard.down(key); await sleep(1200); await page.keyboard.up(key); await sleep(1200); return pitch() }
