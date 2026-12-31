@@ -24,9 +24,9 @@ const INK = '#2e2a26'
 const INK_SOFT = 'rgba(46, 42, 38, 0.78)'
 const ACCENT = '#8a4a33'
 const PAPER = '#f5f1e8'
-const CARD = '#f7f4ee'
+export const CARD = '#f7f4ee'
 /** The ground of labels and of a small board among the works: warm wood, on which light letters stand at more than 7:1. */
-const WOOD = '#5a3b27'
+export const WOOD = '#5a3b27'
 const MAX_PX = 4096
 
 /* ------------------------------------------------------------------ */

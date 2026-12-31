@@ -45,7 +45,7 @@ function DisplayTable() {
     <group>
       <mesh geometry={top} material={m.timber} position={[0, T.height - 0.02, 0]} castShadow receiveShadow />
       <mesh geometry={base} material={m.timber} position={[0, (T.height - 0.06) / 2 + 0.02, 0]} castShadow receiveShadow />
-      <mesh geometry={gap} material={m.shadowGap} position={[0, 0.015, 0]} receiveShadow />
+      <mesh geometry={gap} material={m.woodGap} position={[0, 0.015, 0]} receiveShadow />
       <mesh name="soft-shadow" geometry={shadow} material={softShadowMaterial()} position={[0, 0.002, 0]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null} />
     </group>
   )

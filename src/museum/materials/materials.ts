@@ -24,6 +24,7 @@ export type MaterialKey =
   | 'paintWhite'
   | 'benchWhite'
   | 'shadowGap'
+  | 'woodGap'
   | 'trackBlack'
   | 'steelWhite'
   | 'glass'
@@ -172,6 +173,7 @@ function buildMaterials(tier: QualityTier): MuseumMaterials {
     paintWhite: solid('paintWhite', '#f4f2ee', 0.7, 0, 0.7),
     benchWhite: solid('benchWhite', '#f1eee8', 0.55, 0, 0.8),
     shadowGap: solid('shadowGap', '#2d2a27', 0.9, 0, 0.3),
+    woodGap: solid('woodGap', '#6f4c30', 0.9, 0, 0.3), // the joint under pale wood: black was too strong there
     trackBlack: solid('trackBlack', '#1a1a1a', 0.45, 0.6, 1),
     steelWhite: solid('steelWhite', '#f2f1ee', 0.5, 0.2, 0.9),
     glass,
