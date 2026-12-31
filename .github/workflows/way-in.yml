@@ -74,8 +74,12 @@ jobs:
           cat files.json
           (npx next start -H 0.0.0.0 -p 3202 > start.log 2>&1 &)
           for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:3202/ && break; sleep 1; done
-          NAME=live bash scripts/look/line.sh $RATE https://hand-block-museum.vercel.app medium
-          for k in 1 2; do NAME=branch bash scripts/look/line.sh $RATE here:3202 medium; done
+          wrong=0
+          for k in 1 2; do
+            NAME=live bash scripts/look/line.sh $RATE https://hand-block-museum.vercel.app medium
+            NAME=branch bash scripts/look/line.sh $RATE here:3202 medium || wrong=1
+          done
+          exit $wrong
         env:
           S3_PUBLIC_BASE_URL: 'https://d3rtt6mxyznwx8.cloudfront.net'
           SOFT: '1'

@@ -13,7 +13,7 @@ import { ARTWORKS } from '../../src/museum/config/artworks'
 import { VIDEOS } from '../../src/museum/config/videos'
 import { filmFile } from '../../src/museum/media/filmWords'
 import { askAgain } from '../../src/museum/utils/again'
-import { AT_ONCE, filmFrom, fromStore, LARGE, lineSpeed, Store, STUCK } from '../../src/museum/utils/store'
+import { AT_ONCE, filmFrom, forOpening, fromStore, LARGE, lineSpeed, Store, STUCK } from '../../src/museum/utils/store'
 
 const AT = 'https://store.example.org/hand-block/assets/0123456789ab'
 const HERE = 'https://museum.example.org'
@@ -80,7 +80,7 @@ async function pass(t: { mock: { timers: { tick(ms: number): void } } }, ms: num
 test('forty-five files on a slow line: a few at a time, every one asked for once, none given up while the store says it is there', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   let probes = 0
-  const s = new Store(AT, undefined, () => (probes++, there()), AT_ONCE)
+  const s = new Store(AT, undefined, () => (probes++, there()), [AT_ONCE, AT_ONCE])
   let open = 0
   let most = 0
   const asked: string[] = []
@@ -99,8 +99,25 @@ test('forty-five files on a slow line: a few at a time, every one asked for once
   assert.ok(files.every(Boolean), 'all came from the store')
   assert.equal(new Set(asked).size, 45)
   assert.equal(asked.length, 45)
-  assert.equal(most, AT_ONCE)
+  assert.equal(most, [AT_ONCE, AT_ONCE])
   assert.ok(probes > 0)
+})
+test('until the museum is there more are under way, enough for a page that stands still; afterwards eight', async () => {
+  assert.deepEqual([0.5, 1, 2, 3, 7].map(forOpening), [8, 10, 20, 24, 24])
+  const s = new Store(AT, undefined, there, [24, 8])
+  const back: (() => void)[] = []
+  for (let k = 0; k < 40; k++) void s.place().then((b) => back.push(b))
+  await settle()
+  assert.equal(back.length, 24)
+  s.open()
+  for (let k = 0; k < 16; k++) back[k]()
+  await settle()
+  assert.equal(back.length, 24, 'eight are left, nobody new')
+  for (let k = 16; k < 40; k++) {
+    back[k]()
+    await settle()
+    assert.equal(back.length, Math.min(40, k + 9), 'one goes, one comes')
+  }
 })
 test('a slow line is known by how the page’s own files came, together', () => {
   const f = (transferSize: number, responseStart: number, responseEnd: number) => ({ transferSize, responseStart, responseEnd })
@@ -111,7 +128,7 @@ test('a slow line is known by how the page’s own files came, together', () => 
 test('a store that says nothing at all is given up, and so is one download that is stuck; a film’s bytes are a sign of life', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const never = () => new Promise<never>(() => {})
-  const s = new Store(AT, undefined, never, AT_ONCE)
+  const s = new Store(AT, undefined, never, [AT_ONCE, AT_ONCE])
   const files = Promise.all(Array.from({ length: 12 }, () => fromStore(PICTURE, s, never)))
   const film = Object.assign(new EventTarget(), { src: '', readyState: 0, networkState: 2, paused: true, currentTime: 0 }) as unknown as HTMLVideoElement
   filmFrom(film, '/videos/welcome-film.webm', s)

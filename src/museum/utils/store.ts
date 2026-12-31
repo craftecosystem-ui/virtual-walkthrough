@@ -36,9 +36,16 @@ export function lineSpeed(files: Pick<PerformanceResourceTiming, 'transferSize' 
   }
   return bytes < 200_000 ? null : (bytes * 8) / 1000 / Math.max(busy, 1)
 }
-function atOnce(): number {
+/**
+ * So many at a time until the museum is there. While it sets its rooms up the page stands still, for twenty seconds on a weak machine, and
+ * nobody hands on a place that became free: enough has to be under way to fill the line for longer than that. Nothing is shown before
+ * all of it is there, so none of these is more urgent than another. But no more than come within half a minute or so, or the last ones
+ * would count as stuck.
+ */
+export const forOpening = (speed: number) => Math.min(24, Math.max(AT_ONCE, Math.round(speed * 10)))
+function atOnce(): [number, number] {
   const speed = typeof performance === 'undefined' || !performance.getEntriesByType ? null : lineSpeed(performance.getEntriesByType('resource') as PerformanceResourceTiming[])
-  return speed !== null && speed < SLOW ? AT_ONCE : Infinity
+  return speed !== null && speed < SLOW ? [forOpening(speed), AT_ONCE] : [Infinity, Infinity]
 }
 const BEAT = 250
 
@@ -52,9 +59,11 @@ export class Store {
   private broken = 0
   private asking: Promise<boolean> | null = null
   private running = 0
-  private places: number | null
+  /** How many at a time: until the museum is there, and afterwards. */
+  private places: [number, number] | null
+  private opened = false
   private queue: (() => void)[] = []
-  constructor(at: string, now: () => number = () => performance.now(), get: typeof fetch = (...a) => fetch(...a), places: number | null = null) {
+  constructor(at: string, now: () => number = () => performance.now(), get: typeof fetch = (...a) => fetch(...a), places: [number, number] | null = null) {
     this.places = places
     this.at = at
     this.now = now
@@ -69,13 +78,17 @@ export class Store {
   /** Waits for a place, of which there are few on a slow line; the answer gives it back. */
   async place(): Promise<() => void> {
     this.places ??= atOnce()
-    if (this.running >= this.places) await new Promise<void>((go) => this.queue.push(go))
+    if (this.running >= this.places[+this.opened]) await new Promise<void>((go) => this.queue.push(go))
     else this.running++
     return () => {
-      const next = this.queue.shift()
+      const next = this.running <= this.places![+this.opened] ? this.queue.shift() : undefined
       if (next) next()
       else this.running--
     }
+  }
+  /** The files of the opening are there. */
+  open() {
+    this.opened = true
   }
   /** The file could not be had there: `status` is what was answered, 0 for a download that failed. The next are still asked for there, unless the store is away. */
   lost(status: number, at: string) {

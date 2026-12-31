@@ -214,6 +214,7 @@ export function Precompile() {
         if (patience.over(!p.active && elapsed > 900, p.loaded + files.moved, 150)) break
         await sleep(150)
       }
+      files.open()
       await sleep(300) // let Suspense commits and canvas typography settle
       if (cancelled) return
       // for scripts/look/way-in.mjs: from here to the door the opening screen has to stay lively
