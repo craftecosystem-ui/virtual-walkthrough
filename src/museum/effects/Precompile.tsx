@@ -210,11 +210,13 @@ class Ahead {
       gl.initTexture(p)
       await pause()
     }
+    // the programs of the shadows are asked for by the first draw, which waits for them at a standstill: behind all others in the queue that
+    // took nine seconds. So nothing is drawn before the queue is empty
+    for (const o of draws.values()) if (!materialsOf(o).every((m) => programOf(gl, m)?.isReady())) return true
     const own = camera.clone()
     for (const [key, o] of draws) {
       if (cancelled()) return false
-      // a program that is still being built would be waited for at a standstill
-      if (this.drawn.has(key) || !materialsOf(o).every((m) => programOf(gl, m)?.isReady())) continue
+      if (this.drawn.has(key)) continue
       this.drawn.add(key)
       drawOnce(gl, scene, own, target, new Set([o]))
       await pause()
