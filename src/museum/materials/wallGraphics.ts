@@ -25,6 +25,8 @@ const INK_SOFT = 'rgba(46, 42, 38, 0.78)'
 const ACCENT = '#8a4a33'
 const PAPER = '#f5f1e8'
 const CARD = '#f7f4ee'
+/** The ground of labels and of a small board among the works: warm wood, on which light letters stand at more than 7:1. */
+const WOOD = '#5a3b27'
 const MAX_PX = 4096
 
 /* ------------------------------------------------------------------ */
@@ -221,7 +223,9 @@ export async function createTitleWallTexture(widthM: number, heightM: number, la
 
 export async function createInfographicTexture(cfg: InfographicConfig, widthM: number, heightM: number, lang: Lang): Promise<THREE.CanvasTexture> {
   await ensureWallFonts(lang)
-  const { ctx, m } = surface(widthM, heightM, 1000)
+  // one that hangs among the works, read from two or three metres: larger letters, light on wood
+  const small = widthM < 1
+  const { ctx, m } = surface(widthM, heightM, small ? 1600 : 1000)
   const { from, bar } = brush(ctx, lang)
   const SERIF = cutIn(lang), SANS = readIn(lang), wide = m(widthM)
 
@@ -265,7 +269,7 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
 
   // Illustration band
   const illTop = y + 0.07 * u
-  const illH = 0.7 * u
+  const illH = (small ? 0.5 : 0.7) * u
   ctx.save()
   drawIllustration(ctx, cfg, { x: m(pad), y: m(illTop), w: m(innerW), h: m(illH) }, m(0.0032 * u), m(u), lang)
   ctx.restore()
@@ -279,7 +283,7 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
   y += 0.085 * u
   ctx.fillStyle = INK
   const maxY = heightM - pad
-  let bodySize = 0.034 * u
+  let bodySize = (small ? 0.06 : 0.034) * u
   let bodyLines: string[]
   setFont(ctx, 400, m(bodySize), SANS)
   let bodyW = Math.min(m(innerW), measureWidthForChars(ctx, 52))
@@ -298,6 +302,16 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
     y += bodyLH
   }
 
+
+  if (small) {
+    // dark on light becomes light on dark, then all of it one brown, then the ground is lifted to WOOD
+    for (const [how, colour] of [['difference', '#ffffff'], ['color', WOOD], ['screen', '#532f12']] as const) {
+      ctx.globalCompositeOperation = how
+      ctx.fillStyle = colour
+      ctx.fillRect(0, 0, wide, m(heightM))
+    }
+    ctx.globalCompositeOperation = 'source-over'
+  }
 
   return toTexture(ctx.canvas, `infographic-${cfg.id}`)
 }
@@ -901,10 +915,10 @@ export async function createLabelTexture(lines: LabelLine[], widthM: number, hei
   const { ctx, m } = surface(widthM, heightM, 2400)
   const { from } = brush(ctx, lang)
   const SERIF = cutIn(lang), SANS = readIn(lang)
-  // light letters on the dark ink of the wall texts: a pale card was lost on the pale wall from three metres
-  ctx.fillStyle = INK
+  // light letters on wood: a pale card was lost on the pale wall from three metres
+  ctx.fillStyle = WOOD
   ctx.fillRect(0, 0, m(widthM), m(heightM))
-  paperGrain(ctx, m(widthM), m(heightM), 91, INK)
+  paperGrain(ctx, m(widthM), m(heightM), 91, WOOD)
 
   const pad = Math.min(widthM, heightM) * 0.13
   const innerW = widthM - pad * 2
@@ -912,7 +926,7 @@ export async function createLabelTexture(lines: LabelLine[], widthM: number, hei
     st === 'title'
       ? { weight: 600, size: 0.0205 * k, family: SERIF, color: CARD, lh: 1.18 * airy(lang), spacing: 0, before: 0, upper: false }
       : st === 'meta'
-        ? { weight: 500, size: 0.0085 * k, family: SANS, color: '#dfd3bd', lh: 1.55, spacing: 0.12, before: 0.35, upper: true }
+        ? { weight: 500, size: 0.0085 * k, family: SANS, color: '#eadfcb', lh: 1.55, spacing: 0.12, before: 0.35, upper: true }
         : { weight: 400, size: 0.0098 * k, family: SANS, color: CARD, lh: 1.55, spacing: 0, before: 0.9, upper: false }
 
   // As large as the card holds: a label is read from two or three metres.
