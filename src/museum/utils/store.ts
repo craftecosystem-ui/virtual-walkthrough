@@ -18,8 +18,28 @@ const PROBE = 8000
 export const STUCK = 60_000
 /** So many downloads that broke off, one after another and none whole in between, and the store counts as away. */
 const BROKEN = 3
-/** So many files at a time: on a slow line each of forty would wait half a minute for its first byte. Five leave one of a browser's six old-style connections for the question whether the store is there. */
-export const AT_ONCE = 5
+/** So many files at a time on a slow line, where each of forty would wait half a minute for its first byte. On a quick one all are asked
+ *  for at once: while the page is busy building the rooms, nobody would hand on a place that became free. */
+export const AT_ONCE = 8
+/** Slower than this is a slow line, in megabits a second. */
+const SLOW = 8
+
+/** How quickly the page's own files came, in megabits a second; null if too little came over the line to say. */
+export function lineSpeed(files: Pick<PerformanceResourceTiming, 'transferSize' | 'responseStart' | 'responseEnd'>[]): number | null {
+  let bytes = 0
+  let busy = 0
+  let end = 0
+  for (const f of files.filter((f) => f.transferSize > 0 && f.responseStart > 0).sort((a, b) => a.responseStart - b.responseStart)) {
+    bytes += f.transferSize
+    busy += Math.max(0, f.responseEnd - Math.max(end, f.responseStart))
+    end = Math.max(end, f.responseEnd)
+  }
+  return bytes < 200_000 ? null : (bytes * 8) / 1000 / Math.max(busy, 1)
+}
+function atOnce(): number {
+  const speed = typeof performance === 'undefined' || !performance.getEntriesByType ? null : lineSpeed(performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+  return speed !== null && speed < SLOW ? AT_ONCE : Infinity
+}
 const BEAT = 250
 
 export class Store {
@@ -32,8 +52,10 @@ export class Store {
   private broken = 0
   private asking: Promise<boolean> | null = null
   private running = 0
+  private places: number | null
   private queue: (() => void)[] = []
-  constructor(at: string, now: () => number = () => performance.now(), get: typeof fetch = (...a) => fetch(...a)) {
+  constructor(at: string, now: () => number = () => performance.now(), get: typeof fetch = (...a) => fetch(...a), places: number | null = null) {
+    this.places = places
     this.at = at
     this.now = now
     this.get = get
@@ -44,9 +66,10 @@ export class Store {
     const path = url.split('?')[0]
     return LARGE.test(path) ? this.at + path : null
   }
-  /** Waits for one of the few places; the answer gives it back. */
+  /** Waits for a place, of which there are few on a slow line; the answer gives it back. */
   async place(): Promise<() => void> {
-    if (this.running >= AT_ONCE) await new Promise<void>((go) => this.queue.push(go))
+    this.places ??= atOnce()
+    if (this.running >= this.places) await new Promise<void>((go) => this.queue.push(go))
     else this.running++
     return () => {
       const next = this.queue.shift()

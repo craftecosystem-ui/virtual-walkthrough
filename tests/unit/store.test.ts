@@ -13,7 +13,7 @@ import { ARTWORKS } from '../../src/museum/config/artworks'
 import { VIDEOS } from '../../src/museum/config/videos'
 import { filmFile } from '../../src/museum/media/filmWords'
 import { askAgain } from '../../src/museum/utils/again'
-import { AT_ONCE, filmFrom, fromStore, LARGE, Store, STUCK } from '../../src/museum/utils/store'
+import { AT_ONCE, filmFrom, fromStore, LARGE, lineSpeed, Store, STUCK } from '../../src/museum/utils/store'
 
 const AT = 'https://store.example.org/hand-block/assets/0123456789ab'
 const HERE = 'https://museum.example.org'
@@ -80,7 +80,7 @@ async function pass(t: { mock: { timers: { tick(ms: number): void } } }, ms: num
 test('forty-five files on a slow line: a few at a time, every one asked for once, none given up while the store says it is there', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   let probes = 0
-  const s = new Store(AT, undefined, () => (probes++, there()))
+  const s = new Store(AT, undefined, () => (probes++, there()), AT_ONCE)
   let open = 0
   let most = 0
   const asked: string[] = []
@@ -94,7 +94,7 @@ test('forty-five files on a slow line: a few at a time, every one asked for once
   }) as unknown as typeof fetch
   const names = Array.from({ length: 45 }, (_, k) => `/artworks/work-${k}.2048.webp`)
   const all = Promise.all(names.map((n) => fromStore(n, s, slow)))
-  await pass(t, 9 * 25_000)
+  await pass(t, 6 * 25_000)
   const files = await all
   assert.ok(files.every(Boolean), 'all came from the store')
   assert.equal(new Set(asked).size, 45)
@@ -102,10 +102,16 @@ test('forty-five files on a slow line: a few at a time, every one asked for once
   assert.equal(most, AT_ONCE)
   assert.ok(probes > 0)
 })
+test('a slow line is known by how the page’s own files came, together', () => {
+  const f = (transferSize: number, responseStart: number, responseEnd: number) => ({ transferSize, responseStart, responseEnd })
+  assert.equal(lineSpeed([f(1_000_000, 100, 1100), f(1_000_000, 100, 1100)]), 16, 'two at a time share the line')
+  assert.equal(lineSpeed([f(500_000, 0.1, 1000.1), f(0, 1, 9000), f(500_000, 5000, 6000)]), 4, 'copies and pauses do not count')
+  assert.equal(lineSpeed([f(1000, 1, 100)]), null)
+})
 test('a store that says nothing at all is given up, and so is one download that is stuck; a film’s bytes are a sign of life', async (t) => {
   t.mock.timers.enable({ apis: ['setInterval'] })
   const never = () => new Promise<never>(() => {})
-  const s = new Store(AT, undefined, never)
+  const s = new Store(AT, undefined, never, AT_ONCE)
   const files = Promise.all(Array.from({ length: 12 }, () => fromStore(PICTURE, s, never)))
   const film = Object.assign(new EventTarget(), { src: '', readyState: 0, networkState: 2, paused: true, currentTime: 0 }) as unknown as HTMLVideoElement
   filmFrom(film, '/videos/welcome-film.webm', s)
