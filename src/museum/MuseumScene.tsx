@@ -4,7 +4,7 @@
  */
 import './utils/again' // first: every loader asks again for what is lost on the way
 import { ClosedRooms } from './exhibits/ClosedRooms'
-import { Suspense, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { CeilingAndRoof } from './architecture/CeilingAndSkylight'
 import { ExteriorGround, Floor } from './architecture/Floor'
 import { Reception } from './architecture/Reception'
@@ -23,6 +23,7 @@ import { PresenceLayer } from './live/PresenceLayer'
 import { XRRoot } from './xr/XRRoot'
 import { useXRMode } from './xr/xrStore'
 import { askInOrder } from './effects/askInOrder'
+import { InTurn, RoomsInTurn } from './effects/InTurn'
 import { Precompile } from './effects/Precompile'
 import { StaticMerge } from './effects/StaticMerge'
 import { WalkFloor } from './navigation/WalkFloor'
@@ -51,22 +52,24 @@ const occlude = () => {}
 function Architecture() {
   return (
     <group onClick={occlude} onPointerOver={occlude}>
-      {/* static shell: merged into one mesh per material (a handful of draw calls) */}
-      <StaticMerge name="shell">
-        {WALLS.filter((w) => w.render !== false).map((w) => (
-          <Wall key={w.id} wall={w} />
-        ))}
-        <CeilingAndRoof />
-        <Reception />
-        {RAILS.map((r) => (
-          <TrackRail key={r.id} rail={r} />
-        ))}
-        <Benches />
-      </StaticMerge>
-      <Wings />
-      <WallDecor />
-      <Floor />
-      <ExteriorGround />
+      <InTurn>
+        {/* static shell: merged into one mesh per material (a handful of draw calls) */}
+        <StaticMerge name="shell">
+          {WALLS.filter((w) => w.render !== false).map((w) => (
+            <Wall key={w.id} wall={w} />
+          ))}
+          <CeilingAndRoof />
+          <Reception />
+          {RAILS.map((r) => (
+            <TrackRail key={r.id} rail={r} />
+          ))}
+          <Benches />
+        </StaticMerge>
+        <Wings />
+        <WallDecor />
+        <Floor />
+        <ExteriorGround />
+      </InTurn>
     </group>
   )
 }
@@ -74,33 +77,37 @@ function Architecture() {
 function Content() {
   return (
     <group>
-      <FullArtworks />
-      {ARTWORKS.map((a) => (
-        <ZoneGroup key={a.id} zones={[SURFACES[a.placement.surface]?.zone ?? 'reveal']}>
-          <Artwork config={a} />
+      <InTurn>
+        <FullArtworks />
+        {ARTWORKS.map((a) => (
+          <ZoneGroup key={a.id} zones={[SURFACES[a.placement.surface]?.zone ?? 'reveal']}>
+            <Artwork config={a} />
+          </ZoneGroup>
+        ))}
+        {EXHIBITS.map((e) => (
+          <ZoneGroup key={e.id} zones={[SURFACES[e.placement.surface]?.zone ?? 'reveal']}>
+            <ErrorBoundary fallback={null}>
+              <Exhibit exhibit={e} />
+            </ErrorBoundary>
+          </ZoneGroup>
+        ))}
+        <ZoneGroup zones={['reveal', 'passage', 'reception']}>
+          <RevealWallTitle />
         </ZoneGroup>
-      ))}
-      {EXHIBITS.map((e) => (
-        <ZoneGroup key={e.id} zones={[SURFACES[e.placement.surface]?.zone ?? 'reveal']}>
-          <ErrorBoundary fallback={null}>
-            <Exhibit exhibit={e} />
-          </ErrorBoundary>
+        <ZoneGroup zones={[...new Set(INFOGRAPHICS.map((i) => SURFACES[i.placement.surface]?.zone ?? 'reveal'))]}>
+          <ProductWall />
         </ZoneGroup>
-      ))}
-      <ZoneGroup zones={['reveal', 'passage', 'reception']}>
-        <RevealWallTitle />
-      </ZoneGroup>
-      <ZoneGroup zones={[...new Set(INFOGRAPHICS.map((i) => SURFACES[i.placement.surface]?.zone ?? 'reveal'))]}>
-        <ProductWall />
-      </ZoneGroup>
+      </InTurn>
     </group>
   )
 }
 
-/** First the files are asked for, then the rooms are set up, during which the page stands still. */
+/** First the files are asked for, then the rooms are set up, piece by piece (effects/InTurn.tsx). */
 export function MuseumScene() {
   const [asked, setAsked] = useState(false)
   useEffect(() => {
+    // another quality: the picture stands still from here on, not only once Precompile.tsx has its turn
+    useMuseum.getState().setSceneCompiled(false)
     askInOrder()
     const next = setTimeout(() => setAsked(true))
     return () => clearTimeout(next)
@@ -112,7 +119,7 @@ function Rooms() {
   const debug = useMuseum((s) => s.debug)
   const inXR = useXRMode((s) => s.mode === 'vr')
   return (
-    <>
+    <RoomsInTurn>
       <VisitorController />
       <ArrivalFlight />
       <ZoneCuller />
@@ -120,21 +127,20 @@ function Rooms() {
       <Lighting />
       <Architecture />
       <WalkFloor />
-      <Suspense fallback={null}>
-        <Content />
-        <VideoScreens />
-        <SceneObjects />
-        <ErrorBoundary fallback={null}>
-          <Amenities />
-        </ErrorBoundary>
-      </Suspense>
+      <Content />
+      <VideoScreens />
+      <SceneObjects />
+      <ErrorBoundary fallback={null}>
+        <Amenities />
+      </ErrorBoundary>
       {/* post-processing can't render into a WebXR framebuffer: off while in VR */}
       {!inXR && <PostFX />}
       {!inXR && <RayTraceManager />}
       {debug && <DebugScene />}
+      {/* its turn comes when all rooms stand, their lights with them: the programs depend on how many there are */}
       <Precompile />
       <PresenceLayer />
       <XRRoot />
-    </>
+    </RoomsInTurn>
   )
 }

@@ -14,6 +14,7 @@ import { compassRotation, compassVec, SIGNS, TRAIL, TRAIL_SIZE, type SignConfig,
 import { SIDE_ROOMS } from '../config/layout'
 import { kelvinToHex } from '../config/lighting'
 import { MUSEUM, type Vec3 } from '../config/museum'
+import { InTurn } from '../effects/InTurn'
 import { useLang } from '../i18n'
 import { registerSpot } from '../lighting/SpotPool'
 import { useModelMaterials } from '../models/modelMaterials'
@@ -248,11 +249,13 @@ function TrailMedallions() {
 export function Amenities() {
   return (
     <group name="amenities">
-      <ZoneGroup zones={['shop', 'library', 'reception']}>
-        <RoomLights />
-      </ZoneGroup>
-      <Signage />
-      <TrailMedallions />
+      <InTurn>
+        <ZoneGroup zones={['shop', 'library', 'reception']}>
+          <RoomLights />
+        </ZoneGroup>
+        <Signage />
+        <TrailMedallions />
+      </InTurn>
     </group>
   )
 }

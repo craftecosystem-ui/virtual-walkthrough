@@ -22,6 +22,7 @@ import { pointAt } from '../ui/pointers'
 import { useMuseum } from '../state/store'
 import { ErrorBoundary } from '../utils/ErrorBoundary'
 import { FadeIn } from '../effects/FadeIn'
+import { InTurn } from '../effects/InTurn'
 import { GLTFModel } from './GLTFModel'
 import { PROCEDURAL_MODELS } from './index'
 import { ModelClock } from './modelMaterials'
@@ -248,11 +249,13 @@ export function SceneObjects() {
     <InMuseumScene.Provider value={true}>
       <group name="scene-objects" ref={root}>
         <ModelClock />
-        {SCENE_OBJECTS.map((o) => (
-          <ZoneGroup key={o.id} zones={[o.zone as ZoneId]}>
-            <SceneObject config={o} />
-          </ZoneGroup>
-        ))}
+        <InTurn>
+          {SCENE_OBJECTS.map((o) => (
+            <ZoneGroup key={o.id} zones={[o.zone as ZoneId]}>
+              <SceneObject config={o} />
+            </ZoneGroup>
+          ))}
+        </InTurn>
       </group>
     </InMuseumScene.Provider>
   )
