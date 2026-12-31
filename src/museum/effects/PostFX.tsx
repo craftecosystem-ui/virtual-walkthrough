@@ -19,7 +19,8 @@ export function PostFX() {
   if (!p.postprocessing || isWebGPU()) return null
   return (
     <EffectComposer ref={composer} multisampling={0} enableNormalPass={false}>
-      {p.ambientOcclusion && <N8AO aoRadius={0.9} distanceFalloff={0.7} intensity={2.2} quality={p.aoQuality} halfRes={tier !== 'ultra'} color="#1c1510" />}
+      {/* a wider reach (it was 0.9 m) lays a smoky cloud on a pale wall behind a table that stands well before it */}
+      {p.ambientOcclusion && <N8AO aoRadius={0.35} distanceFalloff={0.6} intensity={2.2} quality={p.aoQuality} halfRes={tier !== 'ultra'} color="#1c1510" />}
       {p.bloom && <Bloom mipmapBlur luminanceThreshold={1.15} luminanceSmoothing={0.2} intensity={0.35} radius={0.55} />}
       {p.smaa && <SMAA />}
       <ToneMapping mode={ToneMappingMode.NEUTRAL} />

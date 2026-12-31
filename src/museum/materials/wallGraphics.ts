@@ -304,8 +304,8 @@ export async function createInfographicTexture(cfg: InfographicConfig, widthM: n
 
 
   if (small) {
-    // dark on light becomes light on dark, then all of it one brown, then the ground is lifted to WOOD
-    for (const [how, colour] of [['difference', '#ffffff'], ['color', WOOD], ['screen', '#532f12']] as const) {
+    // dark on light becomes light on dark, then all of it one brown, the faint lines clearer, and the ground lifted to WOOD
+    for (const [how, colour] of [['difference', '#ffffff'], ['color', WOOD], ['color-dodge', '#545454'], ['screen', '#502c0f']] as const) {
       ctx.globalCompositeOperation = how
       ctx.fillStyle = colour
       ctx.fillRect(0, 0, wide, m(heightM))
