@@ -106,7 +106,7 @@ function demoCloth(lang: Lang, done: () => void): HTMLCanvasElement {
     tell.forEach((t) => t())
   }
   paint(lang, words)
-  painted('demo', [cv.width, cv.height], ({ pictures }) => {
+  void painted('demo', [cv.width, cv.height], ({ pictures }) => {
     bare = pictures[0]
     words()
   })
@@ -149,7 +149,8 @@ export function PrintStudioTable({ config }: ModelProps) {
   const hasDesign = useStudio((s) => s.ops.length > 0)
 
   const tex = useMemo(() => {
-    const t = new THREE.CanvasTexture(designCanvas())
+    // its cloth is laid on below: a design of nothing would be painted for nothing
+    const t = new THREE.CanvasTexture(document.createElement('canvas'))
     t.colorSpace = THREE.SRGBColorSpace
     t.anisotropy = 8
     return t

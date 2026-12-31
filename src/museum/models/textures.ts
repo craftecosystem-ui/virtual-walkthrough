@@ -4,8 +4,8 @@
  */
 import * as THREE from 'three'
 import type { MotifId } from '../config/exhibits'
-import { hashString, mulberry32, paintCottonGround } from '../exhibits/motifs'
-import { paintedOnto } from '../materials/paintings'
+import { hashString, mulberry32 } from '../exhibits/motifs'
+import { copyOnto, painted, paintedOnto } from '../materials/paintings'
 import { cutAt } from '../sutradhar/focus'
 import { pictured } from '../utils/again'
 import { BLOCK_ATLAS, BLOCK_CELL, CARVE_PX, clothSize, SHEET_PX, type PrintedClothOpts } from './clothPainting'
@@ -219,13 +219,13 @@ export function imageAtlas(urls: string[], cellAspect: number, maxH = 1024): Pro
   const key = `${urls.join('|')}|${cellAspect.toFixed(3)}|${maxH}`
   let p = atlasCache.get(key)
   if (!p) {
-    p = Promise.all(urls.map(loadImage)).then((imgs) => {
-      const n = Math.max(1, urls.length)
-      const cellH = Math.min(maxH, Math.round(2048 / n / cellAspect))
-      const cellW = Math.round(cellH * cellAspect)
-      const { cv, ctx } = canvas(cellW * n, cellH)
-      const r = mulberry32(hashString(key))
-      paintCottonGround(ctx, cv.width, cv.height, '#ece3d2', r, { threadPx: 1.4 })
+    const n = Math.max(1, urls.length)
+    const cellH = Math.min(maxH, Math.round(2048 / n / cellAspect))
+    const cellW = Math.round(cellH * cellAspect)
+    const { cv, ctx } = canvas(cellW * n, cellH)
+    const ground = painted('ground', [cv.width, cv.height, key], ({ pictures }) => copyOnto(cv, pictures[0]))
+    p = Promise.all([...urls.map(loadImage), ground]).then((all) => {
+      const imgs = all.slice(0, -1) as (HTMLImageElement | null)[]
       imgs.forEach((img, i) => {
         if (!img) return
         const ia = img.naturalWidth / img.naturalHeight

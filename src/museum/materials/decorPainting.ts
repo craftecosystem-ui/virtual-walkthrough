@@ -3,7 +3,7 @@
  * (paintings.worker.ts), and where there is none the page itself.
  */
 import type { MotifId } from '../config/exhibits'
-import { drawMotif, mulberry32, type DrawMotifOptions } from '../exhibits/motifPaint'
+import { inkMotif, mulberry32, pressMotif, stampSide, type DrawMotifOptions } from '../exhibits/motifPaint'
 import { newCanvas } from './newCanvas'
 import { TileNoise, clamp01 } from './noise'
 
@@ -54,16 +54,60 @@ export function makeCanvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
   return [c, c.getContext('2d', { willReadFrequently: true })!]
 }
 
-/** Draw a stamp at every wrap offset that can touch the tile (seamless tiling). */
-function stamp(ctx: Ctx, W: number, H: number, motif: MotifId, x: number, y: number, size: number, color: string, opts: DrawMotifOptions & { seed?: number } = {}) {
-  const r = size * 0.75
-  for (const dx of [-W, 0, W])
-    for (const dy of [-H, 0, H]) {
-      const cx = x + dx
-      const cy = y + dy
-      if (cx + r < 0 || cx - r > W || cy + r < 0 || cy - r > H) continue
-      drawMotif(ctx, motif, cx, cy, size, color, { ...opts, rng: opts.seed !== undefined ? mulberry32(opts.seed) : undefined })
-    }
+interface Stamp {
+  motif: MotifId
+  x: number
+  y: number
+  size: number
+  color: string
+  opts: DrawMotifOptions
+}
+/** A row of the sheet on which the stamps of a surface are inked, in px. */
+const SHEET = 2048
+
+/**
+ * Presses the stamps at every wrap offset that can touch the tile (seamless tiling), in their order. All are inked first, on one sheet that
+ * the graphics card paints and gives back once: given back stamp by stamp, it took longer than the whole surface.
+ */
+function press(ctx: Ctx, W: number, H: number, stamps: Stamp[]) {
+  const at: [number, number][] = []
+  let [x, y, row] = [0, 0, 0]
+  for (const s of stamps) {
+    const S = stampSide(s.size)
+    if (x + S > SHEET) [x, y, row] = [0, y + row, 0]
+    at.push([x, y])
+    x += S
+    row = Math.max(row, S)
+  }
+  const sheet = newCanvas(SHEET, y + row)
+  const ink = sheet.getContext('2d')!
+  stamps.forEach(({ motif, size, color, opts }, k) => {
+    ink.save()
+    ink.beginPath()
+    ink.rect(...at[k], stampSide(size), stampSide(size))
+    ink.clip()
+    inkMotif(ink, ...at[k], motif, size, color, opts)
+    ink.restore()
+  })
+  const [inked, copy] = makeCanvas(SHEET, y + row)
+  copy.drawImage(sheet, 0, 0)
+  stamps.forEach(({ x, y, size, opts }, k) => {
+    const r = size * 0.75
+    for (const dx of [-W, 0, W])
+      for (const dy of [-H, 0, H]) {
+        const cx = x + dx
+        const cy = y + dy
+        if (cx + r < 0 || cx - r > W || cy + r < 0 || cy - r > H) continue
+        pressMotif(ctx, inked, ...at[k], cx, cy, size, opts)
+      }
+  })
+}
+/** Collects stamps for `press`. */
+const pad = () => {
+  const stamps: Stamp[] = []
+  const stamp = (motif: MotifId, x: number, y: number, size: number, color: string, { seed, ...opts }: DrawMotifOptions & { seed?: number } = {}) =>
+    void stamps.push({ motif, x, y, size, color, opts: { ...opts, rng: seed !== undefined ? mulberry32(seed) : undefined } })
+  return { stamps, stamp }
 }
 
 /** Soft radial blotches (dye-pot / limewash unevenness), wrapped. */
@@ -180,6 +224,7 @@ function genBlockPrint(W: number): DecorPainting {
   toothNoise(ctx, W, H, 0.035, 48, 5)
 
   const cell = 0.45 * ppm // 45 cm repeat
+  const { stamps, stamp } = pad()
   let seed = 90
   // main two-block rosettes: madder filler block, indigo outline block (slightly misregistered)
   for (let j = 0; j < 2; j++)
@@ -189,8 +234,8 @@ function genBlockPrint(W: number): DecorPainting {
       const size = 0.34 * ppm
       const mis = () => (rng() - 0.5) * 0.0024 * ppm
       const rot = (rng() - 0.5) * 0.012
-      stamp(ctx, W, H, 'rosette', x, y, size, '#b0573f', { ...PRINT, layer: 'fill', alpha: 0.5 + rng() * 0.08, rotation: rot, composite: 'multiply', seed: seed++ })
-      stamp(ctx, W, H, 'rosette', x + mis(), y + mis(), size, '#34466c', { ...PRINT, layer: 'outline', alpha: 0.62 + rng() * 0.06, rotation: rot, composite: 'multiply', seed: seed++ })
+      stamp('rosette', x, y, size, '#b0573f', { ...PRINT, layer: 'fill', alpha: 0.5 + rng() * 0.08, rotation: rot, composite: 'multiply', seed: seed++ })
+      stamp('rosette', x + mis(), y + mis(), size, '#34466c', { ...PRINT, layer: 'outline', alpha: 0.62 + rng() * 0.06, rotation: rot, composite: 'multiply', seed: seed++ })
     }
   // half-drop fillers on the cell corners (these straddle the tile edges → wrapped)
   for (let j = 0; j < 2; j++)
@@ -198,9 +243,10 @@ function genBlockPrint(W: number): DecorPainting {
       const x = i * cell
       const y = j * cell
       const size = 0.12 * ppm
-      stamp(ctx, W, H, 'diamond', x, y, size, '#b8674a', { ...PRINT, layer: 'fill', alpha: 0.42, composite: 'multiply', seed: seed++ })
-      stamp(ctx, W, H, 'diamond', x, y, size, '#34466c', { ...PRINT, layer: 'outline', alpha: 0.55, composite: 'multiply', seed: seed++ })
+      stamp('diamond', x, y, size, '#b8674a', { ...PRINT, layer: 'fill', alpha: 0.42, composite: 'multiply', seed: seed++ })
+      stamp('diamond', x, y, size, '#34466c', { ...PRINT, layer: 'outline', alpha: 0.55, composite: 'multiply', seed: seed++ })
     }
+  press(ctx, W, H, stamps)
   return { kind, width: W, height: H, map: c }
 }
 
@@ -218,6 +264,7 @@ function genIndigoDamask(W: number): DecorPainting {
   ctx.fillStyle = '#2d3a5a'
   ctx.fillRect(0, 0, W, H)
   blotches(ctx, W, H, rng, 30, W * 0.06, W * 0.32, '#3a4a70', '#222c46', 0.45)
+  const { stamps, stamp } = pad()
   let seed = 400
   const q = 0.16 * ppm
   // boteh (teardrop) half-drop, alternately mirrored
@@ -225,15 +272,16 @@ function genIndigoDamask(W: number): DecorPainting {
     [q, q, false],
     [3 * q, 3 * q, true],
   ] as const) {
-    stamp(ctx, W, H, 'teardrop', x, y, 0.27 * ppm, '#4a5b85', { ...PRINT, mottle: 0.55, layer: 'fill', alpha: 0.6, mirror, seed: seed++ })
-    stamp(ctx, W, H, 'teardrop', x, y, 0.27 * ppm, '#5c6d96', { ...PRINT, layer: 'outline', alpha: 0.5, mirror, seed: seed++ })
+    stamp('teardrop', x, y, 0.27 * ppm, '#4a5b85', { ...PRINT, mottle: 0.55, layer: 'fill', alpha: 0.6, mirror, seed: seed++ })
+    stamp('teardrop', x, y, 0.27 * ppm, '#5c6d96', { ...PRINT, layer: 'outline', alpha: 0.5, mirror, seed: seed++ })
   }
   for (const [x, y] of [
     [3 * q, q],
     [q, 3 * q],
   ] as const) {
-    stamp(ctx, W, H, 'rosette', x, y, 0.1 * ppm, '#4d5e88', { ...PRINT, layer: 'all', alpha: 0.5, seed: seed++ })
+    stamp('rosette', x, y, 0.1 * ppm, '#4d5e88', { ...PRINT, layer: 'all', alpha: 0.5, seed: seed++ })
   }
+  press(ctx, W, H, stamps)
   toothNoise(ctx, W, H, 0.05, 40, 11)
   return { kind, width: W, height: H, map: c }
 }
@@ -284,6 +332,7 @@ function genFriezePainted(W: number): DecorPainting {
     }
   }
   ctx.globalAlpha = 1
+  const { stamps, stamp } = pad()
   let seed = 700
   // roundels with rosettes
   for (const x of [0.4, 1.2]) {
@@ -297,16 +346,17 @@ function genFriezePainted(W: number): DecorPainting {
     ctx.beginPath()
     ctx.arc(m(x), m(0.4), m(0.228), 0, Math.PI * 2)
     ctx.stroke()
-    stamp(ctx, W, H, 'rosette', m(x), m(0.4), m(0.4), '#b24c36', { ...PRINT, layer: 'fill', alpha: 0.95, seed: seed++ })
-    stamp(ctx, W, H, 'rosette', m(x), m(0.4), m(0.4), LIME, { ...PRINT, layer: 'outline', alpha: 0.95, seed: seed++ })
+    stamp('rosette', m(x), m(0.4), m(0.4), '#b24c36', { ...PRINT, layer: 'fill', alpha: 0.95, seed: seed++ })
+    stamp('rosette', m(x), m(0.4), m(0.4), LIME, { ...PRINT, layer: 'outline', alpha: 0.95, seed: seed++ })
   }
   // leaf-trail sprigs between the roundels (x = 0 wraps)
   for (const x of [0, 0.8]) {
-    stamp(ctx, W, H, 'leaf-trail', m(x), m(0.4), m(0.36), OCHRE, { ...PRINT, layer: 'fill', alpha: 0.9, rotation: Math.PI / 2, seed: seed++ })
-    stamp(ctx, W, H, 'leaf-trail', m(x), m(0.4), m(0.36), LIME, { ...PRINT, layer: 'outline', alpha: 0.9, rotation: Math.PI / 2, seed: seed++ })
+    stamp('leaf-trail', m(x), m(0.4), m(0.36), OCHRE, { ...PRINT, layer: 'fill', alpha: 0.9, rotation: Math.PI / 2, seed: seed++ })
+    stamp('leaf-trail', m(x), m(0.4), m(0.36), LIME, { ...PRINT, layer: 'outline', alpha: 0.9, rotation: Math.PI / 2, seed: seed++ })
   }
   for (const x of [0.2, 0.6, 1.0, 1.4])
-    for (const y of [0.17, 0.63]) stamp(ctx, W, H, 'diamond', m(x), m(y), m(0.07), OCHRE, { ...PRINT, layer: 'all', alpha: 0.9, seed: seed++ })
+    for (const y of [0.17, 0.63]) stamp('diamond', m(x), m(y), m(0.07), OCHRE, { ...PRINT, layer: 'all', alpha: 0.9, seed: seed++ })
+  press(ctx, W, H, stamps)
   toothNoise(ctx, W, H, 0.04, 64, 21)
   return { kind, width: W, height: H, map: c }
 }
@@ -343,15 +393,17 @@ function genStoneFrieze(W: number): DecorPainting {
       h.fill()
     }
   }
+  const { stamps, stamp } = pad()
   let seed = 1300
   for (const x of [0.3, 0.9]) {
-    stamp(h, W, H, 'rosette', m(x), m(0.3), m(0.4), '#e6e6e6', { layer: 'fill', seed: seed++ })
-    stamp(h, W, H, 'rosette', m(x), m(0.3), m(0.4), '#9a9a9a', { layer: 'outline', seed: seed++ })
+    stamp('rosette', m(x), m(0.3), m(0.4), '#e6e6e6', { layer: 'fill', seed: seed++ })
+    stamp('rosette', m(x), m(0.3), m(0.4), '#9a9a9a', { layer: 'outline', seed: seed++ })
   }
   for (const x of [0, 0.6]) {
-    stamp(h, W, H, 'star-lattice', m(x), m(0.3), m(0.3), '#d8d8d8', { layer: 'fill', seed: seed++ })
-    stamp(h, W, H, 'star-lattice', m(x), m(0.3), m(0.3), '#8c8c8c', { layer: 'outline', seed: seed++ })
+    stamp('star-lattice', m(x), m(0.3), m(0.3), '#d8d8d8', { layer: 'fill', seed: seed++ })
+    stamp('star-lattice', m(x), m(0.3), m(0.3), '#8c8c8c', { layer: 'outline', seed: seed++ })
   }
+  press(h, W, H, stamps)
   const blurred = blurWrapped(hc, Math.max(1, W / 340))
   const height = readHeight(blurred)
 

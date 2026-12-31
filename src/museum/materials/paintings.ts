@@ -37,8 +37,8 @@ function hand(): Worker | null {
 let blurs: boolean | undefined
 const pageBlurs = () => (blurs ??= 'filter' in (document.createElement('canvas').getContext('2d') ?? {}))
 
-/** Has it painted; `place` gets the pictures. */
-export function painted<K extends Painter>(what: K, args: Parameters<(typeof PAINTERS)[K]>, place: (painted: Painted) => void): void {
+/** Has it painted; `place` gets the pictures. The answer comes when that is done, or could not be. */
+export function painted<K extends Painter>(what: K, args: Parameters<(typeof PAINTERS)[K]>, place: (painted: Painted) => void): Promise<void> {
   const by = hand()
   const order: Order = { id: ++orders, what, args, blurs: !!by && pageBlurs() }
   const done = (async () => {
@@ -58,6 +58,7 @@ export function painted<K extends Painter>(what: K, args: Parameters<(typeof PAI
   })().catch((err) => console.warn(`[museum] "${what}" could not be painted`, err))
   painting.add(done)
   void done.finally(() => painting.delete(done))
+  return done
 }
 
 /** All pictures asked for so far are painted. */
@@ -78,7 +79,7 @@ export function copyOnto(canvas: HTMLCanvasElement, picture: CanvasImageSource, 
 /** These textures, each with a canvas of the right size, get their pictures when they are painted. */
 export function paintedOnto<K extends Painter>(what: K, args: Parameters<(typeof PAINTERS)[K]>, textures: THREE.Texture[]) {
   for (const t of textures) t.version = 0
-  painted(what, args, ({ pictures }) =>
+  void painted(what, args, ({ pictures }) =>
     textures.forEach((t, k) => {
       copyOnto(t.image as HTMLCanvasElement, pictures[k])
       t.needsUpdate = true

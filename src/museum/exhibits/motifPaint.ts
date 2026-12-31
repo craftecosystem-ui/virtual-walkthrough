@@ -440,37 +440,23 @@ function paintPrims(ctx: Ctx2D, prims: MotifPrimitive[]) {
   ctx.globalCompositeOperation = 'source-over'
 }
 
-/**
- * Stamps a motif onto a 2D canvas, centred at (x, y) px, `size` px across the unit square.
- */
-export function drawMotif(
-  ctx: Ctx2D,
-  motifOrId: Motif | MotifId,
-  x: number,
-  y: number,
-  size: number,
-  color: string,
-  opts: DrawMotifOptions = {},
-) {
-  const motif = getMotif(motifOrId)
-  const { layer = 'all', rotation = 0, alpha = 1, composite = 'source-over', rng, voids = 0, mottle = 0, grain = 0, bleed = 0, mirror = false } = opts
-  const S = Math.ceil(size * 1.5) + 8
-  const cv = getScratch(S)
-  const s = cv.getContext('2d')!
-  s.setTransform(1, 0, 0, 1, 0, 0)
-  s.globalCompositeOperation = 'source-over'
-  s.globalAlpha = 1
-  s.clearRect(0, 0, cv.width, cv.height)
+/** The side of the square, in px, in which a stamp of this size is inked. */
+export const stampSide = (size: number) => Math.ceil(size * 1.5) + 8
 
+/** Inks a stamp in the clean square of `stampSide(size)` px at (ox, oy). */
+export function inkMotif(s: Ctx2D, ox: number, oy: number, motifOrId: Motif | MotifId, size: number, color: string, opts: DrawMotifOptions = {}) {
+  const motif = getMotif(motifOrId)
+  const { layer = 'all', rotation = 0, rng, voids = 0, mottle = 0, grain = 0, mirror = false } = opts
+  const S = stampSide(size)
   // motif space: y up, unit square scaled to `size`
-  s.setTransform(size * (mirror ? -1 : 1), 0, 0, -size, S / 2, S / 2)
+  s.setTransform(size * (mirror ? -1 : 1), 0, 0, -size, ox + S / 2, oy + S / 2)
   s.rotate(rotation)
   s.fillStyle = color
   s.strokeStyle = color
   s.lineJoin = 'round'
   s.lineCap = 'round'
   for (const prims of layerPrims(motif, layer)) paintPrims(s, prims)
-  s.setTransform(1, 0, 0, 1, 0, 0)
+  s.setTransform(1, 0, 0, 1, ox, oy)
 
   if (rng && size >= 16) {
     s.globalCompositeOperation = 'destination-out'
@@ -519,20 +505,39 @@ export function drawMotif(
     }
     s.globalCompositeOperation = 'source-over'
   }
+  s.setTransform(1, 0, 0, 1, 0, 0)
+}
 
+/** Presses the stamp inked at (ox, oy) of `cv` onto a canvas, centred at (x, y) px. */
+export function pressMotif(ctx: Ctx2D, cv: HTMLCanvasElement, ox: number, oy: number, x: number, y: number, size: number, { alpha = 1, composite = 'source-over', bleed = 0 }: DrawMotifOptions = {}) {
+  const S = stampSide(size)
   ctx.save()
   ctx.globalCompositeOperation = composite
   const canFilter = 'filter' in ctx
   if (bleed > 0 && canFilter) {
     ctx.filter = `blur(${(bleed * 2.2).toFixed(2)}px)`
     ctx.globalAlpha = alpha * 0.28
-    ctx.drawImage(cv, 0, 0, S, S, x - S / 2, y - S / 2, S, S)
+    ctx.drawImage(cv, ox, oy, S, S, x - S / 2, y - S / 2, S, S)
     ctx.filter = `blur(${(bleed * 0.5).toFixed(2)}px)`
   }
   ctx.globalAlpha = alpha
-  ctx.drawImage(cv, 0, 0, S, S, x - S / 2, y - S / 2, S, S)
+  ctx.drawImage(cv, ox, oy, S, S, x - S / 2, y - S / 2, S, S)
   if (canFilter) ctx.filter = 'none'
   ctx.restore()
+}
+
+/**
+ * Stamps a motif onto a 2D canvas, centred at (x, y) px, `size` px across the unit square.
+ */
+export function drawMotif(ctx: Ctx2D, motif: Motif | MotifId, x: number, y: number, size: number, color: string, opts: DrawMotifOptions = {}) {
+  const cv = getScratch(stampSide(size))
+  const s = cv.getContext('2d')!
+  s.setTransform(1, 0, 0, 1, 0, 0)
+  s.globalCompositeOperation = 'source-over'
+  s.globalAlpha = 1
+  s.clearRect(0, 0, cv.width, cv.height)
+  inkMotif(s, 0, 0, motif, size, color, opts)
+  pressMotif(ctx, cv, 0, 0, x, y, size, opts)
 }
 
 /**

@@ -271,6 +271,13 @@ export function paintSwatch(motif: MotifId, inkColor: string, a: number, key: st
   return [cv]
 }
 
+/** The cotton under the works on the drying line and the banner. */
+export function paintGround(W: number, H: number, key: string): HTMLCanvasElement[] {
+  const { cv, ctx } = canvas(W, H)
+  paintCottonGround(ctx, W, H, '#ece3d2', mulberry32(hashString(key)), { threadPx: 1.4 })
+  return [cv]
+}
+
 /** The cloth of the print studio's table before a visitor prints; its words are added by the page, which has the letters. */
 export function paintDemo(W: number, H: number): HTMLCanvasElement[] {
   const { cv, ctx } = canvas(W, H)

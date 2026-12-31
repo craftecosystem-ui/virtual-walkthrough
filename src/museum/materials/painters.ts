@@ -1,5 +1,5 @@
 /** Everything the worker (paintings.worker.ts) can paint, and the page in its place. */
-import { paintBlocks, paintBook, paintCarving, paintCloth, paintDemo, paintPrints, paintSheet, paintSwatch } from '../models/clothPainting'
+import { paintBlocks, paintBook, paintCarving, paintCloth, paintDemo, paintGround, paintPrints, paintSheet, paintSwatch } from '../models/clothPainting'
 import { DECOR_PAINTERS, type DecorTextureKind } from './decorPainting'
 
 /** What was painted: canvases from the page, bitmaps from the worker. */
@@ -20,6 +20,7 @@ export const PAINTERS = {
   sheet: only(paintSheet),
   swatch: only(paintSwatch),
   demo: only(paintDemo),
+  ground: only(paintGround),
   prints: only(paintPrints),
   book: only(paintBook),
   /** The colours, then the mask in all its sizes; bytes: the relief. */

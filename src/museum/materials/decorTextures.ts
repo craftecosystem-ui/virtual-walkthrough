@@ -68,7 +68,7 @@ function paintDecor(kind: DecorTextureKind, width: number): DecorTextureSet {
   }
   const all = [set.map, set.normalMap, set.alphaMap].filter((t) => !!t)
   for (const t of all) t.version = 0
-  painted('decor', [kind, width], ({ pictures: [albedo, ...levels], bytes }) => {
+  void painted('decor', [kind, width], ({ pictures: [albedo, ...levels], bytes }) => {
     copyOnto(map.image as HTMLCanvasElement, albedo)
     levels.forEach((l, k) => copyOnto(set.alphaMap!.mipmaps![k] as unknown as HTMLCanvasElement, l))
     if (set.normalMap) (set.normalMap.image as { data: Uint8Array | null }).data = bytes!
