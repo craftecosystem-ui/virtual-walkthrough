@@ -6,6 +6,7 @@
  *   2. pictures go to the card one after another;
  *   3. each program is drawn once, off the screen, for the driver finishes it (and Direct3D its variant for the shape's layout) only then.
  * 2 and 3 in short pieces with the page's own work in between. The App's frame loop and "Enter Exhibition" wait for the whole.
+ * It begins while files are still coming, with what is there already (`Ahead`): what is left when the last file is there is little.
  */
 import { useProgress } from '@react-three/drei'
 import { useThree } from '@react-three/fiber'
@@ -19,6 +20,7 @@ import { isWebGPU } from '../utils/renderer'
 import { store as files } from '../utils/store'
 import { Patience } from '../utils/patience'
 import { nearIsHere } from '../utils/order'
+import { surfacesPainted } from '../materials/proceduralTextures'
 import { composer as after } from './PostFX'
 import { preparation } from './preparation'
 
@@ -82,18 +84,21 @@ async function buildPrograms(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera
   const pause = breather()
   for (const o of new Set(kinds.values())) {
     if (cancelled()) return false
-    // alone, without what hangs on it: a light there is already counted in the scene
-    const { children } = o
-    o.children = []
-    try {
-      // every zone shown: compile() takes the lights from what is visible
-      withZonesVisible(null, () => bound(gl, target, () => gl.compile(o, camera, scene))).forEach((m) => waiting.add(m))
-    } finally {
-      o.children = children
-    }
+    compileAlone(gl, scene, camera, target, o).forEach((m) => waiting.add(m))
     await pause()
   }
   return built(gl, waiting, cancelled)
+}
+/** Asks for the programs of one piece, without what hangs on it: a light there is already counted in the scene. */
+function compileAlone(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, o: THREE.Object3D) {
+  const { children } = o
+  o.children = []
+  try {
+    // every zone shown: compile() takes the lights from what is visible
+    return withZonesVisible(null, () => bound(gl, target, () => gl.compile(o, camera, scene)))
+  } finally {
+    o.children = children
+  }
 }
 
 /** Waits until these have their programs, without holding the page up. False: given up. */
@@ -158,7 +163,64 @@ function whatIsDrawn(gl: THREE.WebGLRenderer, scene: THREE.Scene) {
     if (!draws.has(key)) draws.set(key, o)
     for (const m of materialsOf(o)) for (const v of Object.values(m)) if ((v as THREE.Texture | null)?.isTexture && !(v as THREE.VideoTexture).isVideoTexture && !(v as THREE.Texture).isRenderTargetTexture && (v as THREE.Texture).image) pictures.add(v as THREE.Texture)
   })
-  return { draws: [...draws.values()], pictures }
+  return { draws, pictures }
+}
+
+const programOf = (gl: THREE.WebGLRenderer, m: THREE.Material) => (gl.properties.get(m) as { currentProgram?: { isReady(): boolean } }).currentProgram
+/** Is there something of this picture that the card does not have yet? */
+const isNew = (gl: THREE.WebGLRenderer, p: THREE.Texture) => p.version > 0 && (gl.properties.get(p) as { __version?: number }).__version !== p.version
+
+/** Makes ready what is there, again and again while files still come. The programs asked for first are ready when the last file is here. */
+class Ahead {
+  /** What has been drawn once: the last round leaves it out. */
+  readonly drawn = new Set<string>()
+  private readonly asked = new Set<string>()
+  private under = ''
+  /** One round. False: given up. */
+  async round(gl: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, target: THREE.WebGLRenderTarget | null, cancelled: () => boolean) {
+    // which lights and reflections there are is part of a program: before they are there none is asked for
+    let lights = 0
+    scene.traverse((o) => void ((o as THREE.Light).isLight && lights++))
+    if (!scene.environment || !lights) return true
+    const under = `${lights}|${scene.environment.uuid}`
+    if (under !== this.under) this.asked.clear()
+    this.under = under
+    const pause = breather()
+    const fresh: Drawable[] = []
+    scene.traverse((o) => {
+      if (!isDrawable(o)) return
+      const key = `${o.receiveShadow}${(o as THREE.InstancedMesh).isInstancedMesh}${!!(o as THREE.InstancedMesh).instanceColor}${Object.keys((o.geometry as THREE.BufferGeometry | undefined)?.attributes ?? {})}`
+      let first = false
+      for (const m of materialsOf(o)) {
+        const kind = `${m.uuid}|${m.version}|${key}`
+        if (!this.asked.has(kind)) first = true
+        this.asked.add(kind)
+      }
+      if (first) fresh.push(o)
+    })
+    for (const o of fresh) {
+      if (cancelled()) return false
+      compileAlone(gl, scene, camera, target, o)
+      await pause()
+    }
+    const { draws, pictures } = withZonesVisible(null, () => whatIsDrawn(gl, scene))
+    for (const p of pictures) {
+      if (cancelled()) return false
+      if (!isNew(gl, p)) continue
+      gl.initTexture(p)
+      await pause()
+    }
+    const own = camera.clone()
+    for (const [key, o] of draws) {
+      if (cancelled()) return false
+      // a program that is still being built would be waited for at a standstill
+      if (this.drawn.has(key) || !materialsOf(o).every((m) => programOf(gl, m)?.isReady())) continue
+      this.drawn.add(key)
+      drawOnce(gl, scene, own, target, new Set([o]))
+      await pause()
+    }
+    return true
+  }
 }
 
 /** Draws `some` of the scene and nothing else (null: all of it), whatever the camera sees, with their shadows. */
@@ -245,32 +307,48 @@ export function Precompile() {
       const patience = new Patience(20000)
       // the visitor goes in without waiting: what is seen from the first place has been here for so many beats
       let near = 0
+      let painted = false
+      void surfacesPainted().then(() => (painted = true))
+      const target = standIn(composer)
+      const ahead = new Ahead()
+      let seen = -1
+      let begun = 0
       for (;;) {
-        if (cancelled) return
+        if (cancelled) return void target?.dispose()
         const p = useProgress.getState()
         const elapsed = performance.now() - start
         near = preparation.early && nearIsHere() ? near + 1 : 0
-        if (patience.over((!p.active && elapsed > 900) || near > 6, p.loaded + files.moved, 150)) break
+        if (patience.over(painted && ((!p.active && elapsed > 900) || near > 6), p.loaded + files.moved + preparation.steps, 150)) break
         await sleep(150)
+        // what has come since the last look; and now and then what the card has finished meanwhile
+        if (isWebGPU() || !painted || (p.loaded === seen && ++begun % 5)) continue
+        seen = p.loaded
+        performance.mark('museum-ahead')
+        try {
+          await ahead.round(gl, scene, get().camera, target, () => cancelled)
+        } catch (err) {
+          console.warn('[museum] could not be made ready ahead', err)
+        }
       }
       files.open()
       await sleep(300) // let Suspense commits and canvas typography settle
-      if (cancelled) return
+      if (cancelled) return void target?.dispose()
       // for scripts/look/way-in.mjs: from here to the door the opening screen has to stay lively
       performance.mark('museum-prepares')
-      const target = standIn(composer)
       try {
         if (isWebGPU()) await withZonesVisible(null, () => gl.compileAsync(scene, get().camera))
         else if (!(await buildPrograms(gl, scene, get().camera, target, () => cancelled))) return
         if (target && !(await buildPasses(gl, target, () => cancelled))) return
         if (!isWebGPU()) {
           performance.mark('museum-programs')
-          const { draws, pictures } = withZonesVisible(null, () => whatIsDrawn(gl, scene))
+          const { draws: all, pictures } = withZonesVisible(null, () => whatIsDrawn(gl, scene))
+          const draws = [...all].filter(([key]) => !ahead.drawn.has(key)).map(([, o]) => o)
           // a camera of its own: the visitor's sees only what the walls leave in sight (navigation/zoneCulling.tsx)
           const camera = get().camera.clone()
           const pause = breather()
           for (const p of pictures) {
             if (cancelled) return
+            if (!isNew(gl, p)) continue
             gl.initTexture(p)
             await pause()
           }
