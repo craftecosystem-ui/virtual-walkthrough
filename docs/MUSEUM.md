@@ -384,7 +384,7 @@ npm run test:visual -- http://localhost:3000
 | `scripts/look/keys.mjs <address>` | with the keyboard alone: a work opened with E or Enter has the focus and gives it back, Tab stays within "Examine closely", PageUp and PageDown look up and down |
 | `scripts/look/menus.mjs <address>` | on a phone every menu of the bar opens within the screen, in Urdu, Kashmiri, Sindhi and Hindi |
 | `scripts/look/words-on-walls.mjs <address>` | the texts on the walls in every language: width of the lines and size of the letters, measured from what is drawn, against the English |
-| `scripts/look/workers.mjs <address>` | two kinds of worker asked for at the same moment, twenty times over: each answers as itself (`utils/ownWorkers.ts`) |
+| `scripts/look/workers.mjs <address>` | the museum opened twenty times by a window that has nothing kept: every worker is the kind it was asked for (`utils/ownWorkers.ts`) |
 | `scripts/look/stay.mjs <quality> <seconds> <visits> <address> [today's]` | whether the browser takes the graphics away some time after the door. Needs a graphics chip |
 | `gallery-fresh.mjs` | what curators publish shows on the gallery page within five minutes |
 | `test:visual` | screenshots against `tests/visual/baseline` ([tests/visual/README.md](../tests/visual/README.md)) |
