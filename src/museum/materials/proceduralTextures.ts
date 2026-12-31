@@ -68,13 +68,14 @@ function workers(): Worker[] {
 let turn = 0
 function paint(set: PBRTextureSet) {
   const { kind, size } = set
-  const key = `${kind}:${size}`
+  // the same surface may be asked for again after another quality, before it is painted
+  const key = `${kind}:${size}:${turn++}`
   const done = (async () => {
     const all = workers()
     let bytes = all.length
       ? await new Promise<SurfaceBytes | null>((say) => {
           waiting.set(key, say)
-          all[turn++ % all.length].postMessage({ key, kind, size })
+          all[turn % all.length].postMessage({ key, kind, size })
         })
       : null
     waiting.delete(key)

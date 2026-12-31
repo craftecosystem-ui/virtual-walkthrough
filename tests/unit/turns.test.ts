@@ -49,8 +49,12 @@ test('a costly piece comes alone, quick ones several at a time', async () => {
   const show = list.show
   list.show = (n) => (steps.push(n), show(n))
   turns.join(list)
-  while (steps.length < 3) await wait()
-  cost = 100
+  // from the third time on
+  const quick = list.show
+  list.show = (n) => {
+    if (steps.length === 2) cost = 100
+    quick(n)
+  }
   while (!turns.done) await wait()
   assert.deepEqual(steps.slice(0, 3), [1, 3, 7])
   const last = steps.slice(-5)
